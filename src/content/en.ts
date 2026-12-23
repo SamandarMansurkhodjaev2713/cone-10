@@ -156,6 +156,7 @@ export const en = {
       top: 'Top shelf, so the glaze will travel.',
       calm: 'A calm spot. The glaze should stay where we put it.',
     },
+    night: 'One night on a low flame, until the last water has left the clay.',
     chosen: (p: string) => `Yours: ${p.charAt(0).toLowerCase()}${p.slice(1)}.`,
   },
   quartz: {
@@ -175,6 +176,7 @@ export const en = {
   cooling: {
     title: '48 hours with the door shut',
     lead: 'Open it early and the glaze crazes. We sit on our hands.',
+    morning: 'Third morning. The door comes down, brick by brick.',
     facts: {
       price: 'Price',
       deposit: 'Deposit',

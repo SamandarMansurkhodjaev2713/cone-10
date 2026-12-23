@@ -2,22 +2,25 @@
 
 **The law is heat.** Heat is slow to take and slow to let go. Nothing starts or stops at once, nothing overshoots, nothing bounces.
 
-| What                  | Curve or number                                                         | Where it comes from                                    |
-| --------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| Everything in CSS     | `cubic-bezier(.3, 0, .1, 1)`                                            | Short climb, long soak                                 |
-| Scroll between scenes | `t²(3−2t)`                                                              | Same curve, reversible                                 |
-| Clay under a hand     | half the distance per frame, at most 0.32 m/s, times wall softness      | Wet clay yields in proportion to its thickness         |
-| Softness              | `(wall − 2.6 mm) / 3.2 mm`, 0.06…1                                      | Thin walls slip instead of moving                      |
-| Sway of a thin rim    | from 3.6 mm, grows in 0.45 s, dies in 0.7 s                             | Two-lobed wobble of a thrown rim                       |
-| Groove                | hollow 1.1 mm, ridge 0.35 mm, climbs 5.5 mm per turn                    | One finger, one spiral                                 |
-| Wheel                 | 6.6 rad/s under a hand, 2.1 idle, stops after 14 s                      | Foot off the pedal                                     |
-| Lump, first visit     | falls 0.3 s, flattens by a third, centred at 1.05 s, whole at 2.3 s     | Two kilos of clay, thrown and coned                    |
-| Slip                  | 110 drops leave at 0.6 to 2 m/s and fall at 9.8 m/s²                    | The slap; the wheel drinks what lands on it            |
-| Glow                  | nothing below 470 °C, dull red 580, cherry 740, orange 920, straw 1290  | Hue of a black body, brightness compressed             |
-| Cones                 | 9: 1222–1262°, 10: 1256–1306°, 11: starts at 1280°                      | They fall past one another and never get up            |
-| Air                   | climbs at 0.9 frame heights per second, refracts up to 8 % at the front | Hot air rises, so scenes always change from the bottom |
-| Button                | drips run in 1.15 and 1.5 s, the tile gives under a thumb in 0.09 s     | Viscous going down                                     |
-| Kiln door             | 110° in 0.55 of a screen                                                | 300 kg on two hinges                                   |
+| What                  | Curve or number                                                                                      | Where it comes from                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Everything in CSS     | `cubic-bezier(.3, 0, .1, 1)`                                                                         | Short climb, long soak                                 |
+| Scroll between scenes | `t²(3−2t)`                                                                                           | Same curve, reversible                                 |
+| Clay under a hand     | half the distance per frame, at most 0.32 m/s, times wall softness                                   | Wet clay yields in proportion to its thickness         |
+| Softness              | `(wall − 2.6 mm) / 3.2 mm`, 0.06…1                                                                   | Thin walls slip instead of moving                      |
+| Sway of a thin rim    | from 3.6 mm, grows in 0.45 s, dies in 0.7 s                                                          | Two-lobed wobble of a thrown rim                       |
+| Groove                | hollow 1.1 mm, ridge 0.35 mm, climbs 5.5 mm per turn                                                 | One finger, one spiral                                 |
+| Wheel                 | 6.6 rad/s under a hand, 2.1 idle, stops after 14 s                                                   | Foot off the pedal                                     |
+| Lump, first visit     | falls 0.3 s, flattens by a third, centred at 1.05 s, whole at 2.3 s                                  | Two kilos of clay, thrown and coned                    |
+| Slip                  | 110 drops leave at 0.6 to 2 m/s and fall at 9.8 m/s²                                                 | The slap; the wheel drinks what lands on it            |
+| Glow                  | nothing below 470 °C, dull red 580, cherry 740, orange 920, straw 1290                               | Hue of a black body, brightness compressed             |
+| Burners               | light up in a fifth of a screen, each with its own three-beat flicker                                | Gas on a low flame, four ports                         |
+| Cones                 | 9: 1222–1262°, 10: 1256–1306°, 11: starts at 1280°                                                   | They fall past one another and never get up            |
+| Air                   | climbs at 0.9 frame heights per second, refracts up to 4 % at the front, steam in it when clay dries | Hot air rises, so scenes always change from the bottom |
+| Button                | drips run in 1.15 and 1.5 s, the tile gives under a thumb in 0.09 s                                  | Viscous going down                                     |
+| A brick of the door   | eased out 15 cm with a wriggle, turned, carried to the pile                                          | Two hands, 4 kg, no mortar worth the name              |
+| The wall              | one brick alone, then up to a score on the way at once; 1.8 screens                                  | Slow to begin, quicker as the gap grows                |
+| A finished pot        | follows the finger, runs on for about two seconds                                                    | A banding wheel                                        |
 
 ## The intro
 
@@ -33,7 +36,7 @@ The button is a loose brick with fire in its seam. Pressing it walks us up to th
 
 ## The other language
 
-A sponge wipes the words off in two strokes and leaves a wet smear; a needle scores the new ones from left to right. 0.33 s and 0.47 s. The page is not reloaded: the other page is fetched ahead, its words are laid into this one, and the scene, the scroll, the form and the focus stay. Inside the menu, where a wet sponge would be absurd, the fire flares and the shelves have other names.
+A sponge wipes the words off in two strokes, from below upwards, and leaves a wet smear; a needle scores the new ones from left to right, the headline first. When the words stand on the right the sponge leaves over the top of the screen. The headline is the last to go and the first to come back. 0.33 s and 0.47 s. The page is not reloaded: the other page is fetched ahead, its words are laid into this one, and the scene, the scroll, the form and the focus stay. Inside the menu, where a wet sponge would be absurd, the fire flares and the shelves have other names.
 
 ## Smoothing
 

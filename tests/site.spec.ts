@@ -31,7 +31,9 @@ const hold = (page: Page, id: string) =>
   page.evaluate((id) => {
     const s = document.getElementById(id);
     const high = document.querySelector<HTMLElement>('.stage')?.offsetHeight ?? innerHeight;
-    if (s) scrollTo({ top: s.offsetTop + (s.offsetHeight - high) / 2, behavior: 'instant' });
+    // The footer comes up over the last scene, so that one is held at its beginning.
+    const deep = id === 'open' ? 0.02 : 0.5;
+    if (s) scrollTo({ top: s.offsetTop + (s.offsetHeight - high) * deep, behavior: 'instant' });
   }, id);
 
 test('from the clay to a reserved place, by mouse', async ({ page }) => {
@@ -146,7 +148,8 @@ for (const path of ['', 'forms/', 'glazes/', 'kiln/', 'unloaded/', 'order/'])
   }) => {
     const words = () =>
       page.evaluate(() => {
-        const skip = '.now, .said, .wall, [data-until], script, style';
+        // The sizes are read off the clay itself, and it is still growing when the page opens.
+        const skip = '.now, .said, .wall, .size output, [data-until], script, style';
         const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         const out: string[] = [document.title];
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -226,6 +229,42 @@ test('without WebGL the stills and every word are there', async ({ page }) => {
   await expect(page.locator('#cooling dl')).toBeVisible();
   await page.locator('#place [data-plan] button:not([data-taken])').first().click();
   await expect(page.locator('[data-says]')).toContainText('yours');
+});
+
+test('jumping ahead of the first throw still brings the kiln', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('.world.lit').waitFor();
+  await hold(page, 'glaze');
+  await expect(page.locator('.world')).toHaveAttribute('data-kiln', 'here', { timeout: 30_000 });
+});
+
+test('the footer comes up over the last scene, and nothing runs under the header', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await page.locator('.world.lit').waitFor();
+  await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
+  const at = () =>
+    page.evaluate(() => {
+      const y = (q: string) => document.querySelector(q)?.getBoundingClientRect();
+      return {
+        head: y('#open h2')?.top ?? 0,
+        top: y('.top')?.bottom ?? 0,
+        foot: y('.foot')?.bottom,
+      };
+    });
+  const p = await at();
+  expect(p.head).toBeGreaterThan(p.top - 24);
+  expect(p.foot).toBeCloseTo(await page.evaluate(() => innerHeight), 0);
+  // Coming back with the keyboard uncovers what has the focus.
+  await page.locator('#open .glazed').focus();
+  await expect(page.locator('#open .glazed')).toBeInViewport({ ratio: 1 });
+  const free = await page.evaluate(() => {
+    const e = document.querySelector('#open .glazed') as HTMLElement;
+    const r = e.getBoundingClientRect();
+    return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  expect(free).toBe(true);
 });
 
 test('reduced motion keeps the order of things', async ({ page }) => {

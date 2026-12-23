@@ -1,11 +1,45 @@
+import { Data3DTexture, type IUniform, LinearFilter, RedFormat, RepeatWrapping } from 'three';
+
+const N = 64;
+/**
+ * The value noise under every surface here, looked up instead of worked out: one read of a small block
+ * in place of eight hashes. The numbers in the block are the ones `h31` gives, so the picture is the same.
+ */
+function block(): Data3DTexture {
+  const f = Math.fround;
+  const fract = (x: number) => f(x - Math.floor(x));
+  const data = new Uint8Array(N ** 3);
+  let k = 0;
+  for (let z = 0; z < N; z++)
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        let a = fract(f(x * 0.1031));
+        let b = fract(f(y * 0.103));
+        let c = fract(f(z * 0.0973));
+        const d = f(a * f(b + 33.33) + b * f(a + 33.33) + c * f(c + 33.33));
+        a = f(a + d);
+        b = f(b + d);
+        c = f(c + d);
+        data[k++] = Math.round(fract(f(f(a + b) * c)) * 255);
+      }
+  const t = new Data3DTexture(data, N, N, N);
+  t.format = RedFormat;
+  t.unpackAlignment = 1;
+  t.minFilter = t.magFilter = LinearFilter;
+  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+/** Every material that includes `NOISE` needs this among its uniforms. */
+export const noise: { uNoise: IUniform<Data3DTexture> } = { uNoise: { value: block() } };
+
 /** Shader text shared by the pots, the kiln and the air between them. */
 export const NOISE = /* glsl */ `
-float h11(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+uniform highp sampler3D uNoise;
 float h31(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p){
-  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
+  vec3 i = floor(p), f = p - i;
+  return textureLod(uNoise, (i + f * f * (3. - 2. * f) + .5) / 64., 0.).r;
 }
 float fbm(vec3 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .28 + vnoise(p * 4.1 + 3.7) * .17; }
 `;

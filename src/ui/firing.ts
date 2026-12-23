@@ -26,7 +26,10 @@ export function firingPage(): void {
 
   // ---- where we are ------------------------------------------------------------------------
   let tops: { top: number; end: number }[] = [];
+  const foot = $('.foot');
   const survey = () => {
+    // The last scene stays where it is while the footer comes up over it.
+    root.style.setProperty('--foot', `${foot?.offsetHeight ?? 0}px`);
     const high = $('.stage')?.offsetHeight ?? innerHeight;
     tops = scenes.map((s) => ({ top: s.offsetTop, end: s.offsetTop + s.offsetHeight - high }));
   };
@@ -43,12 +46,19 @@ export function firingPage(): void {
     return { at: 0, hold: 0 };
   };
   let current = '';
+  /** A few words between two scenes, where the picture does the talking: from, to. */
+  const asides = $$('.aside').map((e) => ({
+    e,
+    from: Number(e.dataset['from']),
+    to: Number(e.dataset['to']),
+  }));
   const follow = () => {
     const w = read();
     const f = w.at - Math.floor(w.at);
     const live = f < 0.13 ? Math.floor(w.at) : f > 0.86 ? Math.ceil(w.at) : -1;
     if (root.classList.contains('gl'))
       scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
+    for (const a of asides) a.e.classList.toggle('on', w.at > a.from && w.at < a.to);
     const id = scenes[Math.round(w.at)]?.id ?? 'clay';
     const stop = id === 'form' ? 'clay' : id;
     if (stop !== current) {
@@ -84,7 +94,7 @@ export function firingPage(): void {
     const s = tops[i];
     if (!s) return;
     scrollTo({
-      top: i === 0 ? 0 : s.top + (s.end - s.top) * 0.3,
+      top: i === 0 ? 0 : s.top + (i === tops.length - 1 ? 0 : (s.end - s.top) * 0.3),
       behavior: smooth && !still.matches ? 'smooth' : 'instant',
     });
   };
@@ -99,7 +109,10 @@ export function firingPage(): void {
   // Tabbing into a scene that is not on screen brings its temperature with it.
   document.addEventListener('focusin', (e) => {
     const s = (e.target as Element).closest('.scene');
-    if (s?.classList.contains('away')) go(s.id, false);
+    if (!s) return;
+    const last = tops[tops.length - 1];
+    const under = s.id === 'open' && last && scrollY > last.end - (foot?.offsetHeight ?? 0) + 40;
+    if (under || s.classList.contains('away')) go(s.id, false);
   });
 
   // ---- controls that work with or without the canvas ---------------------------------------
@@ -168,6 +181,7 @@ export function firingPage(): void {
         hands(j);
       },
     });
+    canvas.dataset['kiln'] = 'here';
   };
   /** The lump lands hard enough for the words beside it to feel it. */
   const jolt = () => {
@@ -226,9 +240,19 @@ export function firingPage(): void {
         'a, button, input, label, summary, .sheet, .top, .scale, .menu',
       );
     let active = -1;
+    let turning = -1;
+    let lastX = 0;
+    let lastT = 0;
     addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !free(e)) return;
       const touch = e.pointerType !== 'mouse';
+      if (j.turnable) {
+        turning = e.pointerId;
+        lastX = e.clientX;
+        lastT = e.timeStamp;
+        root.classList.add('on-clay');
+        return;
+      }
       if (touch && !(e.target as Element).closest('.pull')) return;
       if (j.grab(e.clientX, e.clientY)) {
         active = e.pointerId;
@@ -241,17 +265,29 @@ export function firingPage(): void {
       if (id >= 0) choose(id);
     });
     addEventListener('pointermove', (e) => {
+      if (e.pointerId === turning) {
+        j.spin(e.clientX - lastX, e.timeStamp - lastT);
+        lastX = e.clientX;
+        lastT = e.timeStamp;
+        return;
+      }
       if (active >= 0 && e.pointerId !== active) return;
       if (active < 0 && (e.pointerType !== 'mouse' || !free(e))) return;
       j.move(e.clientX, e.clientY);
       if (active < 0) {
-        root.classList.toggle('over-clay', j.touches(e.clientX, e.clientY, 0.004));
+        root.classList.toggle('over-clay', j.turnable || j.touches(e.clientX, e.clientY, 0.004));
         const id = j.pick(e.clientX, e.clientY);
         root.classList.toggle('over-place', id >= 0);
         j.point(id);
       }
     });
     const drop = (e: PointerEvent) => {
+      if (e.pointerId === turning) {
+        turning = -1;
+        j.letGo();
+        root.classList.remove('on-clay');
+        return;
+      }
       if (e.pointerId !== active) return;
       active = -1;
       j.release();

@@ -20,6 +20,7 @@ test('text keeps 4.5:1 at every temperature', async ({ page, isMobile }) => {
       const hats = [...document.querySelectorAll('.top > *, .scale')].map((q) =>
         q.getBoundingClientRect(),
       );
+      const cover = document.querySelector('.foot')?.getBoundingClientRect().top ?? Infinity;
       const out: { text: string; colour: number[]; box: number[] }[] = [];
       for (const e of document.querySelectorAll<HTMLElement>(
         'main :is(h1,h2,p,span,dt,dd,b,a,summary,legend,button), .tag, .foot p, .foot li',
@@ -37,6 +38,8 @@ test('text keeps 4.5:1 at every temperature', async ({ page, isMobile }) => {
           continue;
         if (
           e.closest('.away') ||
+          // Already under the footer, which comes up over the last scene.
+          (!e.closest('.foot') && r.bottom > cover) ||
           getComputedStyle(e).visibility === 'hidden' ||
           e.closest('[aria-disabled]')
         )

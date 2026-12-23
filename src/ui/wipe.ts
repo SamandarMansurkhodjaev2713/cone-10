@@ -21,7 +21,13 @@ function visible(from: ParentNode): Block[] {
   for (const e of $$(BLOCKS, from)) {
     if (e.parentElement && [...taken].some((x) => x.contains(e))) continue;
     const r = e.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || e.closest('.away'))
+    if (
+      r.width < 4 ||
+      r.height < 4 ||
+      r.bottom < 0 ||
+      r.top > innerHeight ||
+      e.closest('.away, .aside:not(.on)')
+    )
       continue;
     taken.add(e);
     all.push({ e, x: r.x, y: r.y, w: r.width, h: r.height });
@@ -146,10 +152,15 @@ export async function wipe(change: () => void): Promise<void> {
         offset: 0.54,
         easing: 'cubic-bezier(.4,.1,.6,.9)',
       },
-      // It leaves the frame, whichever side of the screen the words were on.
-      { transform: at(x0 - size * 0.9, y0 + half * 0.1 - high * 0.4, -6) },
+      // It leaves the frame: past the edge, or over the top when the words stood on the right.
+      ...(x0 < size * 0.4
+        ? [{ transform: at(x0 - size * 0.9, y0 + half * 0.1 - high * 0.4, -6) }]
+        : [
+            { transform: at(x0 + size * 0.1, y0 + half * 0.3, 4), offset: 0.8, easing: 'ease-in' },
+            { transform: at(x0 - size * 0.5, -high, -20) },
+          ]),
     ],
-    { duration: WIPE + 60, fill: 'both' },
+    { duration: WIPE + (x0 < size * 0.4 ? 60 : 150), fill: 'both' },
   );
   document.body.append(layer);
 

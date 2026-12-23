@@ -6,36 +6,42 @@
 
 **The scene people will send to a friend.** A pot on a turning wheel that gives way under the hand. The section is 96 rows of clay, each with its own fixed mass: pull up and the wall gets thinner, thin it below 3.6 mm and the rim starts to sway and sink. The same rows then decide where the glaze pools and where it breaks.
 
-**Four strong ones around it.** Loading (42 places in a brick kiln), quartz at 573° (a number as tall as the pot, behind the pot), cone 10 (three pyramids bow one after another), and the door.
+**The event.** You pull a pot with your finger, and at the end of the page a kiln is taken down brick by brick, and that pot is inside. The whole face of the kiln in morning light; the bars are drawn out; one brick leaves, and for a moment there is only that gap; then a hundred and sixty more, from the top down, and daylight goes down the shelves after them. Forty-two glazes appear, each the way the fire left it. Yours is last.
+
+**Around it.** Loading (42 places in a brick kiln), quartz at 573° (a number as tall as the pot, behind the pot), cone 10 (three pyramids bow one after another).
+
+**One pot, never cut away from.** At every change between the workshop and the kiln both worlds share one frame: the visitor's pot stands still to the pixel, and the place around it changes in steam or in heat.
 
 **Why the temperature falls in the middle.** Stoneware is fired twice. After 1060° the pot comes out, cools, and is glazed cold. Real, and it means the glazes are judged in daylight instead of being lost on orange.
 
 ## Shots, desktop
 
-| #   | Scene    | Frame                                                                                                                   |
-| --- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 1   | 20° Clay | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge |
-| 2   | Hands    | Same wheel, closer, pot left. A pale board on the right holds eight forms                                               |
-| 3   | Haze     | A front of hot air climbs the frame, the kiln shows through                                                             |
-| 4   | Loading  | Whole chamber, daylight from the open door. Free places carry a green tile                                              |
-| 5   | 573°     | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                       |
-| 6   | 1060°    | The number turns from straw to soot as the wall outshines it                                                            |
-| 7   | Glaze    | Cold table, three outcomes of one bucket, glaze climbs down from the lip                                                |
-| 8   | 1285°    | White-orange chamber, then the cones at 6 cm                                                                            |
-| 9   | Shut     | Lens backs out, the door swings to, the plug is out and the spyhole glows                                               |
-| 10  | Open     | Door, cold light, colours nobody has seen yet. The visitor's piece in front, days left beside it                        |
+| #   | Scene      | Frame                                                                                                                   |
+| --- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1   | 20° Clay   | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge |
+| 2   | Hands      | Same wheel, closer, pot left. A pale board on the right holds eight forms                                               |
+| 3   | Steam      | The lens settles on the pot, steam climbs past it, and the wheel has become a shelf. Then back, until all 42 are there  |
+| 4   | Loading    | Whole chamber, daylight from the open door. Free places carry a green tile                                              |
+| 4½  | Low fire   | The four burners are lit: blue at the port, orange above, light runs over the brick while the daylight goes             |
+| 5   | 573°       | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                       |
+| 6   | 1060°      | The number turns from straw to soot as the wall outshines it                                                            |
+| 7   | Glaze      | Cold table, three outcomes of one bucket, glaze climbs down from the lip                                                |
+| 8   | 1285°      | White-orange chamber, then the cones at 6 cm                                                                            |
+| 9   | Shut       | Up from the cones and backwards out of the spy hole in the bricked-up door; the hole glows                              |
+| 9½  | Unbricking | Third morning, the whole front. Bars out, first brick, first light, then brick after brick onto two piles               |
+| 10  | Open       | Through the gap to the visitor's piece; it turns under a finger, days left beside it                                    |
 
 ## Shots, phone
 
-One thought per screen. 1: headline above, pot below. 2: the pot fills the upper half and is pulled with a finger; the page scrolls everywhere else. 3: shelves above, plan under the thumb. 4: number and pot. 5: one pot, three buttons "fire it again" in place of three pots. 6: cones, full frame. 7: spyhole above, prices below. 8: the pot and the days.
+One thought per screen, and the pot is four fifths of the width wherever it is the subject. 1: headline above, pot below. 2: the pot fills the upper half and is pulled with a finger; the page scrolls everywhere else. 3: shelves above, plan under the thumb. 4: number and pot. 5: one pot, turned by the finger, three buttons "fire it again" in place of three pots. 6: cones, full frame. 7: spyhole above, prices below. 7½: the unbricking, shot upright: the strip of the door your place is behind, floor to arch, and six words. 8: the pot and the days; the footer comes up over them.
 
 ## Look
 
-Pale celadon at 20°, black-body colour above 500°, soot and cream for type. Coustard Black; Bitter Black for Cyrillic, chosen for the same slab and weight. Words over fire always stand on a solid board and never fade: half-transparent type on a glowing wall cannot be read. Menu: the spyhole in the door. Main button: a strip of glaze that melts and gathers at the lower edge, in the glaze the visitor has chosen.
+Pale celadon at 20°, black-body colour above 500°, soot and cream for type. Coustard Black; Bitter Black for Cyrillic, chosen for the same slab and weight. Words over fire always stand on a solid board and never fade: half-transparent type on a glowing wall cannot be read. Menu: the spyhole in the door. Main button: a test tile, bare clay under a coat of the glaze the visitor has chosen, with the runs stopped at its lower edge.
 
 ## Models
 
-`art/kiln.py` builds the kiln brick by brick in metres. `scripts/pack-kiln.mjs` packs it (3.3 MB to 0.47 MB) and moves baked occlusion into the vertices. Pots, wheel, pan and sponge are generated at run time.
+`art/kiln.py` builds the kiln brick by brick in metres. `scripts/pack-kiln.mjs` packs it (3.3 MB to 0.94 MB) and moves baked occlusion into the vertices. Pots, wheel, pan and sponge are generated at run time.
 
 ## Decisions
 
@@ -44,4 +50,9 @@ Pale celadon at 20°, black-body colour above 500°, soot and cream for type. Co
 - **Brick from numbers, not from a photograph.** Eight faces with their own chips, pits and fire cracks are computed as height in millimetres (`art/brick.py`). The same height lights the kiln in every state from daylight to white heat, which a photograph with its own light baked in cannot do.
 - **Cones stand askew on their pad**, 38 degrees off the line, so that each falls past its neighbour. In a straight row the bent ones went through each other.
 - **A glazed surface has one reflection.** The second, blurred one under the glass was switched off: real glaze has a single surface, and the blur showed the triangles of the mesh.
-- **The front middle prop dissolves** when the lens goes past it to the visitor's pot. The kiln keeps it in every wide shot.
+- **A night on a low flame between the loading and 573°.** The way there used to be an empty dark shot. Potters do leave the kiln on a low flame overnight so the clay gives up its last water, so that is what the shot shows and says.
+- **The door is a wall, not a door on hinges.** It used to swing. Many potters brick the doorway up for every firing and take it down by hand, and that is both truer to a small studio and the only moment here with suspense in it. A brick never leaves from under another; the order is a widening notch, so the middle of the shelves is seen first.
+- **It opens cold.** The wall comes down after the glow is gone, because the page says two scenes earlier that glaze cracks if you hurry.
+- **Three outcomes of tenmoku are three mechanisms**, not three amounts of rust: rust on the crest of every ring, a rusty shoulder that runs into black, oil spots. Each is what its caption says.
+- **Text starts at 17 px on a phone and 19 px at 1440**, Bitter in medium: over a picture the regular weight was thin.
+- **The front middle prop fades** when the lens goes past it to the visitor's pot. The kiln keeps it in every wide shot.

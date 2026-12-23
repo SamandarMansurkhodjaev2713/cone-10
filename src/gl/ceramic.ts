@@ -8,9 +8,11 @@ import {
   RGBADepthPacking,
   Sphere,
   Vector3,
+  Vector4,
   type IUniform,
 } from 'three';
-import { HEAT, NOISE } from './glsl';
+import { BURNERS } from './flames';
+import { HEAT, NOISE, noise } from './glsl';
 import { PATH, type PathTextures } from './path';
 
 export interface CeramicUniforms {
@@ -38,6 +40,10 @@ export interface CeramicUniforms {
   uBlur: IUniform<number>;
   /** Light coming back up from what the pot stands on. */
   uFloor: IUniform<Vector3>;
+  /** The four burners of the kiln, each with its own flicker. */
+  uBurn: IUniform<Vector4>;
+  /** 0 while nothing but its own glow lights the pot: then its colour is not worked out. */
+  uLit: IUniform<number>;
 }
 
 export function ceramicUniforms(path: PathTextures): CeramicUniforms {
@@ -59,6 +65,8 @@ export function ceramicUniforms(path: PathTextures): CeramicUniforms {
     uCrackle: { value: 0 },
     uBlur: { value: 0 },
     uFloor: { value: new Vector3() },
+    uBurn: { value: new Vector4() },
+    uLit: { value: 1 },
   };
 }
 
@@ -104,7 +112,7 @@ vec3 around(float r, float y, float a){ return vec3(cos(a) * r, y, sin(a) * r); 
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
-uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur; uniform vec3 uFinger, uFloor;
+uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit; uniform vec3 uFinger, uFloor;
 varying vec3 vObj; varying float vPath, vAround, vStep, vTop, vPress;
 #ifdef MANY
 varying vec4 vLook;
@@ -120,6 +128,7 @@ varying vec4 vLook;
 #endif
 ${NOISE}
 ${HEAT}
+${BURNERS}
 struct Skin { vec3 colour; float rough, coat, coatRough, thick; };
 /* Fingers climb about 5.5 mm per turn, so every ring is really one long spiral. */
 vec4 skinAt(float p, float around){
@@ -166,7 +175,7 @@ float grog = dots(vObj * 620., .16) * (1. - smoothstep(.5, 1.3, mm));
 /* the bare body, from wet grey clay to toasted stoneware */
 vec3 wetClay = vec3(.30, .225, .16), dryClay = vec3(.44, .375, .295), bisque = vec3(.62, .335, .205), stone = vec3(.36, .225, .135);
 float smear = mix(1., .12, uBlur);
-float film = smoothstep(.28, .72, fbm(vec3(cos(vAround * 6.2832) * 2.2 * smear, sin(vAround * 6.2832) * 2.2 * smear, vObj.y * 95.)) + sk.y * .3 + .12);
+float film = uWet < .001 ? .5 : smoothstep(.28, .72, fbm(vec3(cos(vAround * 6.2832) * 2.2 * smear, sin(vAround * 6.2832) * 2.2 * smear, vObj.y * 95.)) + sk.y * .3 + .12);
 /* the wet hollow right under the finger */
 film = max(film, uFinger.z * exp(-pow((vObj.y - uFinger.x) / .011, 2.)));
 float damp = uWet * mix(.82, 1., film);
@@ -190,7 +199,7 @@ s.colour = mix(s.colour, wetClay * .74, skirt); s.coat = max(s.coat, skirt); s.c
 
 float foot = .0055 + .0035 * vnoise(vec3(vAround * 9., SEED, 1.)) + .002 * vnoise(vec3(vAround * 31., SEED, 5.));
 float glazeOn = uGlazed;
-if (glazeOn > .001) {
+if (glazeOn > .001 && uLit > .5) {
   /* tongues of glaze: columns that run faster than their neighbours */
   float way = vAround * 6.2832 + (vnoise(vec3(vObj.y * 34., vAround * 7., SEED + 2.)) - .5) * .22;
   float col = fbm(vec3(cos(way) * 5.5, sin(way) * 5.5, SEED * 7. + vObj.y * 13.));
@@ -200,7 +209,8 @@ if (glazeOn > .001) {
   float line_ = foot + (1. - RUN) * .006 - tongue * RUN * .004;
   /* three fingers and a thumb held it by the foot in the bucket, and the glaze never reached under them */
   for (int i = 0; i < 4; i++) {
-    float fa = i < 3 ? .10 + float(i) * .062 + .012 * sin(SEED * 5. + float(i) * 2.4) : .62 + .02 * SEED;
+    float fa = i < 3 ? .10 + float(i) * (.060 + .006 * sin(GLAZE * 2.1)) + .014 * sin(SEED * 5. + GLAZE * 3.7 + float(i) * 2.4) : .62 + .02 * SEED;
+    fa += GLAZE * .37 + SEED * .19;
     float da = (fract(vAround - fa + .5) - .5) * 6.2832 * length(vObj.xz) / (i < 3 ? .0068 : .0086);
     /* a fingertip leaves an oval, never a notch */
     line_ = max(line_, foot + (i == 1 ? .0105 : i == 3 ? .0095 : .0078 - .0012 * float(i)) * sqrt(max(0., 1. - da * da)) - .0012 * fine);
@@ -228,19 +238,31 @@ if (glazeOn > .001) {
     float pin = dots(vObj * 380., .10) * step(1.5, SEED); g = mix(g, vec3(.12, .09, .06), pin * .8);
     gr = .30; gc = 1.;
   } else if (kind == 1) {                            /* tenmoku: black where it is thick, rust where it breaks */
-    /* It breaks on the ridges and at the lip, in one unbroken line round the pot; the runs only soften it. */
+    /* It breaks wherever it is thin. A calm pot shows every ring; by the burner the whole shoulder goes rusty
+       and the rings below drown; in a cool corner the rings stay black and oil spots come up. */
     float even = t - (tongue - .4) * (.18 + RUN * .5) * (1. - lip) * .82;
     float down = clamp((vTop - vObj.y) / max(vTop, .01), 0., 1.);
+    float calm_ = step(SEED, .5), oily = step(1.5, SEED), rusty = 1. - calm_ - oily;
     float hair = vnoise(vec3(cos(way) * 92., sin(way) * 92., vObj.y * 30. + SEED * 5.)) * .7 + vnoise(vec3(cos(way) * 170., sin(way) * 170., vObj.y * 44.)) * .3;
-    float fur = smoothstep(.50, .84, hair) * smoothstep(.02, .07, down) * (1. - smoothstep(.14, .40 + RUST * .2, down)) * outside;
-    float br = max(smoothstep(.34, .05, even + (grain - .5) * .10 - RUST * .12), fur * (.34 + .3 * RUST));
-    g = mix(vec3(.011, .0072, .0062), vec3(.27, .078, .018), br);
-    g = mix(g, vec3(.42, .20, .07), smoothstep(.14, .0, even) * .6);
-    float oil = smoothstep(.17, .10, length(fract(vObj * 190. + blotch * 2.) - .5) * (.5 + grain)); g = mix(g, vec3(.17, .125, .085), oil * step(1.5, SEED) * smoothstep(.4, .7, t));
+    float fur = smoothstep(.50, .84, hair) * smoothstep(.02, .07, down) * (1. - smoothstep(.14, .34 + .3 * rusty, down)) * outside;
+    /* only the crest of a ring is thin enough, and the glaze never drew back evenly from all of it */
+    float bare_ = vnoise(vec3(cos(way) * 1.6, sin(way) * 1.6, vPath * .075 + 4.)), crest = -sk.y + (grain - .5) * .22 + (hair - .5) * .26 + (bare_ - .5) * .75;
+    float rings = (smoothstep(.24, .74, crest) * .92 + smoothstep(.02, .45, crest) * .14) * outside * mix(calm_, .22, oily) * (1. - rusty) * (.55 + .45 * smoothstep(1., .25, down));
+    float shoulder = rusty * outside * smoothstep(.50, .16, down + (tongue - .4) * .20 + (blotch - .5) * .22 + (hair - .5) * .10) * (.70 + .3 * smoothstep(.30, -.40, sk.y));
+    float br = max(max(smoothstep(.34, .05, even + (grain - .5) * .10), fur * (.34 + .3 * rusty)), max(rings, shoulder));
+    g = mix(vec3(.011, .0072, .0062), vec3(.33, .098, .022), br);
+    g = mix(g, vec3(.47, .225, .075), max(smoothstep(.14, .0, even) * .6, shoulder * smoothstep(.10, -.45, sk.y) * .5));
+    /* metal that floated up while the glaze was thick as syrup: crowded, never two the same, in no order */
+    vec3 oq = tilted * mix(150., 260., step(.5, vnoise(vObj * 60.))) + blotch * 2.5, oc = floor(oq); float oh = h31(oc + 3.);
+    vec3 od = fract(oq) - .5 - (vec3(h31(oc), h31(oc + 7.), h31(oc + 13.)) - .5) * .42;
+    float spot = smoothstep(1., .72, length(od) / (.20 + .30 * oh)) * oily * outside * smoothstep(.05, .18, down) * smoothstep(.22, .46, blotch + oh * .14);
+    g = mix(g, vec3(.175, .142, .098) * (.55 + .8 * oh), spot * .9);
     gr = .26; gc = 1.;
   } else if (kind == 2) {                            /* ash: dry straw that ran into green rivers */
     float river = smoothstep(.22, 1.06, col * .9 + tongue * .35 + sk.w * .30 + RUN * .16 - .22);
-    g = mix(vec3(.47, .355, .145), vec3(.115, .135, .038), river);
+    /* and inside, all the rivers end in one green lake at the bottom */
+    float lake = (1. - outside) * smoothstep(.054, .036, length(vObj.xz) + (blotch - .5) * .010); river = max(river, lake);
+    g = mix(vec3(.47, .355, .145), vec3(.115, .135, .038), river); g = mix(g, vec3(.075, .125, .062), lake * .85);
     g = mix(g, vec3(.44, .27, .12), edge * .8); g *= .82 + .36 * grain;
     float bare = smoothstep(.62, .80, vnoise(vec3(vAround * 3., vObj.y * 14., SEED * 9.))) * step(1.5, SEED); g = mix(g, body, bare * .85);
     gr = mix(.62, .20, river); gc = mix(.18, 1., river);
@@ -275,13 +297,13 @@ const NORMAL = /* glsl */ `
   along += bump * .55;
   float fy = (vObj.y - uFinger.x) / .0055; along += uFinger.y * outside * fy * exp(-fy * fy * .5) * .34;
   { /* one thumbprint, left when the pot was lifted off the wheel */
-    vec2 th = vec2((fract(vAround - .335 + .5) - .5) * 6.2832 * length(vObj.xz), vObj.y - .0125) * mat2(.94, .34, -.34, .94);
+    vec2 th = vec2((fract(vAround - .335 - SEED * .23 + .5) - .5) * 6.2832 * length(vObj.xz), vObj.y - .0125) * mat2(.94, .34, -.34, .94);
     float in_ = exp(-pow(length(th / vec2(.0062, .0085)), 4.)) * outside * (1. - uBlur) * (1. - min(1., s.thick * 3.));
     float ring_ = length(th * vec2(1.25, 1.) + vec2(.0, .0035) + .0004 * sin(th.yx * 900.));
-    along += in_ * (cos(ring_ * 11500.) * .22 * sign(th.y + .0035) - th.y * 26.);
+    along += in_ * (cos(ring_ * 11500.) * .22 * (1. - smoothstep(.14, .24, mm)) * sign(th.y + .0035) - th.y * 26.);
   }
-  float gritty = (vnoise(tilted * 760. + vec3(.4, 0., 0.)) - vnoise(tilted * 760. - vec3(.4, 0., 0.))) * mix(.20, .06, uWet) * (1. - min(1., s.thick * 2.)) * (1. - smoothstep(.3, .9, mm));
-  float ripple = s.thick * (vnoise(vObj * 34.) - vnoise(vObj * 34. + .35)) * .12;
+  float gritty = uLit < .5 ? 0. : (vnoise(tilted * 760. + vec3(.4, 0., 0.)) - vnoise(tilted * 760. - vec3(.4, 0., 0.))) * mix(.20, .06, uWet) * (1. - min(1., s.thick * 2.)) * (1. - smoothstep(.3, .9, mm));
+  float ripple = s.thick < .001 ? 0. : s.thick * (vnoise(vObj * 34.) - vnoise(vObj * 34. + .35)) * .12;
   normal = normalize(normal - vAlong * (along + ripple) + vAcross * (gritty + ripple));
   coatN = normalize(mix(nonPerturbedNormal, normal, mix(.92, .75, step(.01, s.thick))));
 }
@@ -291,7 +313,7 @@ const NORMAL = /* glsl */ `
 export function ceramicDepth(u: CeramicUniforms): MeshDepthMaterial {
   const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uLine: u.uLine, uTurn: u.uTurn });
+    Object.assign(sh.uniforms, { uLine: u.uLine, uTurn: u.uTurn }, noise);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D uLine;')
       .replace(
@@ -321,7 +343,7 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
   m.defines = { ...m.defines, ...(opt.many && { MANY: '' }), ...(opt.strap && { STRAP: '' }) };
   m.customProgramCacheKey = () => `ceramic${opt.many ? 'M' : ''}${opt.strap ? 'S' : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, noise);
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
@@ -393,8 +415,11 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           vec3 up_ = inverseTransformDirection(normal, viewMatrix), back_ = inverseTransformDirection(reflect(-normalize(vViewPosition), coatN), viewMatrix);
           float rim_ = pow(1. - clamp(dot(coatN, normalize(vViewPosition)), 0., 1.), 5.), clear_ = outside * smoothstep(-.002, .022, vObj.y);
           totalEmissiveRadiance += uFloor * clear_ * (s.colour * .55 * smoothstep(.25, -.85, up_.y) + s.coat * (.04 + .5 * rim_) * smoothstep(.0, -.45, back_.y));
+          totalEmissiveRadiance += s.colour * burners(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, up_) * .062 * (.35 + .65 * outside);
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
           float cooler = (1. - outside) * 42. + sk.y * 30. - lip * 40. + (blotch - .5) * 40. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
+          /* molten glaze is glass on the move: it creeps down the wall in strings and waits in every ring */
+          if (uGlazed > .5 && uHeat > 900.) cooler += smoothstep(900., 1180., uHeat) * outside * ((vnoise(vec3(vObj.xz * 170., vObj.y * 24. + uTime * .30)) - .5) * 74. + (vnoise(vec3(vObj.xz * 60., vObj.y * 9. + uTime * .13)) - .5) * 40.);
           totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .07 * outside * (dragged - .5));
         }`,
       )

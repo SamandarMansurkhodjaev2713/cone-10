@@ -80,3 +80,32 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 
 - Wall of the menu, art director: every second row started in the same place and the wall read as a pattern. Ten different offsets, no joint over a joint; four bricks have lost a corner or an end. Picture.
 - Change of language: the headline was wiped first and written last but one, so for nearly half a second it was not there. The sponge now goes from below upwards, the headline is the last to go and the first to come back. Frames every 80 ms.
+
+## Round 12: the whole strip, twenty frames down and up
+
+- Type designer: 16 px on every screen and 12 px on the shelf plan were small on a 1440 screen. Body 19 px there, names of forms and glazes and captions the same size as the text, the plan 15 px. Sizes from 320 to 1920 measured again, nothing cut.
+- Art director: between the loading and 573° a dark empty kiln with no word. The burners are lit now, their light runs over the brick and the pots, one line says what the night is for.
+- Shader lead: the prop in front of the lens went away as a sieve of black dots. It is drawn a second time as glass and fades evenly.
+- Glaze: three tenmoku pots were three black pots. First try painted a wasp: even orange stripes. Second try: only the crest breaks, and not all the way round.
+- Oil spots, first try: a starry sky, dots in vertical rows. Second try: two sizes in a tilted lattice, crowded, close to the black in tone.
+- Fingers that hold a pot by the foot left the same three marks at the same place under every glaze. They move with the glaze now.
+- QA: words that had burnt off were still there for a machine to read over the fire. They are now not there at all once the wipe is over, and still in the tab order.
+- Sponge on the cooling screen stopped in the middle of the brick. It leaves over the top.
+
+## Round 13: speed without giving anything up
+
+- Performance engineer: the kiln with its new bricks took 27 ms of the graphics chip a frame at white heat, against 18 before. Everything here is made of one noise, and each read of it was eight hashes. It is now one read of a 64 × 64 × 64 block filled with the same numbers.
+- Shader lead: at white heat there is no daylight, and the paint of every brick was still being worked out and multiplied by nothing. It is skipped while only the glow is left.
+- The wall behind the pots was painted first and then covered. What stands in front is drawn first now.
+- The clock that saves pixels learnt one number for the whole page, so a heavy kiln made the light workshop soft as well. It learns one for each scene, against the beat of the display, and a picture at rest is still drawn in full.
+- Art director: on a phone the burners were outside the frame. The lens steps back while they are lit.
+
+## Round 14: one pot, and the door
+
+- Creative director: the pot the visitor pulls disappeared between scenes and came back somewhere else. Both worlds share a frame now at every change; the pot stands still and the place around it changes.
+- Phone: the way to the shelves was a crumpled picture on black. It is steam now, with half the bending of the air. Frame.
+- The door swung open like a cupboard. It comes down brick by brick, and the shelves behind it fill with colour from the top. Frames.
+- From the cones the lens used to go through a closed door. It leaves by the spy hole.
+- Molten pots were flat orange shapes. The glaze moves on them in strings and waits in the rings. Frame at 1212 degrees.
+- Phone, last scene: the headline slid under the header. The scene stays, the footer comes up over it.
+- QA: whoever jumped ahead during the first throw never got a kiln: it waited for the throw to end, and the throw only ran while the wheel was on screen.

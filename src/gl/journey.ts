@@ -95,6 +95,12 @@ export class Journey {
   private stamp = 0;
   private turn = 0.6;
   private speed = 0;
+  /** A finished pot turned by a finger: how far, and how fast it still goes. */
+  private twist = 0;
+  private glide = 0;
+  private twisting = false;
+  private greeted = false;
+  private knocks = 0;
   private hand: { row: number; x: number; y: number; r0: number; z0: number } | null = null;
   private hover = { y: 0, k: 0 };
   private hoverPlace = -1;
@@ -104,7 +110,10 @@ export class Journey {
   private lastFrame = 0;
   private slow = 0;
   private calm = 0;
-  private quality = 1;
+  /** Share of the pixels each scene can afford while something moves, learnt on this very machine. */
+  private readonly share = [1, 1, 0.85, 1, 0.95, 0.85, 0.95, 0.95];
+  /** The beat of the display, ms. */
+  private beat = 16.7;
   private width = 1;
   private height = 1;
   private flash = 0;
@@ -175,6 +184,9 @@ export class Journey {
       p.u.uTurn.value = 0.6 + i * 2.2;
     });
     this.mine.material.envMap = env;
+    this.mine.u.uBurn.value = this.kiln.burn.value;
+    this.mine.u.uLit = this.kiln.lit;
+    this.mine.root.traverse((o) => (o.renderOrder = -3));
     this.kiln.scene.add(this.mine.root);
     this.digits = new Digits(o.font);
     this.kiln.scene.add(this.digits.mesh);
@@ -198,6 +210,7 @@ export class Journey {
       shimmer: 0,
       glow: 0,
       exposure: 1,
+      steam: 0,
       shadows: true,
     });
     this.roomView = view(this.room.scene, this.room.camera);
@@ -248,8 +261,12 @@ export class Journey {
       await breath();
     }
     for (const p of parts) p.visible = true;
-    this.stageKiln(5, 1285);
-    this.stage.rehearse(this.kilnView);
+    // Once with the door in place and once half taken down.
+    for (const at of [5.5, 6.5]) {
+      this.stageKiln(at, 900);
+      this.stage.rehearse(this.kilnView);
+      await breath();
+    }
     this.stamp++;
   }
 
@@ -384,10 +401,28 @@ export class Journey {
     this.wake();
   }
 
+  /** Whether a finger here turns the finished pieces. */
+  get turnable(): boolean {
+    return Math.abs(this.walk.at - 4) < 0.14 || this.walk.at > 6.9;
+  }
+  /** A finger drawn across the finished pots: `dx` in pixels, `dt` in ms since the last move. */
+  spin(dx: number, dt: number): void {
+    const a = (dx / Math.min(this.width, 700)) * 5.2;
+    this.twist += a;
+    this.twisting = true;
+    this.glide = lerp(this.glide, clamp((a / Math.max(4, dt)) * 1000, -14, 14), 0.4);
+    this.wake();
+  }
+  letGo(): void {
+    this.twisting = false;
+    this.wake();
+  }
+
   /** The same piece fired again: a breath of heat, then another outcome. */
   refire(seed: number): void {
     this.outcome = seed;
     this.flash = this.quiet ? 0 : 1;
+    if (!this.quiet) this.glide = 9;
     this.wake();
   }
 
@@ -466,7 +501,7 @@ export class Journey {
     const more = this.step(dt);
     this.watch(gap);
     // The last frame before the clock stops is the one people look at longest: it is always sharp.
-    const goal = more ? this.quality : 1;
+    const goal = more ? (this.share[Math.round(this.walk.at)] ?? 1) : 1;
     const gone = goal - this.stage.quality;
     const sharpening = Math.abs(gone) > 0.004;
     this.stage.quality = sharpening ? this.stage.quality + gone * near(dt, 0.35) : goal;
@@ -475,13 +510,19 @@ export class Journey {
     if ((more || sharpening) && !this.covered) this.raf = requestAnimationFrame(this.frame);
   };
 
-  /** Spends fewer pixels when frames get expensive. The change is free, small, and too rare to be seen. */
+  /**
+   * Spends fewer pixels where frames miss the beat of the display. The change is eased over a third of a
+   * second and only lives while things move: a picture at rest is always drawn in full.
+   */
   private watch(gap: number): void {
     if (gap > 200) return;
+    this.beat = clamp(gap < this.beat ? lerp(this.beat, gap, 0.2) : this.beat * 1.0006, 6.5, 17);
     this.calm += gap;
-    this.slow = clamp(this.slow + (gap > 21 ? 1 : -0.6), 0, 40);
-    if (this.slow > 20 && this.calm > 2000 && this.quality > 0.4) {
-      this.quality = Math.max(0.4, this.quality * 0.85);
+    this.slow = clamp(this.slow + (gap > this.beat * 1.45 ? 1 : -0.4), 0, 20);
+    const i = Math.round(this.walk.at);
+    const now = this.share[i] ?? 1;
+    if (this.slow > 6 && this.calm > 500 && now > 0.42) {
+      this.share[i] = Math.max(0.42, now * 0.82);
       this.slow = this.calm = 0;
     }
   }
@@ -489,6 +530,8 @@ export class Journey {
   /** Where the page has scrolled to. The camera follows it in about a tenth of a second. */
   follow(w: Walk): void {
     this.goal = along(w);
+    // Someone who jumps straight to another scene takes a finished pot along.
+    if (this.goal > 2.5) this.finishIntro();
     if (this.quiet || Math.abs(this.goal - this.along) > 3) {
       this.along = this.goal;
       this.walk = walkAt(this.along);
@@ -555,6 +598,16 @@ export class Journey {
       else this.speed = 0;
       this.turn = (this.turn + this.speed * dt) % (Math.PI * 200);
     }
+    // The first time they stand there glazed, somebody has just let go of the banding wheel.
+    if (!this.greeted && !this.quiet && this.walk.at > 3.97 && this.walk.at < 4.1) {
+      this.greeted = true;
+      this.glide = 2.6;
+    }
+    if (this.glide !== 0 && !this.twisting) {
+      this.twist += this.glide * dt;
+      this.glide = Math.abs(this.glide) < 0.03 ? 0 : this.glide * Math.exp(-dt / 0.85);
+      busy = true;
+    }
     if (this.flash > 0) {
       this.flash = Math.max(0, this.flash - dt / 1.5);
       busy = true;
@@ -573,7 +626,8 @@ export class Journey {
     if (drawing) u.x = (this.shown.z[ROWS - 1] ?? 0) * rise;
     else u.x = this.hand ? (this.shown.z[this.hand.row] ?? 0) : this.hover.y;
     // Hot air never stands still, so the fire keeps the clock running; cold scenes let it sleep.
-    if (!this.quiet && this.temperature > 300) busy = true;
+    const lit = this.walk.at > 2.05 && this.walk.at < 3.5;
+    if (!this.quiet && (this.temperature > 300 || lit)) busy = true;
     const at = this.walk.at;
     this.o.sound.update({
       heat: this.temperature,
@@ -635,6 +689,43 @@ export class Journey {
     return f;
   }
 
+  /** Three outcomes in a row; on a phone one pot, as large as the hand that will turn it. */
+  private row(h: number, w: number, aspect: number): Frame {
+    const ph = this.phone;
+    const span = ph ? w : this.gap * 2 + w;
+    const d =
+      Math.max(h / (ph ? 0.36 : 0.34), span / (aspect * (ph ? 0.8 : 0.82)), 0.2) / (2 * TAN);
+    return this.look([0, h * 0.5, 0], d + 0.06, 0.2, 0, 0, ph ? 0.02 : -0.32);
+  }
+
+  /**
+   * The frame that both worlds share. While the air boils the visitor's pot stays where it is, to the
+   * pixel, and everything round it changes: the workshop into the kiln, the kiln into the workshop.
+   * On the shelf it stands a little smaller, so the lens stands closer. `push` is how far it has crept in.
+   */
+  private kept(inside: boolean, push: number): Frame {
+    const ph = this.phone;
+    const { height, belly } = this.mine.path;
+    const k = fit(belly, height);
+    const spot = placeAt(this.place);
+    const aspect = this.width / this.height;
+    const size = Math.max(
+      (height * k) / (ph ? 0.34 : 0.4),
+      (belly * 2 * k) / (aspect * (ph ? 0.7 : 0.3)),
+      0.22,
+    );
+    const d = (size / (2 * TAN) + 0.04) / (inside ? 1 : k);
+    const f = this.look(
+      inside ? [spot.x, spot.y + 0.0006 + height * k * 0.5, spot.z] : [0, height * 0.5, 0],
+      d * (1 - 0.16 * push),
+      0.1,
+      spot.x > 0 ? -0.1 : 0.1,
+      0,
+      ph ? 0.08 : -0.16,
+    );
+    return f;
+  }
+
   private roomFrame(at: number): Frame {
     const c = piece.clay;
     const h = c.z[ROWS - 1] ?? 0.1;
@@ -643,29 +734,31 @@ export class Journey {
     const ph = this.phone;
     const size = (fh: number, fw: number) => Math.max(h / fh, w / (aspect * fw), 0.17) / (2 * TAN);
     if (at > 2.5) {
-      const gap = this.gap;
-      const span = ph ? w : gap * 2 + w;
-      const d =
-        Math.max(h / (ph ? 0.3 : 0.32), span / (aspect * (ph ? 0.62 : 0.8)), 0.2) / (2 * TAN);
-      return this.look([0, h * 0.5, 0], d + 0.06, 0.2, 0, 0, ph ? 0.1 : -0.34);
+      const row = this.row(h, w, aspect);
+      if (at < 4)
+        return this.blend(this.kept(false, ease(0, 0.5, at - 3)), row, ease(0.5, 1, at - 3));
+      return this.blend(row, this.kept(false, 0), ease(0.02, 0.34, at - 4));
     }
     const hero = this.look(
       [0, h * 0.45, 0],
-      size(ph ? 0.27 : 0.42, ph ? 0.6 : 0.34) + 0.05,
+      size(ph ? 0.36 : 0.42, ph ? 0.78 : 0.34) + 0.05,
       0.235,
       0,
       ph ? 0 : 0.44,
-      ph ? -0.27 : -0.14,
+      ph ? -0.33 : -0.14,
     );
     const form = this.look(
       [0, h * 0.45, 0],
-      size(ph ? 0.3 : 0.5, ph ? 0.62 : 0.42) + 0.05,
+      size(ph ? 0.38 : 0.5, ph ? 0.8 : 0.42) + 0.05,
       0.2,
       0,
       ph ? 0 : -0.36,
-      ph ? 0.1 : -0.1,
+      ph ? 0.2 : -0.1,
     );
-    const shot = this.blend(hero, form, ease(0, 1, at));
+    const shot =
+      at > 1
+        ? this.blend(form, this.kept(false, 0), ease(0, 0.4, at - 1))
+        : this.blend(hero, form, ease(0, 1, at));
     if (this.close <= 0) return shot;
     // Down at the wheel, an arm's length from where the lump lands.
     const low = this.look(
@@ -712,9 +805,13 @@ export class Journey {
     const w = this.mine.path.belly * 2 * k;
     const wide = (): Frame => {
       const { share, y } = this.free.place;
-      const frame = ph ? Math.max(1.27 / aspect, 0.95 / share) : clamp(1.95 / aspect, 1.12, 1.42);
+      // On a narrow screen the lens steps back when the burners at the sides are lit.
+      const across = at < 3 ? lerp(1.27, 1.56, ease(0.06, 0.32, at - 2)) : 1.27;
+      const frame = ph ? Math.max(across / aspect, 0.95 / share) : clamp(1.95 / aspect, 1.12, 1.42);
       const d = frame / (2 * TAN);
       const f = this.lend(ph ? 0 : -0.35, ph ? (at > 3 ? 0.06 : y) : 0);
+      // The sheet has left, so the kiln takes the middle of the screen.
+      if (ph && at < 3) f.sy = lerp(y, 0.06, ease(0.08, 0.4, at - 2));
       f.p.set(ph ? 0 : 0.12, ph ? 1 : 0.86, ph ? d - 0.1 : d);
       f.t.set(ph ? 0 : 0.02, ph ? 0.66 : 0.62, ph ? -0.3 : -0.2);
       return f;
@@ -728,13 +825,7 @@ export class Journey {
         sx,
         sy,
       );
-    const quartz = beside(
-      ph ? 0.24 : 0.4,
-      ph ? 0.5 : 0.3,
-      0,
-      ph ? 0.06 : -0.16,
-      spot.x > 0 ? -0.1 : 0.1,
-    );
+    const kept = (push: number) => this.kept(true, push);
     const cones = (): Frame => {
       const frame = ph ? 0.15 / aspect : Math.max(0.19, 0.22 / aspect);
       return this.look(
@@ -754,22 +845,46 @@ export class Journey {
       return f;
     };
     const open = beside(
-      ph ? Math.min(0.2, this.free.open.share * 0.58) : 0.42,
-      ph ? 0.4 : 0.26,
+      ph ? Math.min(0.32, this.free.open.share * 0.74) : 0.46,
+      ph ? 0.62 : 0.3,
       ph ? 0 : 0.4,
       ph ? this.free.open.y : -0.14,
       spot.x > 0 ? -0.16 : 0.16,
     );
-    if (at <= 3) return this.blend(wide(), quartz, ease(0.05, 0.95, at - 2));
-    if (at < 4) {
-      const f = this.blend(quartz, quartz, 0);
-      f.p.lerp(f.t, ease(0, 0.8, at - 3) * 0.16);
+    /** The whole face of the kiln, or on a phone the strip of it your place is behind. */
+    const front = (): Frame => {
+      const f = this.lend(0, 0);
+      const frame = ph ? Math.max(0.86 / aspect, 1.62) : Math.max(1.78, 2.5 / aspect);
+      const x = ph ? clamp(spot.x, -0.4, 0.4) : 0;
+      f.p.set(x * 0.8 + 0.05, 0.84, 0.2 + frame / (2 * TAN));
+      f.t.set(x, 0.74, 0.1);
       return f;
+    };
+    /** At the spy hole, where the potter looks at the cones from. */
+    const spy = (z: number): Frame => {
+      const f = this.lend(0, 0);
+      f.p.set(0.007, 1.02, z);
+      f.t.set(0.012, 1.0 - 0.1 * clamp(0.3 - z), z - 0.6);
+      return f;
+    };
+    if (at < 2) return this.blend(kept(0), wide(), ease(0.5, 1, at - 1));
+    if (at <= 3) return this.blend(wide(), kept(0), ease(ph ? 0.4 : 0.05, 0.95, at - 2));
+    if (at < 4) return kept(ease(0, 0.5, at - 3));
+    if (at <= 5) {
+      const back = this.blend(kept(0), wide(), ease(0.36, 0.66, at - 4));
+      return at < 4.74 ? back : this.blend(back, cones(), ease(0.74, 1, at - 4));
     }
-    // The haze has gone before the camera moves: the whole kiln at 1140° deserves a clean look.
-    if (at <= 5) return this.blend(wide(), cones(), ease(0.66, 1, at - 4));
-    if (at <= 6) return this.blend(cones(), shut(), ease(0, 0.62, at - 5));
-    return this.blend(shut(), open, ease(0.3, 1, at - 6));
+    // Out the way the potter looks in: up from the cones, back through the hole in the door.
+    if (at <= 6) {
+      const f = at - 5;
+      const inside = this.blend(cones(), spy(0.05), ease(0, 0.46, f));
+      if (f < 0.4) return inside;
+      const out = this.blend(spy(0.05), shut(), ease(0.4, 0.96, f));
+      return this.blend(inside, out, ease(0.4, 0.52, f));
+    }
+    const f = at - 6;
+    if (f < 0.62) return this.blend(shut(), front(), ease(0, 0.24, f));
+    return this.blend(front(), open, ease(0.62, 1, f));
   }
 
   private heatAt(at: number, hold: number): number {
@@ -789,7 +904,7 @@ export class Journey {
       case 5:
         return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 985, e);
       case 6:
-        return f === 0 ? lerp(985, 900, hold) : lerp(900, 20, ease(0, 0.7, f));
+        return f === 0 ? lerp(985, 900, hold) : lerp(900, 20, ease(0, 0.2, f));
       default:
         return 20;
     }
@@ -805,8 +920,10 @@ export class Journey {
       ? this.quiet
         ? ease(0.45, 0.55, f)
         : seg === 4
-          ? ease(0.1, 0.64, f)
-          : ease(0.18, 0.82, f)
+          ? ease(0.18, 0.44, f)
+          : seg === 3
+            ? ease(0.28, 0.66, f)
+            : ease(0.3, 0.7, f)
       : 0;
     const inRoom = seg === 0 || seg === 1 || seg === 4;
     const heat = this.heatAt(at, hold);
@@ -822,6 +939,8 @@ export class Journey {
       this.stage.render(this.roomView, this.kilnView, 1 - roomNow, this.time);
       return;
     }
+    this.kilnView.steam = seg === 1 ? 1 : seg === 4 ? 0.25 : 0;
+    this.roomView.steam = 0.45;
     const from = inRoom ? this.roomView : this.kilnView;
     const to = inRoom ? this.kilnView : this.roomView;
     this.stage.render(from, change ? to : null, mix, this.time);
@@ -835,7 +954,7 @@ export class Journey {
     // In the row the calm outcome stands left, the rusty one in the middle, the odd one right.
     a.root.position.x = show ? -this.gap : 0;
     c.root.position.x = show ? this.gap : 0;
-    const pour = this.quiet ? 1 : ease(3.42, 3.98, at);
+    const pour = this.quiet ? 1 : ease(3.6, 3.99, at);
     [a, b, c].forEach((p, i) => {
       const u = p.u;
       u.uWet.value = table ? 0 : 1 - 0.35 * ease(1, 1.3, at);
@@ -850,7 +969,8 @@ export class Journey {
         u.uRust.value = [0.2, 0.75, 0.1][seed] ?? 0.2;
       }
     });
-    a.u.uTurn.value = table ? 0.9 : this.turn;
+    if (table) for (const p of this.pots) p.u.uTurn.value = 0.9 + this.twist;
+    else a.u.uTurn.value = this.turn;
     a.u.uShake.value = this.shown.shake;
     a.u.uBlur.value = clamp((this.speed - 1.5) / 4);
     this.land(a);
@@ -904,11 +1024,9 @@ export class Journey {
     const k = fit(m.path.belly, m.path.height);
     m.root.scale.setScalar(k);
     const spot = placeAt(this.place);
-    // At the loading it is still being lowered onto the shelf.
-    const lower = at < 2 ? 1 - ease(1.62, 1.98, at) : 0;
-    m.root.position.set(spot.x, spot.y + 0.0006 + lower * 0.05, spot.z + lower * 0.12);
+    m.root.position.set(spot.x, spot.y + 0.0006, spot.z);
     const u = m.u;
-    u.uTurn.value = 0.9;
+    u.uTurn.value = at < 2 ? this.turn : 0.9 + (at > 6 ? this.twist : 0);
     u.uWet.value = glazed ? 0 : 0.75 * (1 - ease(1.9, 2.4, at));
     u.uFired.value = glazed ? 2 : ease(500, 900, heat);
     u.uGlazed.value = glazed;
@@ -917,19 +1035,30 @@ export class Journey {
     u.uTime.value = this.time;
     const day =
       at < 4
-        ? (1 - 0.9 * ease(2.1, 2.75, at)) * (1 - ease(3.05, 3.3, at))
+        ? (1 - 0.9 * ease(2.2, 2.78, at)) * (1 - ease(3.05, 3.3, at))
         : at < 5.2
           ? 0
           : at < 6
             ? 0.2 * ease(5.5, 5.9, at)
-            : lerp(0.2, 1, ease(6.15, 6.8, at));
-    const shut = at < 5.2 ? 0 : at < 6 ? ease(5.4, 5.9, at) : 1 - ease(6.04, 6.62, at);
+            : lerp(0.2, 1, ease(6.1, 6.3, at));
+    // The door comes down brick by brick; the lens goes in when the last ones are on their way.
+    const out = at < 5.1 ? 1 : clamp((at - 6.17) / 0.72);
+    if (at > 5.1) {
+      const n = this.kiln.taken;
+      if (n !== this.knocks && out > 0 && out < 1) this.o.sound.knock();
+      this.knocks = n;
+    }
     this.kiln.after = at > 5;
     this.kiln.update({
       heat,
       day,
-      open: 1 - shut,
-      plug: at > 5.2 && at < 6.5 ? 1 : 0,
+      out,
+      plug: at > 5.1 && at < 6.15 ? 1 : 0,
+      // The gas is lit as soon as the loading is over; by the quartz the walls glow on their own.
+      burn:
+        at < 4
+          ? ease(2.06, 2.24, at) * lerp(1, 0.22, ease(2.62, 2.92, at)) * (1 - ease(3.1, 3.5, at))
+          : 0,
       fired: u.uFired.value,
       glazed,
       time: this.time,
@@ -937,17 +1066,33 @@ export class Journey {
     m.material.envMapIntensity = this.kiln.indoors;
     u.uFloor.value.copy(this.kiln.floor);
     this.kiln.showTiles(at < 3 ? 1 - ease(2.3, 2.6, at) : 0);
-    this.kiln.clear(this.place, at < 4 ? ease(2.35, 2.8, at) : ease(6.4, 6.9, at));
+    this.kiln.clear(
+      this.place,
+      at < 2
+        ? 1 - ease(1.5, 1.9, at)
+        : at < 4
+          ? ease(2.35, 2.8, at)
+          : at < 5
+            ? 1 - ease(4.36, 4.6, at)
+            : ease(6.6, 6.95, at),
+    );
     const cam = this.kiln.camera;
     this.aim(cam, this.kilnFrame(at));
     this.kilnView.shimmer = this.quiet ? 0 : ease(350, 900, heat) * (at > 5.6 ? 0.35 : 1);
     this.kilnView.glow = ease(420, 900, heat) * (at > 5.7 ? 0.5 : 1);
     this.kilnView.exposure = lerp(1.0, 0.92, ease(900, 1285, heat));
     this.kilnView.glow *= 1 - 0.55 * ease(1050, 1285, heat);
+    // Behind the kiln it is night while it cools; on the third morning the workshop is light.
+    const morning = ease(6.1, 6.32, at);
+    this.kilnView.back.setRGB(
+      lerp(0.05, 0.749, morning),
+      lerp(0.03, 0.839, morning),
+      lerp(0.02, 0.776, morning),
+    );
     this.number(at, heat, spot, m.path.height * k, m.path.belly * k);
-    const pose = lower + (day > 0 ? 2 : 0);
+    const pose = day > 0 ? 2 : 0;
     this.kilnView.shadows =
-      this.moved(1, this.stamp * 97 + this.place, shut, pose, this.kiln.state) && day > 0;
+      this.moved(1, this.stamp * 97 + this.place, out, pose, this.kiln.state) && day > 0;
   }
 
   /** The big number: straw on dull red, soot on straw. It stands behind the piece, or behind the cones. */

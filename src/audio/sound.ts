@@ -8,6 +8,7 @@ export class Sound {
   private burner: { gain: GainNode; filter: BiquadFilterNode } | null = null;
   private clay: { gain: GainNode; filter: BiquadFilterNode } | null = null;
   private wheel: { gain: GainNode; osc: OscillatorNode } | null = null;
+  private noise: AudioBuffer | null = null;
   private nextPing = 0;
   on = false;
 
@@ -27,6 +28,7 @@ export class Sound {
     this.master.gain.value = 0;
     this.master.connect(ctx.destination);
     const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    this.noise = noise;
     const d = noise.getChannelData(0);
     let low = 0;
     for (let i = 0; i < d.length; i++) {
@@ -80,6 +82,38 @@ export class Sound {
       this.ping(0.5 + Math.random() * 0.5);
       this.nextPing = t + 0.25 + Math.random() ** 2 * 2.6;
     }
+  }
+
+  private lastKnock = 0;
+  /** A firebrick leaves its place: a short scrape, then a dull knock without any ring to it. */
+  knock(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.noise || !this.on) return;
+    const t = ctx.currentTime;
+    if (t - this.lastKnock < 0.055) return;
+    this.lastKnock = t;
+    const envelope = (peak: number, at: number, length: number) => {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(peak, at + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      g.connect(this.master as GainNode);
+      return g;
+    };
+    const scrape = ctx.createBufferSource();
+    scrape.buffer = this.noise;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1500 + Math.random() * 900;
+    band.Q.value = 0.9;
+    scrape.connect(band).connect(envelope(0.16, t, 0.09 + Math.random() * 0.05));
+    scrape.start(t, Math.random() * 1.6, 0.2);
+    const body = ctx.createOscillator();
+    body.frequency.setValueAtTime(230 + Math.random() * 60, t + 0.07);
+    body.frequency.exponentialRampToValueAtTime(120, t + 0.14);
+    body.connect(envelope(0.2, t + 0.07, 0.11));
+    body.start(t + 0.07);
+    body.stop(t + 0.22);
   }
 
   /** One hairline crack in the glaze: a tiny bell, two partials that do not agree. */

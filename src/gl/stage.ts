@@ -15,7 +15,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { NOISE } from './glsl';
+import { NOISE, noise } from './glsl';
 
 export interface View {
   scene: Scene;
@@ -26,6 +26,8 @@ export interface View {
   shimmer: number;
   glow: number;
   exposure: number;
+  /** Steam in the front between two scenes, 0…1. Taken from the scene that comes second. */
+  steam: number;
   /** Something that casts a shadow has moved since the last frame. */
   shadows: boolean;
 }
@@ -66,6 +68,7 @@ export class Stage {
       depthTest: false,
       depthWrite: false,
       uniforms: {
+        ...noise,
         tA: { value: this.a.texture },
         tB: { value: null },
         uMix: { value: 0 },
@@ -77,11 +80,12 @@ export class Stage {
         uGlow: { value: new Vector2() },
         uExposure: { value: new Vector2(1, 1) },
         uPart: { value: new Vector2(1, 1) },
+        uSteam: { value: 0 },
       },
       vertexShader:
         'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uTime, uAspect; uniform vec3 uBackA, uBackB; uniform vec2 uShimmer, uGlow, uExposure, uPart;
+      varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uTime, uAspect, uSteam; uniform vec3 uBackA, uBackB; uniform vec2 uShimmer, uGlow, uExposure, uPart;
       ${NOISE}
       vec3 film(vec3 x){ /* Hill curve fitted to a print film; keeps orange orange until it is really hot */
         x = mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777) * x;
@@ -116,12 +120,18 @@ export class Stage {
           float line = m * 1.9 - .45 + w.x * .20 + w2.x * .06;
           float t = smoothstep(-.17, .17, line - uv.y);
           float boil = exp(-pow((line - uv.y) / .26, 2.)) * smoothstep(0., .12, m) * smoothstep(1., .88, m);
-          vec2 k = (w * vec2(.05, .085) + w2 * vec2(.016, .028)) * boil + d;
+          vec2 k = (w * vec2(.022, .038) + w2 * vec2(.008, .014)) * boil + d;
           vec3 A = vec3(0.), B = vec3(0.);
           float grain = h31(vec3(gl_FragCoord.xy, 7.));
           for (int i = 0; i < 6; i++) { float f = .55 + .18 * (float(i) + grain); vec2 u = clamp(uv + k * f, .002, .998);
             if (t < .999) A += look(tA, u, uBackA, uGlow.x, uExposure.x); if (t > .001) B += look(tB, u, uBackB, uGlow.y, uExposure.y); }
           c = mix(A, B, t) / 6.;
+          /* the last water leaves as steam: thick where the front stands, in rags above it */
+          if (uSteam > .001) {
+            float rag = fbm(vec3(uv.x * uAspect * 3.4 + w.x * .5, uv.y * 2.1 - uTime * .42 - m * 1.3, uTime * .10));
+            float far = line - uv.y, veil = exp(-pow(far / .30, 2.)) * smoothstep(.0, .22, m) * smoothstep(1., .72, m);
+            c = mix(c, vec3(.925, .945, .915) - .10 * rag, clamp(veil * (.28 + 1.15 * smoothstep(.30, .66, rag)), 0., .97) * uSteam);
+          }
         } else c = m < .5 ? look(tA, clamp(uv + d, .001, .999), uBackA, uGlow.x, uExposure.x) : look(tB, clamp(uv + d, .001, .999), uBackB, uGlow.y, uExposure.y);
         c += (h31(vec3(gl_FragCoord.xy, fract(uTime) * 91.)) - .5) * .014;
         gl_FragColor = vec4(c, 1.);
@@ -198,6 +208,7 @@ export class Stage {
     set('uMix', both ? mix : 0);
     (u['uPart']?.value as Vector2).set(w / this.size.x, h / this.size.y);
     set('uTime', time % 600);
+    set('uSteam', second.steam);
     set('uBackA', first.back);
     set('uBackB', second.back);
     (u['uShimmer']?.value as Vector2).set(first.shimmer, second.shimmer);

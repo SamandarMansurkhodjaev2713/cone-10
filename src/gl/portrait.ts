@@ -74,6 +74,7 @@ export class Portrait {
         shimmer: 0,
         glow: 0,
         exposure: 1,
+        steam: 0,
         shadows: true,
       },
       null,

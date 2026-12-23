@@ -18,7 +18,7 @@ import {
   type IUniform,
 } from 'three';
 import { Drops } from './drops';
-import { NOISE } from './glsl';
+import { NOISE, noise } from './glsl';
 import type { Pot } from './pot';
 
 type Slip = {
@@ -65,7 +65,7 @@ function splashed(
 ): MeshPhysicalMaterial {
   m.customProgramCacheKey = () => `slip-${key}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, noise);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vO, vRound, vUp;')
       .replace(
@@ -127,6 +127,7 @@ function splashed(
 function porous(m: MeshPhysicalMaterial): MeshPhysicalMaterial {
   m.customProgramCacheKey = () => 'sponge';
   m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, noise);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vO;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');

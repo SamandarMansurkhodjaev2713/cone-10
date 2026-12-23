@@ -64,8 +64,12 @@ html {
 }
 body {
   margin: 0;
-  font: 400 clamp(16px, 0.35vw + 12.4px, 20px) / 1.45 var(--face);
+  font: 400 clamp(17px, 0.42vw + 13px, 22px) / 1.42 var(--face);
   overflow-x: clip;
+}
+/* Bitter is lighter than Coustard at the same size. */
+:lang(ru) body {
+  font-weight: 500;
 }
 h1,
 h2,
@@ -329,14 +333,30 @@ form .glazed {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-  transition: text-decoration-color 0.25s;
+  text-decoration: none;
+  /* A faint line drawn with a needle; the pointer goes over it again, deeper. */
+  background:
+    linear-gradient(currentColor, currentColor) 0 calc(50% + 0.86em) / 0 2px no-repeat,
+    linear-gradient(
+        color-mix(in srgb, currentColor 42%, transparent),
+        color-mix(in srgb, currentColor 42%, transparent)
+      )
+      0 calc(50% + 0.86em) / 100% 2px no-repeat;
+  transition: background-size 0.22s var(--heat);
 }
-.line:hover {
-  text-decoration-color: currentColor;
+.line:hover,
+.line:focus-visible {
+  background-size:
+    100% 2px,
+    100% 2px;
+  transition-duration: 0.42s;
+}
+/* The line is as long as the words, wherever the link stands. */
+.sheet > .line {
+  align-self: flex-start;
+}
+.line:active {
+  opacity: 0.7;
 }
 
 /* ---- shelf cards along the top ---- */
@@ -379,8 +399,17 @@ form .glazed {
 .go {
   font-weight: 900;
 }
+a.tag {
+  transition:
+    background-color 0.25s,
+    transform 0.3s var(--heat);
+}
 .tag:hover {
   background: #3a2a20;
+}
+a.tag:active {
+  transform: translateY(2px);
+  transition-duration: 0.08s;
 }
 .now:hover {
   background: var(--cream);
@@ -690,6 +719,11 @@ form .glazed {
 .gl .world {
   display: block;
 }
+/* A finger drawn sideways turns the pot; up and down still belongs to the page. */
+.gl[data-page='home'] body,
+.gl .world {
+  touch-action: pan-y pinch-zoom;
+}
 .gl .world.lit {
   opacity: 1;
 }
@@ -713,6 +747,12 @@ html[data-page='home'] main {
 }
 .gl .scene {
   height: calc(100svh * (1 + var(--hold, 0.5)));
+  /* A longer way to the next scene, where the picture between them is worth it. */
+  margin-bottom: calc(100svh * var(--pass, 0));
+}
+.gl #open {
+  height: calc(100svh * (1 + var(--hold, 0.5)) + var(--foot, 0px));
+  margin-bottom: calc(-1 * var(--foot, 0px));
 }
 .stage {
   position: relative;
@@ -739,6 +779,7 @@ html:not(.gl) main {
 }
 .copy {
   transition: clip-path 0.42s var(--heat);
+  opacity: 1;
   clip-path: inset(-20px -20px -40px -20px);
 }
 /* Words do not fade: half-transparent type on a glowing wall cannot be read. They burn off from below. */
@@ -746,6 +787,11 @@ html:not(.gl) main {
 .gl .away .outcomes {
   clip-path: inset(-20px -20px 100% -20px);
   pointer-events: none;
+  /* Once burnt off, not there to be found; still in the tab order, which brings it back. */
+  opacity: 0;
+  transition:
+    clip-path 0.42s var(--heat),
+    opacity 0s 0.42s;
 }
 .gl .away .copy *,
 .gl .away .outcomes * {
@@ -753,6 +799,7 @@ html:not(.gl) main {
 }
 .outcomes {
   transition: clip-path 0.42s var(--heat);
+  opacity: 1;
   clip-path: inset(-20px -20px -40px -20px);
 }
 .stage > .tag {
@@ -760,6 +807,10 @@ html:not(.gl) main {
 }
 .gl .away .stage > .tag {
   clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  transition:
+    clip-path 0.3s var(--heat),
+    opacity 0s 0.3s;
 }
 
 .hero {
@@ -812,7 +863,7 @@ html:not(.gl) main {
 .sheet {
   position: absolute;
   inset: 0 0 0 auto;
-  width: clamp(400px, 38vw, 640px);
+  width: clamp(420px, 40vw, 720px);
   padding: 84px calc(var(--edge) + 34px) 28px clamp(24px, 2.6vw, 48px);
   display: flex;
   flex-direction: column;
@@ -831,6 +882,33 @@ html:not(.gl) main {
 }
 .picked {
   font-size: 1.3em;
+}
+.aside {
+  position: fixed;
+  left: var(--edge);
+  bottom: max(28px, env(safe-area-inset-bottom));
+  max-width: min(19em, calc(100vw - 2 * var(--edge)));
+  padding: 16px 20px;
+  font-size: 1.2em;
+  line-height: 1.3;
+  text-wrap: balance;
+  clip-path: inset(0 0 100% 0);
+  visibility: hidden;
+  transition:
+    clip-path 0.3s var(--heat),
+    visibility 0s 0.3s;
+}
+.aside.on {
+  clip-path: inset(0);
+  visibility: visible;
+  transition: clip-path 0.36s var(--heat);
+}
+html:not(.gl) .aside {
+  position: static;
+  display: block;
+  max-width: none;
+  clip-path: none;
+  visibility: visible;
 }
 .mine {
   position: absolute;
@@ -868,13 +946,15 @@ html:not(.gl) main {
   justify-items: center;
   padding: 2px 2px 7px;
   cursor: pointer;
-  font-size: 0.86em;
+  font-size: 0.97em;
   line-height: 1.1;
   text-align: center;
 }
 .kinds input,
 .swatches input {
   position: absolute;
+  /* Over the picture, which rises to its own layer when it moves. */
+  z-index: 1;
   opacity: 0;
   inset: 0;
   width: 100%;
@@ -884,12 +964,25 @@ html:not(.gl) main {
 }
 .kinds svg {
   width: 100%;
-  max-width: 78px;
+  max-width: 84px;
   fill: #8f7a64;
-  transition: fill 0.25s;
+  transform-origin: 50% 96%;
+  transition:
+    fill 0.25s,
+    transform 0.4s var(--heat);
+}
+.kinds span,
+.sw span {
+  position: relative;
+  z-index: 2;
 }
 .kinds label:hover svg {
   fill: #6a5442;
+  transform: scale(0.97, 1.09);
+}
+.kinds label:active svg {
+  transform: scale(1.06, 0.9);
+  transition-duration: 0.09s;
 }
 .kinds label:has(:checked) {
   background: var(--ink);
@@ -989,12 +1082,15 @@ input[type='range']::-moz-range-thumb {
   padding-bottom: 3px;
 }
 .plan button {
-  min-height: clamp(26px, 4.4svh, 40px);
+  min-height: clamp(27px, 4.7svh, 46px);
   background: #4b8a6d;
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 0.75rem;
+  font-size: clamp(14px, 0.8em, 18px);
+  transition:
+    transform 0.3s var(--heat),
+    background-color 0.3s;
 }
 .plan button[data-taken] {
   background: #3a2c24;
@@ -1006,8 +1102,23 @@ input[type='range']::-moz-range-thumb {
   color: var(--ink);
   font-weight: 900;
 }
+/* A pot set down on its tile. */
+.plan button[aria-pressed='true'] i {
+  animation: land 0.34s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+@keyframes land {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
 .plan button:hover:not([data-taken]) {
   box-shadow: inset 0 0 0 3px var(--cream);
+  transform: translateY(-2px);
+}
+.plan button:active:not([data-taken]) {
+  transform: translateY(1px);
+  transition-duration: 0.08s;
 }
 .plan i {
   font-style: normal;
@@ -1018,7 +1129,7 @@ input[type='range']::-moz-range-thumb {
 .key {
   display: flex;
   gap: 20px;
-  font-size: 0.9em;
+  font-size: 0.95em;
 }
 .key i {
   display: inline-block;
@@ -1080,7 +1191,7 @@ input[type='range']::-moz-range-thumb {
   position: relative;
   display: grid;
   gap: 11px;
-  font-size: 0.86em;
+  font-size: 0.97em;
   line-height: 1.15;
 }
 .sw i {
@@ -1146,6 +1257,7 @@ input[type='range']::-moz-range-thumb {
   translate: -50% 0;
   text-align: center;
   text-wrap: balance;
+  font-size: 1.1em;
   line-height: 1.25;
   left: calc(22% + 28% * var(--i, 0));
   bottom: 5svh;
@@ -1229,13 +1341,13 @@ dt {
   background: var(--soot);
   padding: 8px 10px;
   white-space: nowrap;
-  /* Out of sight, still the name of the link for a screen reader. */
-  clip-path: inset(50%);
+  /* The link has its name in a label, so out of sight means not there at all. */
+  visibility: hidden;
   pointer-events: none;
 }
 .scale a:hover b,
 .scale a:focus-visible b {
-  clip-path: none;
+  visibility: visible;
 }
 .mercury {
   display: none;
@@ -1592,7 +1704,7 @@ html:not(.gl) .preview .still {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   }
   .sw {
-    font-size: 12px;
+    font-size: 14px;
   }
   .touch {
     top: 30svh;
@@ -1609,7 +1721,7 @@ html:not(.gl) .preview .still {
 /* Low wide windows: laptops with a dock, half-height windows. */
 @media (max-height: 640px) and (min-width: 721px) {
   body {
-    font-size: 15px;
+    font-size: 16px;
   }
   .sheet {
     padding-top: 66px;
@@ -1628,7 +1740,7 @@ html:not(.gl) .preview .still {
     grid-template-columns: repeat(8, 1fr);
   }
   .kinds label {
-    font-size: 12px;
+    font-size: 14px;
   }
   .plan button {
     min-height: 25px;
@@ -1768,8 +1880,12 @@ html:not(.gl) .preview .still {
   .glazing .swatches {
     margin-top: auto;
   }
+  .swatches {
+    gap: 4px;
+  }
   .sw {
-    font-size: 12px;
+    font-size: 14px;
+    letter-spacing: -0.02em;
   }
   /* A heavier name would run into its neighbour here. */
   .sw:has(:checked) span {
@@ -1895,7 +2011,7 @@ html:not(.gl) .preview .still {
 }
 @media (max-width: 380px), (max-width: 720px) and (max-height: 700px) {
   body {
-    font-size: 15px;
+    font-size: 16px;
   }
   .lang {
     display: none;
@@ -1923,7 +2039,8 @@ html:not(.gl) .preview .still {
     transition-duration: 0.01s;
   }
   .glazed .coat,
-  .glazed .coat::after {
+  .glazed .coat::after,
+  .plan i {
     animation: none !important;
   }
 }
