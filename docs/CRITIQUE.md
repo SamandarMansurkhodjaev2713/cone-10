@@ -75,3 +75,8 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Crazing: straight lines like a wiring plan. Redrawn as curves, thinner, behind the words. Frame.
 - Sending: black drips under a glowing tile. They glow too, and the tile keeps its width when the words change. Frame.
 - Glazes: gradients in rounded boxes. Five test tiles, grooved, dipped, with bare feet. Frame.
+
+## Round 11: menu and language
+
+- Wall of the menu, art director: every second row started in the same place and the wall read as a pattern. Ten different offsets, no joint over a joint; four bricks have lost a corner or an end. Picture.
+- Change of language: the headline was wiped first and written last but one, so for nearly half a second it was not there. The sponge now goes from below upwards, the headline is the last to go and the first to come back. Frames every 80 ms.

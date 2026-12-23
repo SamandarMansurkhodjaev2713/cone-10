@@ -1774,9 +1774,6 @@ html:not(.gl) .preview .still {
   /* A heavier name would run into its neighbour here. */
   .sw:has(:checked) span {
     font-weight: 400;
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 3px;
   }
   .outcomes {
     inset: auto;

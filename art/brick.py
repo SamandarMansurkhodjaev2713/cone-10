@@ -116,12 +116,18 @@ if 'faces' in WHAT:
 def wall(w, h, px, seed, hole=None):
     """Running bond laid by hand, thin joints struck with the brick's own edge."""
     f = Field(w, h, px, seed); r = f.r; J = 3.6; z = -3.4 + .22 * f.noise(.7, 6, .9) + .5 * f.noise(6, 40); c = np.ones((h, w, 3)) * lin('#a3927c') * (1 + .10 * f.noise(.3, 2.2, .5) + .10 * f.noise(6, 50))[..., None]
-    row = 0; y = -r.uniform(10, 50)
+    row = 0; y = -r.uniform(10, 50); shift = (0., .47, .18, .63, .34, .79, .12, .55, .27, .7)   # a mason's eye, not a ruler: no joint over a joint, no two rows alike
+    broken = [(.12, .27), (.87, .20), (.90, .74), (.17, .82)]
     while y < h / px:
-        x = -FULL[0] * (.5 if row % 2 else 0) - r.uniform(5, 14) - 60; row += 1
+        x = -FULL[0] * shift[row % 10] - r.uniform(5, 14) - 60; row += 1
         while x < w / px:
             L = HALF[0] if r.random() < .045 else FULL[0] + r.uniform(-1.5, 1.5); bw, bh = int(L * px), int(FULL[1] * px); a, b, _ = face(bw, bh, px, int(r.integers(1 << 30)), bw / px, bh / px, .07)
             tint = np.array([1, 1, 1]) * r.uniform(.78, 1.08); t = r.random(); tint = tint * (np.array([1., .80, .62]) if t > .84 else np.array([.86, .88, .92]) if t < .12 else np.array([1, r.uniform(.95, 1.02), r.uniform(.88, 1.02)]))
+            hit = [q for q in broken if x < q[0] * w / px < x + L and y < q[1] * h / px < y + FULL[1]]
+            if hit:                                                                                     # frost and a careless trolley: a corner gone, or the whole end
+                g = Field(bw, bh, px, int(r.integers(1 << 30))); end, up = r.random() < .5, r.random() < .5; u = g.X if end else bw / px - g.X; v = g.Y if up else bh / px - g.Y
+                line = (r.uniform(48, 84) - u) if len(broken) % 2 else (r.uniform(52, 70) - u * .62 - v * 1.15); line = line + 3.4 * g.noise(9, 60) + 1.1 * g.noise(2, 9); k = smooth(-.4, 1.2, line)
+                deep = 2.2 + 3.2 * smooth(0, 26, line) + .9 * g.noise(3, 20) + .34 * g.noise(.8, 5); a = a - k * deep.clip(.8, 9); b = b * (1 - k)[..., None] + (lin('#c9a578') * (1 + .10 * g.noise(1, 7) + .10 * g.noise(8, 40))[..., None]) * k[..., None]; broken.remove(hit[0])
             tilt = r.normal(0, .0035), r.normal(0, .006); yy, xx = np.mgrid[0:bh, 0:bw] / px; a = a + r.normal(0, .55) + tilt[0] * (xx - L / 2) + tilt[1] * (yy - 33); i0, j0 = int((y + r.normal(0, .5)) * px), int((x + r.normal(0, .5)) * px)
             i1, j1 = max(0, i0), max(0, j0); i2, j2 = min(h, i0 + bh), min(w, j0 + bw)
             if i2 > i1 and j2 > j1:

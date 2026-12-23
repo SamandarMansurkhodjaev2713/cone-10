@@ -127,23 +127,27 @@ export async function wipe(change: () => void): Promise<void> {
       { duration: 620, delay: back ? WIPE / 2 : 0, fill: 'both' },
     );
   };
-  stroke(y0, false);
-  stroke(middle, true);
+  // From below upwards: the headline goes last and is the first to be written again, so it is hardly ever gone.
+  stroke(middle, false);
+  stroke(y0, true);
   const pad = tool(sponge, size);
   const high = size * 0.72;
   const at = (x: number, y: number, turn: number) =>
     `translate(${x - size / 2}px, ${y - high / 2}px) rotate(${turn}deg)`;
   pad.animate(
     [
-      { transform: at(x0 - size * 0.7, y0 + half * 0.4, -24), easing: 'cubic-bezier(.4,.1,.6,.9)' },
-      { transform: at(x1, y0 + half * 0.55, 8), offset: 0.42, easing: 'ease-in-out' },
       {
-        transform: at(x1 - 10, middle + half * 0.45, 30),
+        transform: at(x0 - size * 0.7, middle + half * 0.6, -24),
+        easing: 'cubic-bezier(.4,.1,.6,.9)',
+      },
+      { transform: at(x1, middle + half * 0.45, 8), offset: 0.42, easing: 'ease-in-out' },
+      {
+        transform: at(x1 - 10, y0 + half * 0.5, 30),
         offset: 0.54,
         easing: 'cubic-bezier(.4,.1,.6,.9)',
       },
       // It leaves the frame, whichever side of the screen the words were on.
-      { transform: at(x0 - size * 0.2, innerHeight + high, -6) },
+      { transform: at(x0 - size * 0.9, y0 + half * 0.1 - high * 0.4, -6) },
     ],
     { duration: WIPE + 60, fill: 'both' },
   );
@@ -152,7 +156,7 @@ export async function wipe(change: () => void): Promise<void> {
   const span = Math.max(1, x1 - x0);
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
   const off = blocks.map((b) => {
-    const back = b.y + b.h / 2 > middle;
+    const back = b.y + b.h / 2 < middle;
     const from = clamp((b.x - x0) / span);
     const to = clamp((b.x + b.w - x0) / span);
     const start = (back ? 1 - to : from) * WIPE * 0.42 + (back ? WIPE * 0.5 : 0);
@@ -171,7 +175,7 @@ export async function wipe(change: () => void): Promise<void> {
     return b.e.animate([{ clipPath: HIDDEN_RIGHT }, { clipPath: SHOWN }], {
       duration: b === lead ? SCORE * 0.8 : SCORE * 0.5,
       delay: wait,
-      easing: 'cubic-bezier(.3,.1,.5,1)',
+      easing: 'cubic-bezier(.16,.5,.4,1)',
       fill: 'both',
     });
   });
@@ -184,7 +188,7 @@ export async function wipe(change: () => void): Promise<void> {
       Array.from({ length: 17 }, (_, i) => ({
         transform: `translate(${r.x + (r.width * i) / 16}px, ${r.y + r.height * (i % 2 ? 0.74 : 0.2)}px) rotate(${-38 + (i % 3) * 3}deg)`,
       })),
-      { duration: SCORE * 0.8, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'both' },
+      { duration: SCORE * 0.8, easing: 'cubic-bezier(.16,.5,.4,1)', fill: 'both' },
     );
     pin.animate([{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], {
       duration: SCORE,
