@@ -11,6 +11,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Quaternion,
   Scene,
   type Texture,
@@ -135,6 +136,13 @@ export class Kiln {
     };
     const body = new Uint8Array(file, 4 + size);
     for (const part of head.parts) this.add(part, body, head.range);
+    // The model has no mortar behind the back wall: without it the joints open onto nothing.
+    const bed = new PlaneGeometry(1.86, 1.9);
+    bed.setAttribute('aTone', new BufferAttribute(new Float32Array(16).fill(0.8), 4));
+    const mortar = new Mesh(bed, this.paint('mortar', 'in'));
+    mortar.position.set(0, 0.8, -0.95);
+    mortar.receiveShadow = true;
+    this.scene.add(mortar);
   }
 
   private add(part: Part, body: Uint8Array, range: number): void {

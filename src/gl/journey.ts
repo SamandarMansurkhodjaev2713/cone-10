@@ -569,7 +569,12 @@ export class Journey {
       const frame = ph ? Math.max(1.27 / aspect, 0.95 / share) : clamp(1.95 / aspect, 1.12, 1.42);
       const d = frame / (2 * TAN);
       return ph
-        ? { p: new Vector3(0, 1.0, d - 0.1), t: new Vector3(0, 0.66, -0.3), sx: 0, sy: y }
+        ? {
+            p: new Vector3(0, 1.0, d - 0.1),
+            t: new Vector3(0, 0.66, -0.3),
+            sx: 0,
+            sy: at > 3 ? 0.06 : y,
+          }
         : { p: new Vector3(0.12, 0.86, d), t: new Vector3(0.02, 0.62, -0.2), sx: -0.35, sy: 0 };
     };
     const near = (fh: number, fw: number, sx: number, sy: number, side: number): Frame =>

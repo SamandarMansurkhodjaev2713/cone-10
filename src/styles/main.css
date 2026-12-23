@@ -1472,7 +1472,7 @@ html:not(.gl) .preview .still {
     display: none;
   }
   .cool dl div {
-    grid-template-columns: 6.6em 1fr;
+    grid-template-columns: 7.4em 1fr;
     padding: 7px 0;
     font-size: 0.95em;
     line-height: 1.3;
