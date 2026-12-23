@@ -140,7 +140,7 @@ export class Kiln {
     const bed = new PlaneGeometry(1.86, 1.9);
     bed.setAttribute('aTone', new BufferAttribute(new Float32Array(16).fill(0.8), 4));
     const mortar = new Mesh(bed, this.paint('mortar', 'in'));
-    mortar.position.set(0, 0.8, -0.95);
+    mortar.position.set(0, 0.8, -0.9285);
     mortar.receiveShadow = true;
     this.scene.add(mortar);
   }

@@ -764,7 +764,7 @@ input[type='range']::-moz-range-thumb {
 .sw {
   position: relative;
   display: grid;
-  gap: 5px;
+  gap: 11px;
   font-size: 0.86em;
   line-height: 1.15;
 }
@@ -1423,6 +1423,21 @@ html:not(.gl) .preview .still {
   }
   .glazing .swatches {
     margin-top: auto;
+  }
+  .sw {
+    font-size: 12px;
+  }
+  .sw:has(:checked) i {
+    box-shadow:
+      0 0 0 2px var(--celadon),
+      0 0 0 4px var(--ink);
+  }
+  /* A heavier name would run into its neighbour here. */
+  .sw:has(:checked) span {
+    font-weight: 400;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
   }
   .outcomes {
     inset: auto;

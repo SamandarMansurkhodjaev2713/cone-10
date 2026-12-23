@@ -85,7 +85,10 @@ if (only !== 'scenes') {
 }
 
 if (only !== 'ware') {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  const page = await browser.newPage({
+    viewport: { width: 1200, height: 630 },
+    locale: 'en-US',
+  });
   await page.goto(site);
   await page.waitForTimeout(6000);
   await page.screenshot({

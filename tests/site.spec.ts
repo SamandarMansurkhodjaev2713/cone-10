@@ -120,8 +120,11 @@ test.describe('a Russian browser', () => {
   test('is taken to /ru/ on its first visit only', async ({ page }) => {
     await page.goto('./');
     await expect(page).toHaveURL(/\/ru\/$/);
+    // WebKit reports a module cut off by the next visit as an error of the page.
+    await page.waitForLoadState('networkidle');
     await page.goto('./?lang=en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.waitForLoadState('networkidle');
     await page.goto('./');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });

@@ -73,7 +73,8 @@ test('text keeps 4.5:1 at every temperature', async ({ page, isMobile }) => {
           out.push({
             text: (e.textContent ?? '').trim().slice(0, 28),
             colour: c,
-            box: [b.left, b.top, b.width, b.height],
+            // The line box is taller than its letters: digits fill the middle two thirds.
+            box: [b.left, b.top + b.height * 0.18, b.width, b.height * 0.66],
           });
         }
       }
