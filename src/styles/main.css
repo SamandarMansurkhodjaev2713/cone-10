@@ -136,7 +136,7 @@ img {
 [hidden] {
   display: none !important;
 }
-.skip {
+.top > .skip {
   position: fixed;
   z-index: 40;
   left: var(--edge);
@@ -145,7 +145,7 @@ img {
   color: var(--cream);
   padding: 12px 18px;
 }
-.skip:focus {
+.top > .skip:focus {
   top: 12px;
 }
 .phone-only {
@@ -893,17 +893,13 @@ dt {
   background: var(--soot);
   padding: 8px 10px;
   white-space: nowrap;
-  visibility: hidden;
-}
-.scale b {
-  right: 38px;
-}
-.scale span {
-  display: none;
+  /* Out of sight, still the name of the link for a screen reader. */
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 .scale a:hover b,
 .scale a:focus-visible b {
-  visibility: visible;
+  clip-path: none;
 }
 .mercury {
   display: none;

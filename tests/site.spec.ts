@@ -38,13 +38,13 @@ test('from the clay to a reserved place, by mouse', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('h1')).toBeVisible();
   await hold(page, 'form');
-  await page.locator('input[name="kind"][value="bowl"]').check({ force: true });
+  await page.locator('input[name="kind"][value="bowl"]').check();
   await expect(page.locator('[data-price]')).toHaveText('€85');
   await hold(page, 'place');
   await page.locator('[data-plan] button:not([data-taken])').first().click();
   await expect(page.locator('[data-says]')).toContainText('yours');
   await hold(page, 'glaze');
-  await page.locator('input[name="glaze"][value="shino"]').check({ force: true });
+  await page.locator('input[name="glaze"][value="shino"]').check();
   await hold(page, 'open');
   await page.locator('#open .glazed').click();
   await expect(page).toHaveURL(/order\/$/);

@@ -25,7 +25,7 @@ export function formsPage(c: Ctx): string {
 export function glazesPage(c: Ctx): string {
   const { t } = c;
   return `<main class="page"><h1>${t.glazesPage.title}</h1><p class="lead">${t.glazesPage.lead}</p>
-<ul class="buckets">${GLAZES.map((g, i) => `<li><h2>${t.glazes[g].name}</h2><div class="three">${t.glazes[g].outcomes.map((o, k) => `<figure>${img(c, `glaze-${g}-${k}`, t.glazesPage.alt(t.glazes[g].name, o), 640, 640, i === 0)}<figcaption>${o}</figcaption></figure>`).join('')}</div><button type="button" class="line" data-use-glaze="${g}">${t.glazesPage.use(t.glazes[g].name)}</button></li>`).join('')}</ul></main>${footer(c)}`;
+<ul class="buckets">${GLAZES.map((g, i) => `<li><h2>${t.glazes[g].name}</h2><div class="three" role="group" tabindex="0" aria-label="${t.glazes[g].name}">${t.glazes[g].outcomes.map((o, k) => `<figure>${img(c, `glaze-${g}-${k}`, t.glazesPage.alt(t.glazes[g].name, o), 640, 640, i === 0)}<figcaption>${o}</figcaption></figure>`).join('')}</div><button type="button" class="line" data-use-glaze="${g}">${t.glazesPage.use(t.glazes[g].name)}</button></li>`).join('')}</ul></main>${footer(c)}`;
 }
 
 export function kilnPage(c: Ctx): string {

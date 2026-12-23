@@ -21,10 +21,28 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 ## Round 3: the visitor's piece
 
 - Loading scene: nothing on the shelf said which pot is yours. A label follows it to whichever place is picked. Frame before and after picking a place.
-- First screen: the hint lay across the pot and its line stopped in the air. It now sits above the rim and points down. Not looked at yet.
+- First screen: the hint lay across the pot and its line stopped in the air. It now sits above the rim and points down, and goes away with the first touch. Frame.
 - Glaze scene: the three outcomes had no words. Captions stand under each pot, on a phone one pot and three buttons. Frame, 390 × 844.
-- Door shut: two bricks beside the spyhole hung half a course too high. Laid into their course when the model is packed. Not looked at yet.
+- Door shut: two bricks beside the spyhole hung half a course too high. See round 5.
 
 ## Round 4: page not found
 
 - Vase: the break was cut into stairs, shards balanced on one point, the vase had no floor. Finer cut, shards lie outside up on their broken edge, floor added. Frame.
+
+## Round 5: everything not looked at before
+
+- Door shut: the first repair moved corners of the neighbouring bricks too, and the spyhole became a wedge. Bricks are now told apart by connected faces, not by position. Frame, scenes 6 and 5.8.
+- Before the cones: the whole kiln at white heat was only seen through haze. The haze now clears before the camera moves, at 1142 degrees. Frame, 1440 × 900 and 390 × 844.
+- Page of glazes, 390 × 844: the row of pictures pushed the page to twice the width of the screen. The row scrolls inside itself. Frame.
+- Page not found: headline cut at the fold, button below it. Two columns on a computer, a lower picture on a phone. Frame, 1440 × 900, 1200 × 550, 390 × 844.
+- Page of forms: last row held one jug. Rows are now 2, 3, 3, and the link follows the text. Frame.
+- Page of the kiln: the main picture was caught in the middle of a change of scene. Retaken. Frame.
+- Last scene: thin black gaps between the bricks of the back wall. Mortar added behind them. Frame.
+
+## Round 6: phones and tablets
+
+- Loading and opening the kiln, 320 × 640: the text sheet covered the visitor's own pot. The camera measures the sheet and frames the piece in what is left. Frame in Russian.
+- Glazes, 768 × 1024: names of the glazes ran into each other. Wider column, 12 px. Frame.
+- Cones, 768 × 1024: the third cone was cut off by the edge. The camera steps back on narrow screens. Frame.
+- Header, 320 and 360 px: the spyhole button drifted to the middle. Back at the right edge. Frame.
+- Links of the temperature scale had no names for a screen reader, the skip link stood outside every landmark. Fixed. Playwright with axe.

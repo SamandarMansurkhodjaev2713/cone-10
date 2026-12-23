@@ -17,6 +17,9 @@ test('text keeps 4.5:1 at every temperature', async ({ page, isMobile }) => {
     await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), (height * i) / steps);
     await page.waitForTimeout(700);
     const words = await page.evaluate(() => {
+      const hats = [...document.querySelectorAll('.top > *, .scale')].map((q) =>
+        q.getBoundingClientRect(),
+      );
       const out: { text: string; colour: number[]; box: number[] }[] = [];
       for (const e of document.querySelectorAll<HTMLElement>(
         'main :is(h1,h2,p,span,dt,dd,b,a,summary,legend,button), .tag, .foot p, .foot li',
@@ -38,10 +41,23 @@ test('text keeps 4.5:1 at every temperature', async ({ page, isMobile }) => {
           e.closest('[aria-disabled]')
         )
           continue;
-        const range = document.createRange();
-        range.selectNodeContents(e);
         const c = (getComputedStyle(e).color.match(/[\d.]+/g) ?? []).map(Number);
-        for (const b of range.getClientRects()) {
+        // Only the letters: a colour chip or a frame inside the same element is not their background.
+        const lines = [...e.childNodes]
+          .filter((n) => n.nodeType === 3 && n.textContent?.trim())
+          .flatMap((n) => {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            return [...range.getClientRects()];
+          });
+        for (const b of lines) {
+          // Words on their way under a label of the header are hidden there, not badly lit.
+          if (
+            hats.some(
+              (q) => b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top,
+            )
+          )
+            continue;
           const x = b.left + b.width / 2;
           const y = b.top + b.height / 2;
           if (y < 0 || y > innerHeight || x < 0 || x > innerWidth) continue;

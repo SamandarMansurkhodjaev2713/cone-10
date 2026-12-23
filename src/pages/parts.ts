@@ -44,8 +44,8 @@ ${c.page === 'lost' ? '<meta name="robots" content="noindex">' : `<link rel="alt
 <link rel="preload" href="${root}fonts/coustard-b.woff2" as="font" type="font/woff2" crossorigin>${t.lang === 'ru' ? `<link rel="preload" href="${root}fonts/bitter-c.woff2" as="font" type="font/woff2" crossorigin>` : ''}
 <script>(function(d,l){d.classList.add('js');var s=null;try{s=localStorage.getItem('cone10.lang')}catch(e){}
 var q=new URLSearchParams(location.search).get('lang');if(q)try{localStorage.setItem('cone10.lang',q)}catch(e){}
-if(${c.page === 'home' && t.lang === 'en'}&&!q&&!s&&document.referrer.indexOf(location.origin)!==0&&/^ru\\b/i.test(navigator.language||'')){l.replace('ru/'+l.hash);return}
-if(s==='ru'&&!q&&${c.page === 'home' && t.lang === 'en'}&&!document.referrer){l.replace('ru/'+l.hash);return}
+if(${c.page === 'home' && t.lang === 'en'}&&!q&&!s&&document.referrer.indexOf(location.origin)!==0&&/^ru\\b/i.test(navigator.language||'')){d.dataset.leaving='';l.replace('ru/'+l.hash);return}
+if(s==='ru'&&!q&&${c.page === 'home' && t.lang === 'en'}&&!document.referrer){d.dataset.leaving='';l.replace('ru/'+l.hash);return}
 try{if(document.createElement('canvas').getContext('webgl2'))d.classList.add('gl')}catch(e){}})(document.documentElement,location)</script>`;
 }
 
@@ -56,9 +56,8 @@ export function header(c: Ctx): string {
       ? `${c.root}ru/${PATHS[c.page === 'lost' ? 'home' : c.page]}`
       : `${c.root}${PATHS[c.page === 'lost' ? 'home' : c.page]}?lang=en`;
   const here = (p: PageName) => (p === c.page ? ' aria-current="page"' : '');
-  return `<a class="skip" href="${link(c, 'order')}">${t.nav.skip}</a>
-<header class="top"><a class="tag brand" href="${link(c, 'home')}"${here('home')}>${t.brand}</a>${c.page === 'home' ? '<span class="tag now" aria-hidden="true">20°</span>' : ''}
-<a class="tag lang" href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}" aria-label="${t.other.label}">${t.other.short}</a>
+  return `<header class="top"><a class="skip" href="${link(c, 'order')}">${t.nav.skip}</a><a class="tag brand" href="${link(c, 'home')}"${here('home')}>${t.brand}</a>${c.page === 'home' ? '<span class="tag now" aria-hidden="true">20°</span>' : ''}
+<a class="tag lang" href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}" aria-label="${t.other.short}, ${t.other.label}">${t.other.short}</a>
 ${c.page === 'order' ? '' : `<a class="tag go" href="${link(c, 'order')}">${t.nav.order}</a>`}
 <button class="spy" type="button" aria-expanded="false" aria-controls="menu" aria-label="${t.nav.menu}"><i></i></button></header>
 <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="${t.nav.pages}" hidden><div class="hole"><nav aria-label="${t.nav.pages}">

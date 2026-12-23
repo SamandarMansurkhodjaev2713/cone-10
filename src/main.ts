@@ -7,8 +7,11 @@ import { menu } from './ui/menu';
 
 menu();
 const page = root.dataset['page'];
-if (page === 'home') void import('./ui/firing').then((m) => m.firingPage());
-else {
+// The page may already be on its way to the other language: what it asks for now would be cut off.
+const staying = root.dataset['leaving'] === undefined;
+if (page === 'home') {
+  if (staying) void import('./ui/firing').then((m) => m.firingPage());
+} else {
   facts();
   if (page === 'order') void import('./ui/order').then((m) => m.orderPage());
 }
