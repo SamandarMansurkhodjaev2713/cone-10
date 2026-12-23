@@ -334,8 +334,8 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
         /* glsl */ `
         {
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
-          float cooler = (1. - outside) * 42. + sk.y * 30. - lip * 40. + (blotch - .5) * 40. - smoothstep(.05, .0, vObj.y) * 40. - 46. - inverseTransformDirection(normal, viewMatrix).z * 52.;
-          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.90 + .22 * outside * (dragged - .5));
+          float cooler = (1. - outside) * 42. + sk.y * 30. - lip * 40. + (blotch - .5) * 40. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
+          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .07 * outside * (dragged - .5));
         }`,
       )
       .replace(

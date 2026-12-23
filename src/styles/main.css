@@ -443,7 +443,7 @@ html:not(.gl) main {
 .stage > .tag {
   transition: clip-path 0.3s var(--heat);
 }
-.gl .away > .tag {
+.gl .away .stage > .tag {
   clip-path: inset(0 0 100% 0);
 }
 
@@ -480,6 +480,9 @@ html:not(.gl) main {
   background: var(--cream);
   color: var(--ink);
   font-weight: 900;
+}
+.touched .touch {
+  display: none;
 }
 .touch::after {
   content: '';
@@ -794,6 +797,11 @@ input[type='range']::-moz-range-thumb {
 }
 .sw-iron i {
   background: linear-gradient(#b5672f, #7a2512 20%, #3a120b);
+}
+.outcomes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .outcomes li {
   position: absolute;
@@ -1380,8 +1388,9 @@ html:not(.gl) .preview .still {
     padding: 18px;
   }
   .glazing {
-    display: block;
-    inset: calc(76px + env(safe-area-inset-top)) var(--edge) auto;
+    display: flex;
+    flex-direction: column;
+    inset: calc(76px + env(safe-area-inset-top)) var(--edge) max(18px, env(safe-area-inset-bottom));
   }
   .glazing h2 {
     font-size: clamp(27px, min(8.4vw, 5.6svh), 42px);
@@ -1390,10 +1399,10 @@ html:not(.gl) .preview .still {
     display: none;
   }
   .glazing .swatches {
-    position: fixed;
+    margin-top: auto;
   }
   .outcomes {
-    position: absolute;
+    inset: auto;
     left: var(--edge);
     right: var(--edge);
     bottom: calc(max(18px, env(safe-area-inset-bottom)) + 98px);

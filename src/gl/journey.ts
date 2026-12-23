@@ -101,6 +101,7 @@ export class Journey {
     await j.kiln.load(`${o.models}kiln.bin`);
     j.kiln.seat(firing(), j.place);
     await j.kiln.warm(j.stage.renderer);
+    j.rehearse();
     j.ready = true;
     j.wake();
     return j;
@@ -181,6 +182,17 @@ export class Journey {
       this.stopped = true;
       document.documentElement.classList.remove('gl');
     });
+  }
+
+  /**
+   * Draws the scenes nobody has seen yet into a tiny target, once.
+   * The driver finishes shadows and uploads now, not in the middle of the first scroll.
+   */
+  private rehearse(): void {
+    this.stageRoom(4);
+    this.stage.rehearse(this.roomView);
+    this.stageKiln(5, 1285);
+    this.stage.rehearse(this.kilnView);
   }
 
   /** The place on the shelf: chosen, or the one we would suggest. */
@@ -534,10 +546,10 @@ export class Journey {
     const h = this.mine.path.height * k;
     const w = this.mine.path.belly * 2 * k;
     const wide = (): Frame => {
-      const frame = ph ? 1.2 / aspect : clamp(1.95 / aspect, 1.12, 1.42);
+      const frame = ph ? 1.27 / aspect : clamp(1.95 / aspect, 1.12, 1.42);
       const d = frame / (2 * TAN);
       return ph
-        ? { p: new Vector3(0, 1.0, d - 0.1), t: new Vector3(0, 0.66, -0.3), sx: 0, sy: 0.4 }
+        ? { p: new Vector3(0, 1.0, d - 0.1), t: new Vector3(0, 0.66, -0.3), sx: 0, sy: 0.45 }
         : { p: new Vector3(0.12, 0.86, d), t: new Vector3(0.02, 0.62, -0.2), sx: -0.35, sy: 0 };
     };
     const near = (fh: number, fw: number, sx: number, sy: number, side: number): Frame =>
@@ -568,10 +580,10 @@ export class Journey {
       );
     };
     const shut = (): Frame => {
-      const frame = ph ? 0.72 / aspect : 1.02;
+      const frame = ph ? 0.36 / aspect : 0.5;
       return {
-        p: new Vector3(0.05, 1.08, 0.3 + frame / (2 * TAN)),
-        t: new Vector3(0, 0.99, 0.2),
+        p: new Vector3(0.035, 1.05, 0.2 + frame / (2 * TAN)),
+        t: new Vector3(0, 1.0, 0.2),
         sx: ph ? 0 : -0.36,
         sy: ph ? 0.36 : 0.05,
       };
@@ -609,9 +621,9 @@ export class Journey {
       case 4:
         return f === 0 ? 1060 : lerp(1060, 1236, ease(0.35, 1, f));
       case 5:
-        return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 780, e);
+        return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 985, e);
       case 6:
-        return f === 0 ? lerp(780, 640, hold) : lerp(640, 20, ease(0, 0.7, f));
+        return f === 0 ? lerp(985, 900, hold) : lerp(900, 20, ease(0, 0.7, f));
       default:
         return 20;
     }
@@ -691,7 +703,6 @@ export class Journey {
     u.uFired.value = glazed ? 2 : ease(500, 900, heat);
     u.uGlazed.value = glazed;
     u.uHeat.value = heat + 8;
-    m.material.envMapIntensity = this.kiln.indoors;
     u.uCrackle.value = ease(6.3, 7, at);
     u.uTime.value = this.time;
     const day =
@@ -700,8 +711,8 @@ export class Journey {
         : at < 5.2
           ? 0
           : at < 6
-            ? 0.62 * ease(5.55, 5.9, at)
-            : lerp(0.62, 1, ease(6.2, 6.8, at));
+            ? 0.2 * ease(5.5, 5.9, at)
+            : lerp(0.2, 1, ease(6.15, 6.8, at));
     const shut = at < 5.2 ? 0 : at < 6 ? ease(5.4, 5.9, at) : 1 - ease(6.04, 6.62, at);
     this.kiln.after = at > 5;
     this.kiln.update({
@@ -713,6 +724,7 @@ export class Journey {
       glazed,
       time: this.time,
     });
+    m.material.envMapIntensity = this.kiln.indoors;
     this.kiln.showTiles(at < 3 ? 1 - ease(2.3, 2.6, at) : 0);
     this.kiln.clear(this.place, at < 4 ? ease(2.35, 2.8, at) : ease(6.4, 6.9, at));
     const cam = this.kiln.camera;
@@ -720,6 +732,7 @@ export class Journey {
     this.kilnView.shimmer = this.quiet ? 0 : ease(350, 900, heat) * (at > 5.6 ? 0.35 : 1);
     this.kilnView.glow = ease(420, 900, heat) * (at > 5.7 ? 0.5 : 1);
     this.kilnView.exposure = lerp(1.0, 0.92, ease(900, 1285, heat));
+    this.kilnView.glow *= 1 - 0.55 * ease(1050, 1285, heat);
     this.number(at, heat, spot, m.path.height * k, m.path.belly * k);
   }
 
@@ -754,10 +767,10 @@ export class Journey {
     const d = cam.position.z - z;
     const frame = d * 2 * TAN;
     const height = Math.min(
-      (frame * aspect * (this.phone ? 0.86 : 0.56)) / this.digits.span,
+      (frame * aspect * (this.phone ? 0.86 : 0.5)) / this.digits.span,
       frame * 0.6,
     );
-    const x = this.phone ? 0.294 : 0.294 - frame * aspect * 0.34;
+    const x = this.phone ? 0.294 : 0.294 - frame * aspect * 0.33;
     this.digits.place(
       cam,
       new Vector3(x, 0.5325 + frame * (this.phone ? 0.12 : 0.15), z),

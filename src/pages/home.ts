@@ -26,7 +26,7 @@ export function home(c: Ctx): string {
   const size = (id: 'height' | 'belly' | 'rim') =>
     `<label class="size"><span>${t.form[id]}</span><output for="s-${id}"></output><input type="range" id="s-${id}" data-size="${id}" min="0" max="100" step="1"></label>`;
   return `<canvas class="world" aria-hidden="true"></canvas>
-<nav class="scale" aria-label="${t.nav.curve}"><ol>${stop('clay', '20°', t.stops.clay)}${stop('place', '60°', t.stops.place)}${stop('quartz', '573°', t.stops.quartz)}${stop('glaze', '1060°', t.stops.glaze)}${stop('cone', '1285°', t.stops.cone)}${stop('cooling', '600°', t.stops.cooling)}${stop('open', '20°', t.stops.open)}</ol><i class="mercury"></i></nav>
+<nav class="scale" aria-label="${t.nav.curve}"><ol>${stop('clay', '20°', t.stops.clay)}${stop('place', '60°', t.stops.place)}${stop('quartz', '573°', t.stops.quartz)}${stop('glaze', '1060°', t.stops.glaze)}${stop('cone', '1285°', t.stops.cone)}${stop('cooling', t.hours, t.stops.cooling)}${stop('open', '20°', t.stops.open)}</ol><i class="mercury"></i></nav>
 <main>
 <section class="scene" id="clay" data-hold=".35"><div class="stage">${still('clay')}<div class="copy hero">
 <h1>${t.hero.title}</h1><p class="lead">${t.hero.lead}</p><p class="act">${cta(c)}</p></div><p class="tag touch" aria-hidden="true">${t.hero.touch}</p><p class="tag next" data-next>${nextLine(c)}</p></div></section>

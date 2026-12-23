@@ -88,6 +88,7 @@ export class Kiln {
   private readonly sun = new DirectionalLight(0xf3f7ff, 3.1);
   /** 1 while the door is closed: no daylight gets in, some glow gets out. */
   private readonly shut: IUniform<number> = { value: 0 };
+  private nearProp = 0;
   private hidden = -1;
   /** The front middle prop dissolves while the lens is closer than it is. */
   private readonly prop: IUniform<number> = { value: 0 };
@@ -279,9 +280,9 @@ export class Kiln {
           float flame = side * smoothstep(1.5, .0, vW.y) + smoothstep(1.02, 1.42, vW.y) * .8;
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat)); /* the lens stops down, so small differences show */
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
-          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * 34. * wide + (1. - vTone.a) * 62. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + (1. - vTone.a) * 62. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
           totalEmissiveRadiance += heat(t) * (.86 + .30 * (1. - vTone.a)) * smoothstep(.0, .25, inside + .02);
-          ${where === 'door' ? 'vec2 q = (vL.xy - vec2(.88, 1.02)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.42 * exp(-length(q) / .055) + .10 * exp(-length(q) / .20));' : ''}
+          ${where === 'door' ? 'vec2 q = (vL.xy - vec2(.88, 1.02)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15));' : ''}
           }`,
         );
     };
@@ -378,7 +379,7 @@ export class Kiln {
 
   /** Steps aside whatever stands between the lens and a piece on the back row. */
   clear(mine: number, amount: number): void {
-    this.prop.value = Math.abs(columnOf(mine) - 3) < 2 ? amount * 1.01 : 0;
+    this.nearProp = Math.abs(columnOf(mine) - 3) < 2 ? amount * 1.01 : 0;
     const key = isBack(mine) ? Math.round(amount * 100) : 0;
     if (key === this.hidden) return;
     this.hidden = key;
@@ -418,6 +419,7 @@ export class Kiln {
     this.scene.environmentIntensity = 1.05 * o.day;
     this.door.rotation.y = -o.open * 1.92;
     this.shut.value = 1 - Math.min(1, o.open * 5);
+    this.prop.value = o.plug > 0.5 ? 1.01 : this.nearProp;
     if (this.plug) this.plug.visible = o.plug < 0.5;
     for (const g of this.guests) g.material.envMapIntensity = this.indoors;
     const u = this.guests[0]?.u;

@@ -21,6 +21,7 @@ export function facts(): void {
     const f = firing();
     const first = calendar[0];
     root.dataset['glaze'] = piece.glaze;
+    root.classList.toggle('touched', piece.touched);
     const kind = t.forms[piece.kind].name;
     if (first) put('[data-next]', t.next(t.date(dateOf(first)), freeIn(first)));
     put('[data-left]', t.place.left(t.date(dateOf(f)), freeIn(f)));

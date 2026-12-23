@@ -192,6 +192,14 @@ export class Stage {
     this.renderer.render(this.scene, this.flat);
   }
 
+  rehearse(v: View): void {
+    const t = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: this.a.samples });
+    this.renderer.setRenderTarget(t);
+    this.renderer.render(v.scene, v.camera);
+    this.renderer.setRenderTarget(null);
+    t.dispose();
+  }
+
   dispose(): void {
     this.a.dispose();
     this.b?.dispose();

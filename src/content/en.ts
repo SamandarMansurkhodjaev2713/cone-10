@@ -71,6 +71,7 @@ export const en = {
   lang: 'en',
   other: { lang: 'ru', label: 'Русский', short: 'Рус' },
   brand: 'Cone 10',
+  hours: '48 h',
   forms,
   glazes,
   money: (n: number) => `€${n}`,
@@ -167,7 +168,7 @@ export const en = {
   cone: {
     title: 'Cone 10 goes down',
     lead: 'It’s a little pyramid of clay that slumps at 1285 °C. It feels what the pots feel, so we trust it more than the thermometer.',
-    note: 'Nine is already flat. When ten bows, Tomas shuts the gas. Eleven should stay standing.',
+    note: 'Nine goes first. When ten bows, Tomas shuts the gas. Eleven should stay standing.',
   },
   cooling: {
     title: '48 hours with the door shut',
