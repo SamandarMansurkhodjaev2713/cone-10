@@ -1,0 +1,132 @@
+import { dateOf, freeIn, PLACES, untilOpen, numberOf, shelfOf, byBurner, onTop } from '../state/calendar';
+import { calendar, deposit, firing, onPiece, piece, price, setPlace, why } from '../state/piece';
+import { $, $$, put, root, t } from './copy';
+
+export const placeName = (id: number) => t.place.name(shelfOf(id), numberOf(id), byBurner(id), onTop(id));
+
+/** Every number that depends on today or on the piece. The build wrote the same ones for its own day. */
+export function facts(): void {
+  const all = () => {
+    const now = Date.now();
+    const f = firing();
+    const first = calendar[0];
+    root.dataset['glaze'] = piece.glaze;
+    const kind = t.forms[piece.kind].name;
+    if (first) put('[data-next]', t.next(t.date(dateOf(first)), freeIn(first)));
+    put('[data-left]', t.place.left(t.date(dateOf(f)), freeIn(f)));
+    put('[data-kind]', piece.touched ? t.form.yours(kind) : kind);
+    put('[data-price]', t.money(price()));
+    put('[data-fact="price"]', t.cooling.price(kind, t.money(price())));
+    put('[data-fact="deposit"]', t.cooling.deposit(t.money(deposit())));
+    const left = untilOpen(f, now);
+    put('[data-days]', String(left.days));
+    put('[data-until]', f.opens > now ? t.open.until(left.days, left.hours) : t.open.now);
+    put(
+      '[data-yours]',
+      `${t.open.yours(piece.touched ? t.form.yours(kind) : kind, t.glazes[piece.glaze].name)} ${piece.place === null ? t.open.pick : t.place.chosen(placeName(piece.place)) + ' ' + t.place.why[why(piece.place)]}`,
+    );
+    t.glazes[piece.glaze].outcomes.forEach((o, i) => put(`[data-out="${i}"]`, o));
+    for (const r of $$<HTMLInputElement>('input[name="kind"]')) r.checked = r.value === piece.kind;
+    for (const r of $$<HTMLInputElement>('input[name="glaze"]')) r.checked = r.value === piece.glaze;
+  };
+  const dates = $('[data-dates]');
+  dates?.replaceChildren(
+    ...calendar.slice(0, 3).map((f) => Object.assign(document.createElement('li'), { textContent: t.dateShort(dateOf(f)) })),
+  );
+  $$('[data-table] tbody tr').forEach((tr, i) => {
+    const f = calendar[i];
+    if (!f) return;
+    const cells = [t.dateShort(dateOf(f)), `${t.dateShort(dateOf(f, 2))}, 18:00`, t.kilnPage.of(freeIn(f))];
+    [...tr.children].forEach((c, k) => (c.textContent = cells[k] ?? ''));
+  });
+  all();
+  onPiece(all);
+  setInterval(all, 60_000);
+}
+
+/** The plan of the kiln: 42 buttons, one tab stop, arrows walk the shelves. */
+export function plan(point: (id: number) => void): void {
+  const box = $('[data-plan]');
+  if (!box) return;
+  const says = (id: number | null) => {
+    const f = firing();
+    if (id === null)
+      return piece.place === null
+        ? t.place.none
+        : `${t.place.chosen(placeName(piece.place))} ${t.place.why[why(piece.place)]}`;
+    const guest = f.load[id];
+    return guest
+      ? `${placeName(id)}, ${t.place.state(guest.who)}.`
+      : `${placeName(id)}, ${t.place.state(id === piece.place ? 'yours' : 'free')}. ${t.place.why[why(id)]}`;
+  };
+  let focus = 14;
+  const paint = () => {
+    const f = firing();
+    const had = box.contains(document.activeElement);
+    if (piece.place !== null) focus = piece.place;
+    box.replaceChildren(
+      ...[2, 1, 0].map((s) => {
+        const row = document.createElement('div');
+        row.className = 'shelf-row';
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', t.place.shelf(s + 1));
+        const cells = [1, 0]
+          .flatMap((back) => [0, 1, 2, 3, 4, 5, 6].map((c) => s * 14 + back * 7 + c))
+          .map((id) => {
+            const guest = f.load[id];
+            const mine = piece.place === id;
+            return `<button type="button" data-id="${id}" tabindex="${id === focus ? 0 : -1}" aria-pressed="${mine}"${guest ? ' data-taken aria-disabled="true"' : ''} aria-label="${placeName(id)}, ${t.place.state(guest ? guest.who : mine ? 'yours' : 'free')}"><i aria-hidden="true">${guest ? guest.who : ''}</i></button>`;
+          });
+        row.innerHTML = `<b aria-hidden="true">${t.place.shelf(s + 1)}</b><div>${cells.join('')}</div>`;
+        return row;
+      }),
+    );
+    if (had) $<HTMLButtonElement>(`[data-id="${focus}"]`, box)?.focus({ preventScroll: true });
+    put('[data-says]', says(null));
+  };
+  const idOf = (e: Event) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-id]');
+    return b ? Number(b.dataset['id']) : null;
+  };
+  box.addEventListener('click', (e) => {
+    const id = idOf(e);
+    if (id === null) return;
+    focus = id;
+    choose(id);
+    put('[data-says]', says(id));
+  });
+  for (const kind of ['pointerover', 'focusin'] as const)
+    box.addEventListener(kind, (e) => {
+      const id = idOf(e);
+      if (id === null) return;
+      point(id);
+      put('[data-says]', says(id));
+    });
+  box.addEventListener('pointerleave', () => {
+    point(-1);
+    put('[data-says]', says(null));
+  });
+  box.addEventListener('keydown', (e) => {
+    const id = idOf(e);
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (id === null || !step) return;
+    e.preventDefault();
+    const row = Math.floor(id / 7) + (step[1] ?? 0);
+    const col = (id % 7) + (step[0] ?? 0);
+    if (row < 0 || row * 7 >= PLACES || col < 0 || col > 6) return;
+    focus = row * 7 + col;
+    for (const b of $$<HTMLButtonElement>('[data-id]', box)) b.tabIndex = -1;
+    const next = $<HTMLButtonElement>(`[data-id="${focus}"]`, box);
+    if (next) {
+      next.tabIndex = 0;
+      next.focus({ preventScroll: true });
+    }
+  });
+  paint();
+  onPiece((what) => (what === 'place' || what === 'load') && paint());
+}
+
+export function choose(id: number): void {
+  if (firing().load[id]) return;
+  setPlace(piece.place === id ? null : id);
+}

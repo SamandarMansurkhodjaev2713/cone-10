@@ -1,0 +1,16 @@
+node_modules
+dist
+.work
+playwright-report
+test-results
+.DS_Store
+*.blend1
+# Written by vite.config.ts from src/pages and src/content
+/index.html
+/404.html
+/forms
+/glazes
+/kiln
+/unloaded
+/order
+/ru

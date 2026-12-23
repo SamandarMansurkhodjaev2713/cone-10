@@ -1,0 +1,80 @@
+// Photographs the site's own scenes: pictures for the inner pages and for browsers without WebGL.
+// Needs the dev server: npm run dev, then node scripts/stills.mjs [scenes|ware]
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+
+const only = process.argv[2];
+const site = 'http://127.0.0.1:5103/';
+const out = new URL('../public/stills/', import.meta.url).pathname;
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({
+  channel: 'chromium',
+  args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+});
+
+/** Screenshot → WebP through the browser itself, so no image tools are needed. */
+async function save(page, name, quality = 0.8, clip) {
+  const png = await page.screenshot({ type: 'png', clip });
+  const url = await page.evaluate(
+    async ([data, q]) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const c = new OffscreenCanvas(bitmap.width, bitmap.height);
+      c.getContext('2d').drawImage(bitmap, 0, 0);
+      const blob = await c.convertToBlob({ type: 'image/webp', quality: q });
+      return new Promise((ok) => {
+        const r = new FileReader();
+        r.onload = () => ok(r.result);
+        r.readAsDataURL(blob);
+      });
+    },
+    [png.toString('base64'), quality],
+  );
+  const bytes = Buffer.from(url.split(',')[1], 'base64');
+  writeFileSync(`${out}${name}.webp`, bytes);
+  console.log(name, Math.round(bytes.length / 1024), 'KB');
+}
+
+if (only !== 'scenes') {
+  const page = await browser.newPage({ viewport: { width: 800, height: 800 } });
+  await page.goto(`${site}stills.html`);
+  await page.waitForFunction(() => window.shoot);
+  const luck = [[0.15, 0.2], [0.6, 0.75], [0.12, 0.1]];
+  const shoot = async (name, kind, glaze, seed, turn = 0.9) => {
+    const [run, rust] = luck[seed];
+    await page.evaluate((a) => window.shoot(...a), [kind, glaze, seed, run, rust, turn]);
+    await save(page, name);
+  };
+  const dress = { cup: 'celadon', tea: 'shino', bowl: 'tenmoku', plate: 'ash', vase: 'celadon', bottle: 'iron', jar: 'shino', jug: 'tenmoku' };
+  for (const [kind, glaze] of Object.entries(dress)) await shoot(`form-${kind}`, kind, glaze, 0);
+  const items = [['bowl', 'tenmoku', 1], ['jar', 'shino', 1], ['bottle', 'iron', 2], ['jug', 'celadon', 0], ['plate', 'ash', 1], ['tea', 'shino', 1], ['vase', 'celadon', 1], ['cup', 'tenmoku', 0]];
+  for (const [i, [kind, glaze, seed]] of items.entries()) await shoot(`out-${i}`, kind, glaze, seed, 2.4 + i);
+  await page.setViewportSize({ width: 640, height: 640 });
+  for (const glaze of ['celadon', 'tenmoku', 'ash', 'shino', 'iron'])
+    for (const seed of [0, 1, 2]) await shoot(`glaze-${glaze}-${seed}`, 'jar', glaze, seed);
+  await page.close();
+}
+
+if (only !== 'ware') {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(site);
+  await page.waitForTimeout(6000);
+  await page.addStyleTag({ content: '.copy,.tag,.top,.scale,.outcomes,.foot,.wall{visibility:hidden!important}' });
+  const at = async (scene, hold) => {
+    await page.evaluate(
+      ([i, h]) => {
+        const s = document.querySelectorAll('.scene')[i];
+        const high = document.querySelector('.stage').offsetHeight;
+        scrollTo({ top: s.offsetTop + (s.offsetHeight - high) * h, behavior: 'instant' });
+      },
+      [scene, hold],
+    );
+    await page.waitForTimeout(1500);
+  };
+  const names = ['clay', 'form', 'place', 'quartz', 'glaze', 'cone', 'cooling', 'open'];
+  for (const [i, name] of names.entries()) {
+    await at(i, i === 5 ? 0.62 : 0.5);
+    await save(page, name, 0.76);
+  }
+  await browser.close();
+}
+await browser.close();

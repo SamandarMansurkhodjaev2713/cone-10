@@ -1,0 +1,26 @@
+import './styles/main.css';
+import { isGlaze, isKind } from './state/forms';
+import { setGlaze, setKind } from './state/piece';
+import { $$, root } from './ui/copy';
+import { facts } from './ui/facts';
+import { menu } from './ui/menu';
+
+menu();
+const page = root.dataset['page'];
+if (page === 'home') void import('./ui/firing').then((m) => m.firingPage());
+else {
+  facts();
+  if (page === 'order') void import('./ui/order').then((m) => m.orderPage());
+}
+for (const b of $$<HTMLElement>('[data-use-kind]'))
+  b.addEventListener('click', () => {
+    const k = b.dataset['useKind'];
+    if (isKind(k)) setKind(k);
+    location.href = '../#form';
+  });
+for (const b of $$<HTMLElement>('[data-use-glaze]'))
+  b.addEventListener('click', () => {
+    const g = b.dataset['useGlaze'];
+    if (isGlaze(g)) setGlaze(g);
+    location.href = '../#glaze';
+  });

@@ -1,0 +1,193 @@
+import {
+  Color,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  NoToneMapping,
+  OrthographicCamera,
+  PCFShadowMap,
+  PlaneGeometry,
+  type PerspectiveCamera,
+  Scene,
+  ShaderMaterial,
+  Vector2,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import { NOISE } from './glsl';
+
+export interface View {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  /** Colour behind everything, sRGB, exactly as the page paints it. */
+  back: Color;
+  /** Shimmer of the air in front of the lens, 0…1 */
+  shimmer: number;
+  glow: number;
+  exposure: number;
+}
+
+/**
+ * One renderer, one target for the scene on screen, a second one only while hot air changes scenes.
+ * Tone mapping, haze and grain happen in a single last pass.
+ */
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  private a: WebGLRenderTarget;
+  private b: WebGLRenderTarget | null = null;
+  private readonly quad: Mesh<PlaneGeometry, ShaderMaterial>;
+  private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly scene = new Scene();
+  private size = new Vector2(1, 1);
+  private scale = 1;
+  private css: [number, number] = [1, 1];
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private readonly phone: boolean,
+  ) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.setClearColor(0x000000, 0);
+    this.a = this.target(phone ? 2 : 4, true);
+    const material = new ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tA: { value: this.a.texture },
+        tB: { value: null },
+        uMix: { value: 0 },
+        uTime: { value: 0 },
+        uAspect: { value: 1 },
+        uBackA: { value: new Color() },
+        uBackB: { value: new Color() },
+        uShimmer: { value: new Vector2() },
+        uGlow: { value: new Vector2() },
+        uExposure: { value: new Vector2(1, 1) },
+        uPx: { value: new Vector2(1, 1) },
+      },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uTime, uAspect; uniform vec3 uBackA, uBackB; uniform vec2 uShimmer, uGlow, uExposure, uPx;
+      ${NOISE}
+      vec3 film(vec3 x){ /* Hill curve fitted to a print film; keeps orange orange until it is really hot */
+        x = mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777) * x;
+        x = (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .4329510) + .238081);
+        return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602) * x, 0., 1.);
+      }
+      vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+      vec3 look(sampler2D t, vec2 uv, vec3 back, float glow, float ex){
+        vec4 c = texture2D(t, uv);
+        if (glow > .001) {
+          vec3 g = textureLod(t, uv + vec2(.004, .006), 4.).rgb * .30 + textureLod(t, uv - vec2(.008, .004), 5.).rgb * .36 + textureLod(t, uv + vec2(-.01, .012), 6.).rgb * .34;
+          c.rgb = mix(c.rgb, g, .16 * glow) + g * .05 * glow;
+        }
+        vec2 q = uv - vec2(.36, .72); float fall = dot(q, q * vec2(1., .8));
+        vec3 wall = back * (1.035 - fall * .16);
+        return srgb(film(c.rgb / max(c.a, .004) * ex)) * c.a + wall * (1. - c.a);
+      }
+      vec2 air(vec2 uv, float scale, float speed){
+        vec2 p = vec2(uv.x * uAspect, uv.y) * scale;
+        float a = fbm(vec3(p.x, p.y * .55 - uTime * speed, uTime * .11)), b = fbm(vec3(p.x + 31.7, p.y * .55 - uTime * speed * 1.13, 4. + uTime * .13));
+        return vec2(a, b) * 2. - 1.;
+      }
+      void main(){
+        vec2 uv = vUv; float m = uMix;
+        float sh = mix(uShimmer.x, uShimmer.y, step(.5, m));
+        vec2 d = vec2(0.);
+        if (sh > .001) d = air(uv, 9., 1.5) * vec2(.0030, .0052) * sh * (.35 + .65 * uv.y);
+        vec3 c;
+        if (m > .0005 && m < .9995) {
+          /* a front of hot air climbs the frame; above it the old scene, below it the next one */
+          vec2 w = air(uv, 3.2, .9), w2 = air(uv + 5.3, 8.5, 1.9);
+          float line = m * 1.9 - .45 + w.x * .20 + w2.x * .06;
+          float t = smoothstep(-.17, .17, line - uv.y);
+          float boil = exp(-pow((line - uv.y) / .26, 2.)) * smoothstep(0., .12, m) * smoothstep(1., .88, m);
+          vec2 k = (w * vec2(.05, .085) + w2 * vec2(.016, .028)) * boil + d;
+          vec3 A = vec3(0.), B = vec3(0.);
+          for (int i = 0; i < 4; i++) { float f = .55 + .30 * float(i); vec2 u = clamp(uv + k * f, .002, .998);
+            if (t < .999) A += look(tA, u, uBackA, uGlow.x, uExposure.x); if (t > .001) B += look(tB, u, uBackB, uGlow.y, uExposure.y); }
+          c = mix(A, B, t) * .25;
+        } else c = m < .5 ? look(tA, clamp(uv + d, .001, .999), uBackA, uGlow.x, uExposure.x) : look(tB, clamp(uv + d, .001, .999), uBackB, uGlow.y, uExposure.y);
+        c += (h31(vec3(gl_FragCoord.xy, fract(uTime) * 91.)) - .5) * .014;
+        gl_FragColor = vec4(c, 1.);
+      }`,
+    });
+    this.quad = new Mesh(new PlaneGeometry(2, 2), material);
+    this.quad.frustumCulled = false;
+    this.scene.add(this.quad);
+  }
+
+  private target(samples: number, mips: boolean): WebGLRenderTarget {
+    return new WebGLRenderTarget(this.size?.x || 4, this.size?.y || 4, {
+      type: HalfFloatType,
+      samples,
+      generateMipmaps: mips,
+      minFilter: mips ? LinearMipmapLinearFilter : LinearFilter,
+      magFilter: LinearFilter,
+    });
+  }
+
+  /** `quality` 0.5…1 is moved by the frame clock; the pixel budget keeps memory flat on big screens. */
+  resize(width: number, height: number, quality: number): void {
+    const budget = (this.phone ? 1.15e6 : 1.9e6) * quality;
+    const dpr = Math.min(devicePixelRatio || 1, this.phone ? 2 : 1.75);
+    this.scale = Math.min(dpr, Math.sqrt(budget / (width * height)));
+    this.css = [width, height];
+    this.size.set(Math.round(width * this.scale), Math.round(height * this.scale));
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(this.size.x, this.size.y, false);
+    this.a.setSize(this.size.x, this.size.y);
+    this.b?.setSize(this.size.x, this.size.y);
+    this.quad.material.uniforms['uAspect']!.value = width / height;
+  }
+
+  get aspect(): number {
+    return this.css[0] / this.css[1];
+  }
+
+  render(from: View, to: View | null, mix: number, time: number): void {
+    const u = this.quad.material.uniforms;
+    const set = (k: string, v: unknown) => {
+      const slot = u[k];
+      if (slot) slot.value = v;
+    };
+    const both = to !== null && mix > 0.0005 && mix < 0.9995;
+    const first = to !== null && mix >= 0.9995 ? to : from;
+    this.renderer.setRenderTarget(this.a);
+    this.renderer.clear();
+    this.renderer.render(first.scene, first.camera);
+    if (both && to) {
+      this.b ??= this.target(0, true);
+      this.renderer.setRenderTarget(this.b);
+      this.renderer.clear();
+      this.renderer.render(to.scene, to.camera);
+    } else if (this.b) {
+      this.b.dispose();
+      this.b = null;
+    }
+    const second = both && to ? to : first;
+    set('tA', this.a.texture);
+    set('tB', this.b?.texture ?? null);
+    set('uMix', both ? mix : 0);
+    set('uTime', time % 600);
+    set('uBackA', first.back);
+    set('uBackB', second.back);
+    (u['uShimmer']?.value as Vector2).set(first.shimmer, second.shimmer);
+    (u['uGlow']?.value as Vector2).set(first.glow, second.glow);
+    (u['uExposure']?.value as Vector2).set(first.exposure, second.exposure);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.scene, this.flat);
+  }
+
+  dispose(): void {
+    this.a.dispose();
+    this.b?.dispose();
+    this.quad.geometry.dispose();
+    this.quad.material.dispose();
+    this.renderer.dispose();
+  }
+}

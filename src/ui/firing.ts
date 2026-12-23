@@ -1,0 +1,236 @@
+import type { Journey, Walk } from '../gl/journey';
+import { LIMIT, measure, type Sizes, sizes, wallAt } from '../gl/clay';
+import { onPiece, piece, setGlaze, setKind } from '../state/piece';
+import { isGlaze, isKind } from '../state/forms';
+import { $, $$, root, still, t } from './copy';
+import { choose, facts, plan } from './facts';
+import { sound } from './sound';
+
+const RANGE: Record<keyof Sizes, [number, number]> = {
+  height: [LIMIT.hMin, LIMIT.hMax],
+  belly: [0.05, LIMIT.rMax * 2],
+  rim: [LIMIT.rMin * 2, LIMIT.rMax * 2],
+};
+
+/** The home page: scroll is the temperature, the canvas is the kiln, the clay is the visitor's. */
+export function firingPage(): void {
+  facts();
+  const scenes = $$('.scene');
+  for (const s of scenes) s.style.setProperty('--hold', s.dataset['hold'] ?? '0.5');
+  let world: Journey | null = null;
+  const phone = matchMedia('(max-width: 720px)');
+  const now = $('.now');
+  const marks = $$<HTMLAnchorElement>('.scale a');
+
+  // ---- where we are ------------------------------------------------------------------------
+  let tops: { top: number; end: number }[] = [];
+  const survey = () => {
+    const high = $('.stage')?.offsetHeight ?? innerHeight;
+    tops = scenes.map((s) => ({ top: s.offsetTop, end: s.offsetTop + s.offsetHeight - high }));
+  };
+  const read = (): Walk => {
+    const y = scrollY;
+    for (let i = 0; i < tops.length; i++) {
+      const s = tops[i];
+      const next = tops[i + 1];
+      if (!s) break;
+      if (y <= s.end || !next) return { at: i, hold: Math.min(1, Math.max(0, (y - s.top) / Math.max(1, s.end - s.top))) };
+      if (y < next.top) return { at: i + (y - s.end) / (next.top - s.end), hold: 1 };
+    }
+    return { at: 0, hold: 0 };
+  };
+  let current = '';
+  const follow = () => {
+    const w = read();
+    const f = w.at - Math.floor(w.at);
+    const live = f < 0.13 ? Math.floor(w.at) : f > 0.86 ? Math.ceil(w.at) : -1;
+    if (root.classList.contains('gl')) scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
+    const id = scenes[Math.round(w.at)]?.id ?? 'clay';
+    const stop = id === 'form' ? 'clay' : id;
+    if (stop !== current) {
+      current = stop;
+      for (const a of marks)
+        if (a.hash === `#${stop}`) a.setAttribute('aria-current', 'step');
+        else a.removeAttribute('aria-current');
+    }
+    if (!world) return;
+    world.walk = w;
+    world.wake();
+  };
+  survey();
+  follow();
+  addEventListener('scroll', follow, { passive: true });
+  let wide = innerWidth;
+  addEventListener('resize', () => {
+    // A phone's address bar changes the height on every scroll; only a real resize is worth a new target.
+    survey();
+    if (innerWidth !== wide || !phone.matches) {
+      wide = innerWidth;
+      if (world) world.phone = phone.matches;
+      world?.size();
+    }
+    follow();
+  });
+  const go = (id: string, smooth: boolean) => {
+    const i = scenes.findIndex((s) => s.id === id);
+    const s = tops[i];
+    if (!s) return;
+    scrollTo({ top: i === 0 ? 0 : s.top + (s.end - s.top) * 0.3, behavior: smooth && !still.matches ? 'smooth' : 'instant' });
+  };
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.hash.slice(1), true);
+    history.replaceState(null, '', a.hash);
+  });
+  if (location.hash) requestAnimationFrame(() => go(location.hash.slice(1), false));
+  // Tabbing into a scene that is not on screen brings its temperature with it.
+  document.addEventListener('focusin', (e) => {
+    const s = (e.target as Element).closest('.scene');
+    if (s?.classList.contains('away')) go(s.id, false);
+  });
+
+  // ---- controls that work with or without the canvas ---------------------------------------
+  for (const r of $$<HTMLInputElement>('input[name="kind"]'))
+    r.addEventListener('change', () => isKind(r.value) && setKind(r.value));
+  for (const r of $$<HTMLInputElement>('input[name="glaze"]'))
+    r.addEventListener('change', () => isGlaze(r.value) && setGlaze(r.value));
+  $('.reset')?.addEventListener('click', () => setKind(piece.kind));
+  const ranges = $$<HTMLInputElement>('[data-size]');
+  const showSizes = () => {
+    const s = sizes(world?.live ?? piece.clay);
+    for (const r of ranges) {
+      const key = r.dataset['size'] as keyof Sizes;
+      const [a, b] = RANGE[key];
+      if (document.activeElement !== r) r.value = String(Math.round(((s[key] - a) / (b - a)) * 100));
+      const text = t.cm(s[key]);
+      const out = r.previousElementSibling;
+      if (out && out.textContent !== text) out.textContent = text;
+      r.setAttribute('aria-valuetext', text);
+    }
+  };
+  for (const r of ranges)
+    r.addEventListener('input', () => {
+      const key = r.dataset['size'] as keyof Sizes;
+      const [a, b] = RANGE[key];
+      const to = a + ((b - a) * Number(r.value)) / 100;
+      if (world) world.edit((c) => measure(c, key, to));
+      else measure(piece.clay, key, to);
+      showSizes();
+    });
+  onPiece(showSizes);
+  showSizes();
+  const outcomes = $$<HTMLButtonElement>('[data-outcome]');
+  for (const b of outcomes)
+    b.addEventListener('click', () => {
+      for (const x of outcomes) x.setAttribute('aria-pressed', String(x === b));
+      world?.refire(Number(b.dataset['outcome']));
+    });
+  plan((id) => world?.point(id));
+
+  // ---- the canvas arrives after the words ---------------------------------------------------
+  const canvas = $<HTMLCanvasElement>('.world');
+  if (!canvas || !root.classList.contains('gl')) return;
+  let seen = false;
+  try {
+    seen = sessionStorage.getItem('cone10.seen') === '1';
+    sessionStorage.setItem('cone10.seen', '1');
+  } catch {
+    // Forbidden storage only means the clay is thrown again on the next visit.
+  }
+  const start = async () => {
+    const { Journey } = await import('../gl/journey');
+    await document.fonts.load('900 60px Cou', '0123456789°');
+    await Journey.open(canvas, {
+      phone: phone.matches,
+      quiet: still.matches,
+      font: 'Cou',
+      models: `${root.dataset['root'] ?? './'}models/`,
+      intro: !seen && scrollY < 40 && !piece.touched,
+      sound,
+      onReady: (j) => {
+        world = j;
+        follow();
+        canvas.classList.add('lit');
+        hands(j);
+      },
+    });
+  };
+  const hands = (j: Journey) => {
+    const wall = $('.wall');
+    const captions = $$('.outcomes li');
+    let shown = '';
+    j.onFrame = () => {
+      const text = `${Math.round(j.temperature)}°`;
+      if (now && text !== shown) now.textContent = shown = text;
+      if (j.walk.at < 1.3 && (j.holding || j.moving)) showSizes();
+      if (wall) {
+        const show = j.walk.at > 0.86 && j.walk.at < 1.13 && (j.holding || piece.touched);
+        const c = j.live;
+        let thin = 1;
+        for (let i = 12; i < c.r.length - 2; i++) thin = Math.min(thin, wallAt(c, i));
+        const weak = c.shake > 0.25;
+        const says = !show ? '' : weak ? t.form.thin : t.form.wall((thin * 1000).toFixed(1));
+        if (wall.textContent !== says) wall.textContent = says;
+        wall.classList.toggle('thin', weak);
+      }
+      if (Math.abs(j.walk.at - 4) < 0.2 && !phone.matches)
+        j.captions().forEach((p, i) => {
+          const li = captions[i];
+          if (!li) return;
+          li.style.left = `${p.x.toFixed(1)}px`;
+          li.style.top = `${Math.min(p.y + 34, innerHeight - 84).toFixed(1)}px`;
+          li.style.bottom = 'auto';
+        });
+    };
+    const free = (e: PointerEvent) =>
+      !(e.target as Element).closest('a, button, input, label, summary, .sheet, .top, .scale, .menu');
+    let active = -1;
+    addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !free(e)) return;
+      const touch = e.pointerType !== 'mouse';
+      if (touch && !(e.target as Element).closest('.pull')) return;
+      if (j.grab(e.clientX, e.clientY)) {
+        active = e.pointerId;
+        root.classList.add('on-clay');
+        if (touch) navigator.vibrate?.(8);
+        e.preventDefault();
+        return;
+      }
+      const id = j.pick(e.clientX, e.clientY);
+      if (id >= 0) choose(id);
+    });
+    addEventListener('pointermove', (e) => {
+      if (active >= 0 && e.pointerId !== active) return;
+      if (active < 0 && (e.pointerType !== 'mouse' || !free(e))) return;
+      j.move(e.clientX, e.clientY);
+      if (active < 0) {
+        root.classList.toggle('over-clay', j.touches(e.clientX, e.clientY, 0.004));
+        const id = j.pick(e.clientX, e.clientY);
+        root.classList.toggle('over-place', id >= 0);
+        j.point(id);
+      }
+    });
+    const drop = (e: PointerEvent) => {
+      if (e.pointerId !== active) return;
+      active = -1;
+      j.release();
+      root.classList.remove('on-clay');
+      showSizes();
+    };
+    addEventListener('pointerup', drop);
+    addEventListener('pointercancel', drop);
+    // Taps on the shelves of the kiln itself, for fingers.
+    addEventListener('click', (e) => {
+      if ((e as PointerEvent).pointerType !== 'touch' || (e.target as Element).closest('.copy, .top')) return;
+      const id = j.pick(e.clientX, e.clientY);
+      if (id >= 0) choose(id);
+    });
+    for (const kind of ['wheel', 'keydown', 'touchstart'] as const)
+      addEventListener(kind, () => j.finishIntro(), { passive: true, once: true });
+    addEventListener('sound', () => j.wake());
+  };
+  // Two frames: the words are painted before a single byte of 3D is asked for.
+  requestAnimationFrame(() => requestAnimationFrame(() => void start()));
+}

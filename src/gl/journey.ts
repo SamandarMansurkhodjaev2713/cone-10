@@ -1,0 +1,639 @@
+import { Color, type PerspectiveCamera, Vector3 } from 'three';
+import type { Sound } from '../audio/sound';
+import { suggested } from '../state/calendar';
+import { GLAZES } from '../state/forms';
+import { firing, keep, luck, onPiece, piece, tell } from '../state/piece';
+import { type Clay, clone, lump, mix as mixClay, pull, rowAt, ROWS, settle } from './clay';
+import { Digits } from './digits';
+import { fit, Kiln, placeAt } from './kiln';
+import { workshopLight } from './light';
+import { Pot, potGeometry } from './pot';
+import { Room } from './room';
+import { Stage, type View } from './stage';
+
+export const STOPS = ['clay', 'form', 'place', 'quartz', 'glaze', 'cone', 'cooling', 'open'] as const;
+export type Stop = (typeof STOPS)[number];
+
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Heat never starts or stops at once: slow to take, slow to let go. */
+const ease = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+interface Frame {
+  p: Vector3;
+  t: Vector3;
+  /** Where the target sits on screen, −1…1. */
+  sx: number;
+  sy: number;
+}
+const FOV = 30;
+const TAN = Math.tan((FOV / 2) * (Math.PI / 180));
+
+export interface Walk {
+  /** 0…7, fractional between scenes. */
+  at: number;
+  /** 0…1 inside the scene the page is holding. */
+  hold: number;
+}
+
+export class Journey {
+  walk: Walk = { at: 0, hold: 0 };
+  temperature = 20;
+  phone: boolean;
+  private readonly stage: Stage;
+  private readonly room: Room;
+  private readonly kiln: Kiln;
+  private readonly pots: [Pot, Pot, Pot];
+  private readonly mine: Pot;
+  private readonly digits: Digits;
+  private readonly roomView: View;
+  private readonly kilnView: View;
+  private readonly quiet: boolean;
+  private shown: Clay;
+  private start: Clay | null = null;
+  private intro = 1;
+  private turn = 0.6;
+  private speed = 0;
+  private hand: { row: number; x: number; y: number; r0: number; z0: number } | null = null;
+  private hover = { y: 0, k: 0 };
+  private hoverPlace = -1;
+  private time = 0;
+  private lastTouch = performance.now();
+  private raf = 0;
+  private lastFrame = 0;
+  private slow = 0;
+  private quality = 1;
+  private width = 1;
+  private height = 1;
+  private flash = 0;
+  private outcome = 0;
+  private ready = false;
+  private stopped = false;
+
+  static async open(
+    canvas: HTMLCanvasElement,
+    o: { phone: boolean; quiet: boolean; font: string; models: string; intro: boolean; sound: Sound; onReady: (j: Journey) => void },
+  ): Promise<Journey> {
+    const j = new Journey(canvas, o);
+    j.size();
+    // The wheel can turn while the kiln is still on its way.
+    o.onReady(j);
+    await j.kiln.load(`${o.models}kiln.bin`);
+    j.kiln.seat(firing(), j.place);
+    j.ready = true;
+    j.wake();
+    return j;
+  }
+
+  private constructor(
+    canvas: HTMLCanvasElement,
+    private readonly o: { phone: boolean; quiet: boolean; font: string; intro: boolean; sound: Sound },
+  ) {
+    this.phone = o.phone;
+    this.quiet = o.quiet;
+    this.stage = new Stage(canvas, o.phone);
+    const env = workshopLight(this.stage.renderer);
+    this.room = new Room(env, o.phone);
+    this.kiln = new Kiln(env, o.phone);
+    const geometry = potGeometry(o.phone);
+    const first = new Pot(geometry);
+    this.pots = [first, new Pot(geometry, first.path), new Pot(geometry, first.path)];
+    this.mine = new Pot(geometry, first.path);
+    this.pots.forEach((p, i) => {
+      this.room.scene.add(p.root);
+      p.u.uSeed.value = [0, 1, 2][i] ?? 0;
+      p.u.uRun.value = [0.15, 0.6, 0.12][i] ?? 0;
+      p.u.uRust.value = [0.2, 0.75, 0.1][i] ?? 0;
+      p.u.uTurn.value = 0.6 + i * 2.2;
+    });
+    this.kiln.scene.add(this.mine.root);
+    this.digits = new Digits(o.font);
+    this.kiln.scene.add(this.digits.mesh);
+    this.shown = clone(piece.clay);
+    if (o.intro && !o.quiet) {
+      this.start = lump(piece.clay);
+      this.intro = 0;
+      this.speed = 5;
+    }
+    this.reshape();
+    const view = (scene: View['scene'], camera: PerspectiveCamera): View => ({
+      scene,
+      camera,
+      back: new Color().setRGB(0.749, 0.839, 0.776),
+      shimmer: 0,
+      glow: 0,
+      exposure: 1,
+    });
+    this.roomView = view(this.room.scene, this.room.camera);
+    this.kilnView = view(this.kiln.scene, this.kiln.camera);
+    this.kilnView.back.setRGB(0.05, 0.03, 0.02);
+    onPiece((what) => {
+      if (what === 'shape') {
+        this.start = clone(this.shown);
+        this.intro = this.quiet ? 1 : 0.001;
+        if (this.quiet) this.shown = clone(piece.clay);
+        this.speed = Math.max(this.speed, 5);
+      }
+      if (this.ready && (what === 'place' || what === 'load')) this.kiln.seat(firing(), this.place);
+      this.reshape();
+      this.wake();
+    });
+    addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        o.sound.sleep();
+      } else {
+        o.sound.wake();
+        this.wake();
+      }
+    });
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.stopped = true;
+      document.documentElement.classList.remove('gl');
+    });
+  }
+
+  /** The place on the shelf: chosen, or the one we would suggest. */
+  get place(): number {
+    return piece.place ?? suggested(firing());
+  }
+
+  size(): void {
+    const c = this.stage.canvas;
+    this.width = c.clientWidth;
+    this.height = c.clientHeight;
+    this.stage.resize(this.width, this.height, this.quality);
+    for (const cam of [this.room.camera, this.kiln.camera]) {
+      cam.fov = FOV;
+      cam.aspect = this.width / this.height;
+    }
+    this.wake();
+  }
+
+  /** Any impatient hand ends the intro at once. */
+  finishIntro(): void {
+    if (this.intro < 1) {
+      this.intro = 1;
+      this.shown = clone(piece.clay);
+      this.start = null;
+      this.reshape();
+      this.wake();
+    }
+  }
+
+  private reshape(): void {
+    const jug = piece.kind === 'jug' && this.intro >= 1;
+    this.pots[0].shape(this.shown, jug);
+    this.pots[1].follow(this.shown, jug);
+    this.pots[2].follow(this.shown, jug);
+    this.mine.follow(this.shown, jug);
+    const g = GLAZES.indexOf(piece.glaze);
+    for (const p of [...this.pots, this.mine]) p.u.uGlaze.value = g;
+    const l = luck(piece.place);
+    this.mine.u.uSeed.value = l.seed;
+    this.mine.u.uRun.value = l.run;
+    this.mine.u.uRust.value = l.rust;
+  }
+
+  // ---- hands -------------------------------------------------------------------------------
+
+  /** Screen point → radius and height on the pot's silhouette plane, in metres. */
+  private onClay(x: number, y: number): { r: number; y: number; side: number } {
+    const cam = this.room.camera;
+    const ndc = new Vector3((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5).unproject(cam);
+    const dir = ndc.sub(cam.position);
+    const t = -cam.position.z / dir.z;
+    const p = cam.position.clone().addScaledVector(dir, t);
+    return { r: Math.abs(p.x), y: p.y, side: Math.sign(p.x) };
+  }
+  get wheelNear(): boolean {
+    return this.walk.at < 1.35;
+  }
+  touches(x: number, y: number, slack = 0.012): boolean {
+    if (!this.wheelNear) return false;
+    const p = this.onClay(x, y);
+    const c = this.shown;
+    const row = rowAt(c, p.y, p.r);
+    return p.y > -0.008 - slack && p.y < (c.z[ROWS - 1] ?? 0) + slack && p.r < (c.r[row] ?? 0) + slack;
+  }
+  grab(x: number, y: number): boolean {
+    if (!this.touches(x, y, this.phone ? 0.03 : 0.012)) return false;
+    this.finishIntro();
+    const p = this.onClay(x, y);
+    const row = Math.max(5, rowAt(this.shown, p.y, p.r));
+    this.hand = { row, x: p.r, y: p.y, r0: p.r - (this.shown.r[row] ?? 0), z0: p.y - (this.shown.z[row] ?? 0) };
+    this.wake();
+    return true;
+  }
+  move(x: number, y: number): void {
+    const p = this.onClay(x, y);
+    if (this.hand) {
+      this.hand.x = p.r;
+      this.hand.y = p.y;
+    } else {
+      const over = this.touches(x, y, 0.004);
+      this.hover.k = over ? 1 : 0;
+      if (over) this.hover.y = p.y;
+    }
+    this.lastTouch = performance.now();
+    if (this.wheelNear) this.wake();
+  }
+  release(): void {
+    if (!this.hand) return;
+    this.hand = null;
+    piece.touched = true;
+    piece.clay = clone(this.shown);
+    keep();
+    tell('glaze');
+    this.wake();
+  }
+  get holding(): boolean {
+    return this.hand !== null;
+  }
+  get moving(): boolean {
+    return this.intro < 1 || this.shown.shake > 0;
+  }
+  get live(): Clay {
+    return this.shown;
+  }
+  /** Keyboard and sliders write straight into the clay on the wheel. */
+  edit(f: (c: Clay) => void): void {
+    this.finishIntro();
+    f(this.shown);
+    piece.touched = true;
+    piece.clay = clone(this.shown);
+    this.speed = Math.max(this.speed, 5);
+    this.lastTouch = performance.now();
+    this.reshape();
+    keep();
+    this.wake();
+  }
+
+  /** The same piece fired again: a breath of heat, then another outcome. */
+  refire(seed: number): void {
+    this.outcome = seed;
+    this.flash = this.quiet ? 0 : 1;
+    this.wake();
+  }
+
+  // ---- the kiln plan -----------------------------------------------------------------------
+
+  pick(x: number, y: number): number {
+    if (!this.ready || Math.abs(this.walk.at - 2) > 0.12) return -1;
+    let best = -1;
+    let d = Infinity;
+    for (let id = 0; id < 42; id++) {
+      const p = placeAt(id);
+      const q = p.clone().setY(p.y + 0.05).project(this.kiln.camera);
+      const e = placeAt(id).setX(p.x + 0.076).project(this.kiln.camera);
+      const k = Math.max(12, ((e.x - q.x) * this.width) / 2);
+      const n = Math.hypot(((q.x + 1) / 2) * this.width - x, ((1 - q.y) / 2) * this.height - y) / k;
+      if (n < 1.15 && n < d) {
+        d = n;
+        best = id;
+      }
+    }
+    return best;
+  }
+  point(id: number): void {
+    if (id === this.hoverPlace || !this.ready) return;
+    this.hoverPlace = id;
+    this.kiln.mark(firing(), this.place, id);
+    this.wake();
+  }
+
+  /** Where each of the three outcomes stands on screen, for its caption. */
+  captions(): { x: number; y: number }[] {
+    return this.pots.map((p) => {
+      const v = p.root.position.clone().project(this.room.camera);
+      return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
+    });
+  }
+
+  // ---- time --------------------------------------------------------------------------------
+
+  wake(): void {
+    if (this.raf || document.hidden || this.stopped) return;
+    this.lastFrame = 0;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  onFrame: (() => void) | null = null;
+
+  private readonly frame = (now: number): void => {
+    this.raf = 0;
+    const gap = this.lastFrame ? now - this.lastFrame : 16;
+    this.lastFrame = now;
+    const dt = Math.min(0.05, gap / 1000);
+    this.time += dt;
+    const more = this.step(dt);
+    this.draw();
+    this.onFrame?.();
+    this.watch(gap);
+    if (more) this.raf = requestAnimationFrame(this.frame);
+  };
+
+  /** Drops resolution when frames get expensive, before anyone sees them stutter. */
+  private watch(gap: number): void {
+    if (gap > 200) return;
+    this.slow = clamp(this.slow + (gap > 21 ? 1 : -0.6), 0, 40);
+    if (this.slow > 26 && this.quality > 0.4) {
+      this.quality = Math.max(0.38, this.quality * 0.78);
+      this.slow = 0;
+      this.stage.resize(this.width, this.height, this.quality);
+    }
+  }
+
+  private step(dt: number): boolean {
+    let busy = false;
+    const idle = (performance.now() - this.lastTouch) / 1000;
+    if (this.wheelNear) {
+      if (this.intro < 1) {
+        const fresh = this.o.intro && this.start && this.intro < 1;
+        this.intro = Math.min(1, this.intro + dt / (fresh ? 2.1 : 1.1));
+        if (this.start) mixClay(this.start, piece.clay, ease(0.14, 1, this.intro), this.shown);
+        if (this.intro >= 1) {
+          this.start = null;
+          this.shown = clone(piece.clay);
+        }
+        this.reshape();
+        busy = true;
+      } else if (this.hand) {
+        const h = this.hand;
+        const dx = h.x - h.r0 - (this.shown.r[h.row] ?? 0);
+        const dy = h.y - h.z0 - (this.shown.z[h.row] ?? 0);
+        pull(this.shown, h.row, dx * 0.5, dy * 0.5, dt);
+        settle(this.shown, dt, 1);
+        this.reshape();
+        this.lastTouch = performance.now();
+        busy = true;
+      } else if (settle(this.shown, dt, clamp(this.speed / 5))) {
+        this.reshape();
+        busy = true;
+      }
+      const want = this.quiet ? 0 : this.hand ? 6.6 : this.intro < 1 ? 7.4 : idle < 14 ? 2.1 : 0;
+      this.speed += (want - this.speed) * Math.min(1, dt * (want > this.speed ? 3.2 : 0.9));
+      if (this.speed > 0.02) busy = true;
+      else this.speed = 0;
+      this.turn = (this.turn + this.speed * dt) % (Math.PI * 200);
+    }
+    if (this.flash > 0) {
+      this.flash = Math.max(0, this.flash - dt / 1.5);
+      busy = true;
+    }
+    const k = this.hover.k;
+    const u = this.pots[0].u.uFinger.value;
+    const depth = this.hand ? 0.55 : k * 0.5;
+    u.y += (depth - u.y) * Math.min(1, dt * 14);
+    u.z += ((this.hand ? 1 : k * 0.6) - u.z) * Math.min(1, dt * 8);
+    if (Math.abs(depth - u.y) > 0.004) busy = true;
+    u.x = this.hand ? (this.shown.z[this.hand.row] ?? 0) : this.hover.y;
+    // Hot air never stands still, so the fire keeps the clock running; cold scenes let it sleep.
+    if (!this.quiet && this.temperature > 300) busy = true;
+    const at = this.walk.at;
+    this.o.sound.update({
+      heat: this.temperature,
+      spin: this.wheelNear ? this.speed : 0,
+      touch: this.hand ? 1 : 0,
+      ringing: at > 6.6 ? 1 : 0,
+    });
+    if (this.o.sound.on && at > 6.6) busy = true;
+    return busy;
+  }
+
+  // ---- the shot list -----------------------------------------------------------------------
+
+  private aim(cam: PerspectiveCamera, f: Frame): void {
+    cam.position.copy(f.p);
+    cam.lookAt(f.t);
+    cam.updateProjectionMatrix();
+    cam.projectionMatrix.elements[8] = -f.sx;
+    cam.projectionMatrix.elements[9] = -f.sy;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cam.updateMatrixWorld();
+  }
+  private blend(a: Frame, b: Frame, t: number): Frame {
+    return {
+      p: a.p.clone().lerp(b.p, t),
+      t: a.t.clone().lerp(b.t, t),
+      sx: lerp(a.sx, b.sx, t),
+      sy: lerp(a.sy, b.sy, t),
+    };
+  }
+  private look(target: Vector3, distance: number, rise: number, side: number, sx: number, sy: number): Frame {
+    const p = new Vector3(Math.sin(side) * Math.cos(rise), Math.sin(rise), Math.cos(side) * Math.cos(rise));
+    return { p: p.multiplyScalar(distance).add(target), t: target, sx, sy };
+  }
+
+  private roomFrame(at: number): Frame {
+    const c = piece.clay;
+    const h = c.z[ROWS - 1] ?? 0.1;
+    const w = this.pots[0].path.belly * 2;
+    const aspect = this.width / this.height;
+    const ph = this.phone;
+    const size = (fh: number, fw: number) => Math.max(h / fh, w / (aspect * fw), 0.17) / (2 * TAN);
+    if (at > 2.5) {
+      const gap = this.gap;
+      const span = ph ? w : gap * 2 + w;
+      const d = Math.max(h / (ph ? 0.3 : 0.36), span / (aspect * (ph ? 0.62 : 0.8)), 0.2) / (2 * TAN);
+      return this.look(new Vector3(0, h * 0.5, 0), d + 0.06, 0.2, 0, 0, ph ? 0.1 : -0.12);
+    }
+    const hero = this.look(new Vector3(0, h * 0.45, 0), size(ph ? 0.27 : 0.42, ph ? 0.6 : 0.34) + 0.05, 0.235, 0, ph ? 0 : 0.4, ph ? -0.27 : -0.12);
+    const form = this.look(new Vector3(0, h * 0.45, 0), size(ph ? 0.3 : 0.5, ph ? 0.62 : 0.42) + 0.05, 0.2, 0, ph ? 0 : -0.36, ph ? 0.1 : -0.1);
+    return this.blend(hero, form, ease(0, 1, at));
+  }
+  private get gap(): number {
+    return this.pots[0].path.belly * 2 + 0.05;
+  }
+
+  private kilnFrame(at: number): Frame {
+    const aspect = this.width / this.height;
+    const ph = this.phone;
+    const spot = placeAt(this.place);
+    const k = fit(this.mine.path.belly, this.mine.path.height);
+    const h = this.mine.path.height * k;
+    const w = this.mine.path.belly * 2 * k;
+    const wide = (): Frame => {
+      const frame = ph ? 1.2 / aspect : clamp(1.95 / aspect, 1.12, 1.42);
+      const d = frame / (2 * TAN);
+      return ph
+        ? { p: new Vector3(0, 1.0, d - 0.1), t: new Vector3(0, 0.66, -0.3), sx: 0, sy: 0.4 }
+        : { p: new Vector3(0.12, 0.86, d), t: new Vector3(0.02, 0.62, -0.2), sx: -0.35, sy: 0 };
+    };
+    const near = (fh: number, fw: number, sx: number, sy: number, side: number): Frame =>
+      this.look(new Vector3(spot.x, spot.y + h * 0.5, spot.z), Math.max(h / fh, w / (aspect * fw), 0.24) / (2 * TAN) + 0.04, 0.1, side, sx, sy);
+    const quartz = near(ph ? 0.24 : 0.4, ph ? 0.5 : 0.3, 0, ph ? 0.06 : -0.16, spot.x > 0 ? -0.1 : 0.1);
+    const cones = (): Frame => {
+      const frame = ph ? 0.15 / aspect : 0.19;
+      return this.look(new Vector3(0.294, 0.566, -0.21), frame / (2 * TAN), 0.13, -0.16, ph ? 0 : 0.36, ph ? 0.0 : -0.2);
+    };
+    const shut = (): Frame => {
+      const frame = ph ? 0.72 / aspect : 1.02;
+      return { p: new Vector3(0.05, 1.08, 0.3 + frame / (2 * TAN)), t: new Vector3(0, 0.99, 0.2), sx: ph ? 0 : -0.36, sy: ph ? 0.36 : 0.05 };
+    };
+    const open = near(ph ? 0.2 : 0.42, ph ? 0.4 : 0.26, ph ? 0 : 0.4, ph ? 0.36 : -0.14, spot.x > 0 ? -0.16 : 0.16);
+    if (at <= 3) return this.blend(wide(), quartz, ease(0.05, 0.95, at - 2));
+    if (at < 4) {
+      const f = this.blend(quartz, quartz, 0);
+      f.p.lerp(f.t, ease(0, 0.8, at - 3) * 0.16);
+      return f;
+    }
+    if (at <= 5) return this.blend(wide(), cones(), ease(0.5, 1, at - 4));
+    if (at <= 6) return this.blend(cones(), shut(), ease(0, 0.62, at - 5));
+    return this.blend(shut(), open, ease(0.3, 1, at - 6));
+  }
+
+  private heatAt(at: number, hold: number): number {
+    const f = at - Math.floor(at);
+    const e = ease(0, 1, f);
+    switch (Math.floor(at)) {
+      case 0:
+        return 20;
+      case 1:
+        return lerp(20, 60, e);
+      case 2:
+        return f === 0 ? 60 : lerp(60, 565, e);
+      case 3:
+        return f === 0 ? lerp(565, 590, hold) : lerp(590, 1060, ease(0, 0.6, f));
+      case 4:
+        return f === 0 ? 1060 : lerp(1060, 1236, ease(0.35, 1, f));
+      case 5:
+        return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 640, e);
+      case 6:
+        return f === 0 ? lerp(640, 420, hold) : lerp(420, 20, ease(0, 0.75, f));
+      default:
+        return 20;
+    }
+  }
+
+  private draw(): void {
+    const { at, hold } = this.walk;
+    const f = at - Math.floor(at);
+    const seg = Math.floor(at);
+    // Which world is on screen, and how far the hot air has carried us into the other one.
+    const change = seg === 1 || seg === 3 || seg === 4;
+    let mix = change ? (this.quiet ? ease(0.45, 0.55, f) : ease(0.18, 0.82, f)) : 0;
+    const inRoom = seg === 0 || seg === 1 || seg === 4;
+    if (!this.ready) mix = 0;
+    const heat = this.heatAt(at, hold);
+    const roomNow = inRoom ? 1 - mix : mix;
+    const cold = (1 - ease(0.2, 0.8, roomNow)) * 1;
+    this.temperature = seg === 3 || seg === 4 ? lerp(20, heat, cold) : heat;
+
+    if (roomNow > 0) this.stageRoom(at);
+    if (roomNow < 1 && this.ready) this.stageKiln(at, heat);
+    const from = inRoom ? this.roomView : this.kilnView;
+    const to = inRoom ? this.kilnView : this.roomView;
+    this.stage.render(from, change && this.ready ? to : null, mix, this.time);
+  }
+
+  private stageRoom(at: number): void {
+    const table = at > 2.5;
+    const [a, b, c] = this.pots;
+    const show = table && !this.phone;
+    b.root.visible = c.root.visible = show;
+    // In the row the calm outcome stands left, the rusty one in the middle, the odd one right.
+    a.root.position.x = show ? -this.gap : 0;
+    c.root.position.x = show ? this.gap : 0;
+    const pour = this.quiet ? 1 : ease(3.42, 3.98, at);
+    [a, b, c].forEach((p, i) => {
+      const u = p.u;
+      u.uWet.value = table ? 0 : 1 - 0.35 * ease(1, 1.3, at);
+      u.uFired.value = table ? 1 + pour : 0;
+      u.uGlazed.value = table ? pour : 0;
+      u.uHeat.value = 20 + (table ? this.flash ** 1.4 * 1130 : 0);
+      u.uTime.value = this.time;
+      if (table) {
+        const seed = this.phone && i === 0 ? this.outcome : i;
+        u.uSeed.value = seed;
+        u.uRun.value = [0.15, 0.6, 0.12][seed] ?? 0.2;
+        u.uRust.value = [0.2, 0.75, 0.1][seed] ?? 0.2;
+      }
+    });
+    a.u.uTurn.value = table ? 0.9 : this.turn;
+    a.u.uShake.value = this.shown.shake;
+    a.u.uBlur.value = clamp((this.speed - 1.5) / 4);
+    // The lump lands: it falls 9 cm, squashes on the bat, and is centred.
+    const drop = this.intro < 0.14 ? this.intro / 0.14 : 1;
+    const fresh = this.o.intro && this.start !== null && this.intro < 1 && !piece.touched;
+    a.root.position.y = fresh ? 0.16 * (1 - drop * drop) : 0;
+    const squash = fresh && drop >= 1 ? Math.exp(-(this.intro - 0.14) * 34) * 0.26 : 0;
+    a.root.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+    this.room.set(table ? 'table' : 'wheel', this.phone ? [a] : [a, b, c]);
+    this.room.spin(this.turn, clamp((this.speed - 1) / 4), 1);
+    this.aim(this.room.camera, this.roomFrame(at));
+    this.roomView.glow = this.flash;
+  }
+
+  private stageKiln(at: number, heat: number): void {
+    const m = this.mine;
+    const glazed = at > 4 ? 1 : 0;
+    const k = fit(m.path.belly, m.path.height);
+    m.root.scale.setScalar(k);
+    const spot = placeAt(this.place);
+    // At the loading it is still being lowered onto the shelf.
+    const lower = at < 2 ? 1 - ease(1.62, 1.98, at) : 0;
+    m.root.position.set(spot.x, spot.y + 0.0006 + lower * 0.05, spot.z + lower * 0.12);
+    const u = m.u;
+    u.uTurn.value = 0.9;
+    u.uWet.value = glazed ? 0 : 0.3 * (1 - ease(1.9, 2.4, at));
+    u.uFired.value = glazed ? 2 : ease(500, 900, heat);
+    u.uGlazed.value = glazed;
+    u.uHeat.value = heat - 34;
+    u.uCrackle.value = ease(6.3, 7, at);
+    u.uTime.value = this.time;
+    const day = at < 4 ? 1 - ease(2.1, 2.75, at) : at < 5.2 ? 0 : at < 6 ? 0.72 * ease(5.3, 5.8, at) : lerp(0.72, 1, ease(6.2, 6.8, at));
+    const shut = at < 5.2 ? 0 : at < 6 ? ease(5.32, 5.86, at) : 1 - ease(6.04, 6.62, at);
+    this.kiln.after = at > 5;
+    this.kiln.update({
+      heat,
+      day,
+      open: 1 - shut,
+      plug: at > 5.2 && at < 6.5 ? 1 : 0,
+      fired: u.uFired.value,
+      glazed,
+      time: this.time,
+    });
+    this.kiln.showTiles(at < 3 ? 1 - ease(2.3, 2.6, at) : 0);
+    this.kiln.clear(this.place, at < 4 ? ease(2.35, 2.8, at) : ease(6.4, 6.9, at));
+    const cam = this.kiln.camera;
+    this.aim(cam, this.kilnFrame(at));
+    this.kilnView.shimmer = this.quiet ? 0 : ease(350, 900, heat) * (at > 5.6 ? 0.35 : 1);
+    this.kilnView.glow = ease(420, 900, heat) * (at > 5.7 ? 0.5 : 1);
+    this.kilnView.exposure = lerp(1.0, 0.92, ease(900, 1285, heat));
+    this.number(at, heat, spot, m.path.height * k, m.path.belly * k);
+  }
+
+  /** The big number: straw on dull red, soot on straw. It stands behind the piece, or behind the cones. */
+  private number(at: number, heat: number, spot: Vector3, h: number, belly: number): void {
+    const ink = new Color();
+    const cream = new Color(1.6, 1.32, 1.02);
+    const soot = new Color(0.012, 0.006, 0.004);
+    ink.copy(cream).lerp(soot, ease(880, 1010, heat));
+    this.digits.write(`${Math.round(heat)}°`);
+    const cam = this.kiln.camera;
+    const aspect = this.width / this.height;
+    if (at < 4) {
+      const show = ease(2.6, 2.86, at);
+      const z = spot.z - belly - 0.015;
+      const d = cam.position.z - z;
+      const frame = d * 2 * TAN;
+      const wide = frame * aspect * (this.phone ? 0.9 : 0.74);
+      const height = Math.min(wide / this.digits.span, frame * 0.72);
+      const x = cam.position.x + ((spot.x - cam.position.x) * d) / (cam.position.z - spot.z);
+      this.digits.place(cam, new Vector3(x, spot.y + 0.004 + Math.max(0, h - height * 0.62) * (this.phone ? 1 : 0.2), z), height, ink, show);
+      return;
+    }
+    const show = ease(4.84, 4.97, at) * (1 - ease(5.03, 5.18, at));
+    const z = -0.246;
+    const d = cam.position.z - z;
+    const frame = d * 2 * TAN;
+    const height = Math.min((frame * aspect * (this.phone ? 0.86 : 0.62)) / this.digits.span, frame * 0.6);
+    const x = this.phone ? 0.294 : 0.294 - frame * aspect * 0.3;
+    this.digits.place(cam, new Vector3(x, 0.5325 + (this.phone ? frame * 0.12 : 0.002), z), height, ink, show);
+  }
+}
