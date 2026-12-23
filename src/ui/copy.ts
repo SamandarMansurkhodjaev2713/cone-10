@@ -1,7 +1,14 @@
 import { type Copy, en } from '../content/en';
 import { ru } from '../content/ru';
 
-export const t: Copy = document.documentElement.lang === 'ru' ? ru : en;
+/** The words of the language the page is in now. The language can change without a reload. */
+export let t: Copy = document.documentElement.lang === 'ru' ? ru : en;
+export const speak = (lang: string): void => {
+  t = lang === 'ru' ? ru : en;
+  dispatchEvent(new Event('lang'));
+};
+/** Runs after the markup has changed language: whatever a script has written is written again. */
+export const onLang = (f: () => void): void => addEventListener('lang', f);
 export const root = document.documentElement;
 export const $ = <T extends Element = HTMLElement>(
   s: string,

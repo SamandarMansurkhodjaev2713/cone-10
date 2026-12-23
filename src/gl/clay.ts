@@ -68,12 +68,17 @@ export function throwForm(form: Form): Clay {
     const b = Math.min(ROWS - 1, i + 1);
     const ds = Math.hypot((c.r[b] ?? 0) - (c.r[a] ?? 0), (c.z[b] ?? 0) - (c.z[a] ?? 0)) / (b - a);
     c.mass[i] = 2 * Math.PI * (c.r[i] ?? 0) * wall * ds;
-    // The rings every thrown pot has: the fingers rise about 9 mm per turn and never press evenly.
-    const s = arc(c, i);
+    // The rings every thrown pot has: the fingers rise 7 to 12 mm per turn and never press evenly.
+    // Each form was thrown on another day: its own pace of the hand, its own slips in it.
+    const own = Math.abs(Math.sin(form.price * 12.9898)) % 1;
+    const pace = 0.0074 + 0.0046 * own;
+    const s0 = arc(c, i);
+    const s = s0 + 0.0019 * Math.sin(s0 * 83 + own * 9) + 0.0011 * Math.sin(s0 * 211 + own * 5);
     c.groove[i] =
-      -0.00055 *
+      -0.0005 *
+      (0.6 + 0.7 * own) *
       (0.5 + 0.34 * Math.sin(s * 61 + form.price) + 0.3 * Math.sin(s * 143 + form.price * 2)) *
-      Math.max(0, Math.sin((s / 0.0092) * Math.PI * 2)) *
+      Math.max(0, Math.sin((s / pace) * Math.PI * 2)) *
       smooth(clamp(t * 6, 0, 1)) *
       smooth(clamp((1 - t) * 9, 0, 1));
   }

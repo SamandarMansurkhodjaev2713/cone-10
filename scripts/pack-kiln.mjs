@@ -116,6 +116,240 @@ function seatSpyhole(name, p, index) {
   }
 }
 
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const unit = (a) => {
+  const l = Math.hypot(...a) || 1;
+  return a.map((x) => x / l);
+};
+const luck = (n) => {
+  const x = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/**
+ * Gives every face of every brick its own picture from art/brick.py: six long faces and two short
+ * ones, each with its own chipped arrises, turned round by chance. A brick is measured in its own
+ * axes, because the arch and the warped courses do not follow the room's.
+ */
+function dress(p, nor, index) {
+  const uv = new Uint16Array((p.length / 3) * 2);
+  const at = (v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]];
+  const minus = (a, b) => a.map((x, k) => x - b[k]);
+  const lists = solids(p, index);
+  const owner = new Int32Array(p.length / 3);
+  lists.forEach((list, i) => list.forEach((v) => (owner[v] = i)));
+  const faces = lists.map(() => []);
+  for (let t = 0; t < index.length; t += 3) {
+    const tri = [index[t], index[t + 1], index[t + 2]];
+    const [a, b, c] = tri.map(at);
+    const n = cross(minus(b, a), minus(c, a));
+    faces[owner[tri[0]]].push({ tri, n: unit(n), area: Math.hypot(...n) });
+  }
+  faces.forEach((list, id) => {
+    const axes = [];
+    const best = (skip) => {
+      let top = null;
+      let most = 0;
+      for (const f of list) {
+        if (skip.some((s) => Math.abs(dot(s, f.n)) > 0.2)) continue;
+        const sum = list.reduce((q, g) => q + (Math.abs(dot(g.n, f.n)) > 0.98 ? g.area : 0), 0);
+        if (sum > most) [most, top] = [sum, f.n];
+      }
+      return top;
+    };
+    axes.push(best([]) ?? [1, 0, 0]);
+    axes.push(best(axes) ?? [0, 1, 0]);
+    axes.push(unit(cross(axes[0], axes[1])));
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (const v of lists[id])
+      axes.forEach((x, k) => {
+        const d = dot(x, at(v));
+        lo[k] = Math.min(lo[k], d);
+        hi[k] = Math.max(hi[k], d);
+      });
+    for (const f of list) {
+      const lean = axes.map((x) => dot(x, f.n));
+      const k = lean.reduce((m, x, i) => (Math.abs(x) > Math.abs(lean[m]) ? i : m), 0);
+      const side = lean[k] > 0 ? 1 : 0;
+      const [i, j] = [(k + 1) % 3, (k + 2) % 3];
+      const [long, short] = hi[i] - lo[i] > hi[j] - lo[j] ? [i, j] : [j, i];
+      const seed = id * 6 + k * 2 + side;
+      const whole = hi[long] - lo[long] > 0.15;
+      const pick = Math.floor(luck(seed) * (whole ? 6 : 2));
+      const box = whole
+        ? [0, (pick * 294) / 2048, 1, 294 / 2048]
+        : [pick * 0.5, 1764 / 2048, 0.5, 284 / 2048];
+      for (const v of f.tri) {
+        const q = [long, short].map((m, n) => {
+          const x = (dot(axes[m], at(v)) - lo[m]) / (hi[m] - lo[m]);
+          const turned = luck(seed + 1000 * (n + 1)) > 0.5 ? 1 - x : x;
+          // Never quite to the border of the picture: its neighbour in the sheet would show through.
+          return 0.006 + Math.min(1, Math.max(0, turned)) * 0.988;
+        });
+        uv[v * 2] = Math.round((box[0] + q[0] * box[2]) * 65535);
+        uv[v * 2 + 1] = Math.round((box[1] + q[1] * box[3]) * 65535);
+        axes[k].forEach((x, m) => (nor[v * 3 + m] = side ? x : -x));
+      }
+    }
+  });
+  return uv;
+}
+
+/**
+ * Some bricks left Blender inside out: their faces look into the clay, so the wall was never drawn and
+ * the mortar behind it stood in for it. A solid with a negative volume is turned the right way round.
+ */
+function rightSideOut(p, nor, index) {
+  const owner = new Int32Array(p.length / 3);
+  const lists = solids(p, index);
+  lists.forEach((list, i) => list.forEach((v) => (owner[v] = i)));
+  const volume = new Float64Array(lists.length);
+  const at = (v) => {
+    const o = lists[owner[v]][0];
+    return [0, 1, 2].map((k) => p[v * 3 + k] - p[o * 3 + k]);
+  };
+  for (let t = 0; t < index.length; t += 3)
+    volume[owner[index[t]]] += dot(at(index[t]), cross(at(index[t + 1]), at(index[t + 2])));
+  const turned = new Uint8Array(p.length / 3);
+  for (let t = 0; t < index.length; t += 3)
+    if (volume[owner[index[t]]] < -1e-9)
+      [index[t + 1], index[t + 2]] = [index[t + 2], index[t + 1]];
+  for (let v = 0; v < turned.length; v++)
+    if (volume[owner[v]] < -1e-9) {
+      turned[v] = 1;
+      for (const k of [0, 1, 2]) nor[v * 3 + k] *= -1;
+    }
+  return turned;
+}
+
+/** What the baked map cannot say about a face it saw from the wrong side: corners are darker. */
+const corner = (x, y, z) => {
+  if (z > -0.02) return 0.9;
+  const d = Math.min(
+    Math.abs(x) > 0.82 ? 1 : 0.83 - Math.abs(x),
+    z < -0.9 ? 1 : z + 0.92,
+    y + 0.02,
+  );
+  return 0.93 - 0.5 * Math.exp(-Math.max(0, d) / 0.09) - 0.25 * Math.max(0, y - 0.9);
+};
+
+/** A body with rounded edges: cast shelves, extruded posts. `cuts` are divisions along each side. */
+function rounded(out, c, size, r, cuts, wobble = () => 0) {
+  const half = size.map((x) => x / 2);
+  const steps = half.map((h, k) => {
+    const s = [];
+    for (let i = 0; i <= 3; i++) s.push(-h + r * (1 - Math.cos((i / 3) * (Math.PI / 2))));
+    for (let i = 1; i < cuts[k]; i++) s.push(-h + r + ((2 * h - 2 * r) * i) / cuts[k]);
+    for (let i = 3; i >= 0; i--) s.push(h - r * (1 - Math.cos((i / 3) * (Math.PI / 2))));
+    return s;
+  });
+  for (let k = 0; k < 3; k++)
+    for (const side of [-1, 1]) {
+      const [i, j] = [(k + 1) % 3, (k + 2) % 3];
+      const base = out.p.length / 3;
+      for (const a of steps[i])
+        for (const b of steps[j]) {
+          const q = [0, 0, 0];
+          q[k] = half[k] * side;
+          q[i] = a;
+          q[j] = b;
+          const core = q.map((x, m) => Math.min(half[m] - r, Math.max(-half[m] + r, x)));
+          const n = unit(q.map((x, m) => x - core[m]));
+          const w = wobble(q);
+          q.forEach((_, m) => {
+            out.p.push(c[m] + core[m] + n[m] * (r + w));
+            out.n.push(n[m]);
+          });
+        }
+      const row = steps[j].length;
+      for (let a = 0; a < steps[i].length - 1; a++)
+        for (let b = 0; b < row - 1; b++) {
+          const v = base + a * row + b;
+          const quad = [v, v + row, v + 1, v + 1, v + row, v + row + 1];
+          out.i.push(...(side > 0 ? quad : quad.reverse()));
+        }
+    }
+}
+
+/** A pinch of alumina clay squashed between a post and the shelf it carries. */
+function wad(out, x, y, z, r, h, seed) {
+  const base = out.p.length / 3;
+  const [rows, turns] = [6, 14];
+  for (let i = 0; i <= rows; i++)
+    for (let j = 0; j <= turns; j++) {
+      const a = (i / rows) * Math.PI;
+      const b = (j / turns) * 2 * Math.PI;
+      const lump = 1 + 0.12 * Math.sin(b * 2 + seed) + 0.07 * Math.sin(b * 3 + seed * 3);
+      const n = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)];
+      out.p.push(
+        x + n[0] * r * lump,
+        y + Math.sign(n[1]) * Math.abs(n[1]) ** 0.6 * h * 0.5,
+        z + n[2] * r * lump,
+      );
+      out.n.push(...unit([n[0] / r, n[1] / h, n[2] / r]));
+    }
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < turns; j++) {
+      const v = base + i * (turns + 1) + j;
+      out.i.push(v, v + 1, v + turns + 1, v + 1, v + turns + 2, v + turns + 1);
+    }
+}
+
+/** Shelves and posts are made again here: in the Blender file they are cut with a knife. */
+function furniture(name, p, index) {
+  const out = { p: [], n: [], i: [] };
+  const boxes = solids(p, index).map((list) => {
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (const v of list)
+      for (const k of [0, 1, 2]) {
+        lo[k] = Math.min(lo[k], p[v * 3 + k]);
+        hi[k] = Math.max(hi[k], p[v * 3 + k]);
+      }
+    return { c: lo.map((x, k) => (x + hi[k]) / 2), s: lo.map((x, k) => hi[k] - x) };
+  });
+  boxes.forEach(({ c, s }, id) => {
+    if (name.startsWith('shelf')) {
+      const own = id * 3 + c[1] * 10;
+      rounded(out, c, s, 0.0042, [36, 1, 36], (q) => {
+        // Years of loading have rubbed the rim uneven; the top stays flat, pots stand on it.
+        const rim = Math.max(Math.abs(q[0]) - s[0] / 2, Math.abs(q[2]) - s[2] / 2) > -0.006 ? 1 : 0;
+        const run = q[0] * 61 + q[2] * 47;
+        return rim * 0.0005 * (Math.sin(run + own) + Math.sin(run * 2.3 + own * 2) - 1);
+      });
+      return;
+    }
+    const gap = 0.0055;
+    rounded(
+      out,
+      [c[0], c[1] - gap / 2, c[2]],
+      [s[0], s[1] - gap, s[2]],
+      0.0052,
+      [1, 8, 1],
+      (q) => 0.0004 * Math.sin(q[1] * 31 + id),
+    );
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * 2 * Math.PI + luck(id * 3 + k);
+      wad(
+        out,
+        c[0] + Math.cos(a) * 0.0125,
+        c[1] + s[1] / 2 - gap / 2,
+        c[2] + Math.sin(a) * 0.0125,
+        0.0088,
+        gap * 1.25,
+        id * 5 + k,
+      );
+    }
+  });
+  return out;
+}
+
 const RANGE = 2.4;
 const chunks = [];
 let offset = 0;
@@ -131,18 +365,35 @@ const parts = [];
 for (const node of gltf.nodes) {
   if (node.mesh === undefined) continue;
   const prim = gltf.meshes[node.mesh].primitives[0];
-  const pos = accessor(prim.attributes.POSITION);
+  let pos = accessor(prim.attributes.POSITION);
   if (node.name === 'door' || node.name === 'plug')
     seatSpyhole(node.name, pos.data, accessor(prim.indices).data);
-  const nor = accessor(prim.attributes.NORMAL).data;
-  const col = accessor(prim.attributes.COLOR_0).data;
+  let nor = Float32Array.from(accessor(prim.attributes.NORMAL).data);
+  let col = accessor(prim.attributes.COLOR_0).data;
   const uv = prim.attributes.TEXCOORD_0 === undefined ? null : accessor(prim.attributes.TEXCOORD_0);
-  const index = Uint32Array.from(accessor(prim.indices).data);
+  let index = Uint32Array.from(accessor(prim.indices).data);
+  const kind = gltf.materials[prim.material].name;
   const ao = uv
     ? occlusion(node.name === 'door' ? maps.door : maps.chamber, uv.data, index, pos.count)
     : null;
-  const bend = prim.targets ? accessor(prim.targets[0].POSITION).data : null;
-  const stride = bend ? 24 : 16;
+  if (kind === 'shelf' || kind === 'prop') {
+    const made = furniture(node.name, pos.data, index);
+    pos = { data: Float32Array.from(made.p), count: made.p.length / 3 };
+    nor = Float32Array.from(made.n);
+    index = Uint32Array.from(made.i);
+    col = new Float32Array(pos.count * 4).fill(62000);
+  }
+  if (kind === 'brick') {
+    const turned = rightSideOut(pos.data, nor, index);
+    const n = turned.reduce((a, b) => a + b, 0);
+    if (n) console.log(node.name, 'was inside out:', n, 'of', turned.length, 'vertices');
+    if (ao)
+      turned.forEach((yes, v) => {
+        if (yes) ao[v] = corner(pos.data[v * 3], pos.data[v * 3 + 1], pos.data[v * 3 + 2]);
+      });
+  }
+  const skin = kind === 'brick' ? dress(pos.data, nor, index) : null;
+  const stride = skin ? 20 : 16;
   const raw = new ArrayBuffer(pos.count * stride);
   const i16 = new Int16Array(raw);
   const i8 = new Int8Array(raw);
@@ -155,9 +406,9 @@ for (const node of gltf.nodes) {
       i16[h + k] = quant(pos.data[v * 3 + k]);
       i8[b + 8 + k] = Math.round(nor[v * 3 + k] * 127);
       u8[b + 12 + k] = Math.round((Math.min(1.1, col[v * 4 + k] / 65535) / 1.1) * 255);
-      if (bend) i16[h + 8 + k] = quant(bend[v * 3 + k]);
     }
     u8[b + 15] = Math.round((ao ? ao[v] : 1) * 255);
+    if (skin) new Uint16Array(raw, b + 16, 2).set(skin.subarray(v * 2, v * 2 + 2));
   }
   const [remap, unique] = MeshoptEncoder.reorderMesh(index, true, true);
   const ordered = new Uint8Array(unique * stride);
@@ -166,7 +417,7 @@ for (const node of gltf.nodes) {
       ordered.set(u8.subarray(v * stride, (v + 1) * stride), remap[v] * stride);
   parts.push({
     name: node.name,
-    material: gltf.materials[prim.material].name,
+    material: kind,
     at: node.translation ?? [0, 0, 0],
     vertices: unique,
     indices: index.length,

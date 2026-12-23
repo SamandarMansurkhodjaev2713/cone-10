@@ -2,6 +2,7 @@ import { calendar } from './built';
 import type { Copy } from '../content/en';
 import { dateOf, freeIn } from '../state/calendar';
 import { GLAZES } from '../state/forms';
+import { outline } from './outline';
 
 export type PageName = 'home' | 'forms' | 'glazes' | 'kiln' | 'unloaded' | 'order' | 'lost';
 export interface Ctx {
@@ -22,10 +23,13 @@ export const PATHS: Record<PageName, string> = {
 };
 export const link = (c: Ctx, to: PageName, hash = '') => `${c.up}${PATHS[to]}${hash}` || './';
 
-/** A strip of glaze that lies along the top of the button and runs off its lower edge when it warms up. */
-export const melt = `<svg class="melt" viewBox="0 0 240 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h240v7c-9 0-9 9-17 9s-7-6-15-6-8 15-17 15-8-13-16-13-9 5-17 5-8-7-16-7-7 21-17 21-9-19-17-19-8 6-16 6-8-8-16-8-8 13-17 13-7-11-15-11-8 5-15 5-7-4-14-4-7 3-15 3z"/></svg>`;
+/**
+ * The main button is a glazed tile: bare clay, two rows of drips, the coat that hides where they start,
+ * and the crazing that shows only when the form was filled in wrong.
+ */
+export const coat = `<i class="run"></i><i class="run late"></i><i class="coat"></i><svg class="craze" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 14c7 1 12 5 19 3s8-9 13-8 13 12 21 10 9-8 16-5 14 14 23 12 9-11 16-9 17 9 27 7 12-13 21-12 16 11 26 9 12-9 19-6 21 9 39 7M32 9c-1-4-5-5-6-9M53 19c-4 7-2 14-9 25M69 14c5-4 3-9 7-14M92 26c-1 7 5 9 4 18M108 17c1-6-4-9-3-17M135 24c-1 8-7 9-8 20M156 12c5-3 5-8 10-12M182 21c4 7 1 14 6 23M201 15c3-5 7-7 8-15M19 17c-6 8-3 15-9 27M48 33c13-3 22 5 45 2M96 37c12-1 20-5 33-3M186 34c9-2 17 5 25 1 7-2 9 6 29 5M216 17c0 8 4 11 2 18M0 31c5 2 7-1 14 0"/></svg>`;
 export const cta = (c: Ctx, text = c.t.cta, extra = '') =>
-  `<a class="glazed ${extra}" href="${link(c, 'order')}"><span>${text}</span>${melt}</a>`;
+  `<a class="glazed ${extra}" href="${link(c, 'order')}"><span>${text}</span>${coat}</a>`;
 
 export function head(c: Ctx): string {
   const { t, root } = c;
@@ -49,6 +53,26 @@ if(s==='ru'&&!q&&${c.page === 'home' && t.lang === 'en'}&&!document.referrer){d.
 try{if(document.createElement('canvas').getContext('webgl2'))d.classList.add('gl')}catch(e){}})(document.documentElement,location)</script>`;
 }
 
+const pot = (id: string) => `<path d="${outline(id)}"/>`;
+const ware = (inside: string) => `<svg viewBox="4 0 72 58" aria-hidden="true">${inside}</svg>`;
+/** Hot clay is darker in the middle, where it faces us, and catches the glow of the wall on its sides. */
+const HOT = `<svg class="hot" aria-hidden="true"><linearGradient id="hot"><stop stop-color="#ef9a3a"/><stop offset=".16" stop-color="#c25a14"/><stop offset=".55" stop-color="#a8440b"/><stop offset=".86" stop-color="#c86118"/><stop offset="1" stop-color="#f3a648"/></linearGradient></svg>`;
+/** What stands on the shelf beside each name. Each one does something of its own when it is pointed at. */
+const WARE: Record<Exclude<PageName, 'lost'>, string> = {
+  home: ware(
+    '<path d="M14 58v-7h52v7z"/><path class="cone c1" d="M20 51l5-30 5 30z"/><path class="cone c2" d="M35 51l5-34 5 34z"/><path class="cone c3" d="M50 51l5-38 5 38z"/>',
+  ),
+  forms: ware(pot('vase')),
+  glazes: ware(
+    `${pot('jar')}<path class="drip" d="M12 27c8-7 48-7 56 0v6c-3 0-3 7-6 7s-3-5-6-5-4 13-8 13-4-10-8-10-3 6-6 6-4-8-8-8-3 4-6 4-4-5-8-5z"/>`,
+  ),
+  kiln: ware(
+    '<path fill-rule="evenodd" d="M8 58V28C8 12 22 4 40 4s32 8 32 24v30zM16 58h48V30c0-12-11-18-24-18s-24 6-24 18z"/><path class="leaf" d="M17 57h46V31c0-11-10-17-23-17s-23 6-23 17z"/>',
+  ),
+  unloaded: ware(pot('jug') + '<path class="ear" d="M55 20c15-3 14 22 0 21v-5c8 0 8-12 0-11z"/>'),
+  order: ware(`<path class="spot" d="M14 58v-3h52v3z"/><g class="mine-too">${pot('bowl')}</g>`),
+};
+
 export function header(c: Ctx): string {
   const { t } = c;
   const other =
@@ -57,13 +81,13 @@ export function header(c: Ctx): string {
       : `${c.root}${PATHS[c.page === 'lost' ? 'home' : c.page]}?lang=en`;
   const here = (p: PageName) => (p === c.page ? ' aria-current="page"' : '');
   return `<header class="top"><a class="skip" href="${link(c, 'order')}">${t.nav.skip}</a><a class="tag brand" href="${link(c, 'home')}"${here('home')}>${t.brand}</a>${c.page === 'home' ? '<span class="tag now" aria-hidden="true">20°</span>' : ''}
-<a class="tag lang" href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}" aria-label="${t.other.short}, ${t.other.label}">${t.other.short}</a>
+<a class="tag lang" data-lang href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}" aria-label="${t.other.short}, ${t.other.label}">${t.other.short}</a>
 ${c.page === 'order' ? '' : `<a class="tag go" href="${link(c, 'order')}">${t.nav.order}</a>`}
-<button class="spy" type="button" aria-expanded="false" aria-controls="menu" aria-label="${t.nav.menu}"><i></i></button></header>
-<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="${t.nav.pages}" hidden><div class="hole"><nav aria-label="${t.nav.pages}">
-${(['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const).map((p) => `<a href="${link(c, p)}"${here(p)}>${t.nav[p]}</a>`).join('')}</nav>
-<p class="menu-foot"><button type="button" class="line sound" aria-pressed="false">${t.nav.soundOff}</button><a class="line" href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.label}</a></p></div>
-<button type="button" class="plug">${t.nav.close}</button></div>`;
+<button class="spy" data-menu type="button" aria-expanded="false" aria-controls="menu" aria-label="${t.nav.menu}"><i aria-hidden="true">${t.nav.brick}</i></button></header>
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="${t.nav.pages}" hidden><div class="door"><div class="eye"><div class="hole">${HOT}<nav aria-label="${t.nav.pages}">
+${(['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const).map((p) => `<a class="to-${p}" href="${link(c, p)}"${here(p)}>${WARE[p]}<span>${t.nav[p]}</span></a>`).join('')}</nav>
+<p class="menu-foot"><button type="button" class="line sound" aria-pressed="false">${t.nav.soundOff}</button><a class="line" data-lang href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.label}</a></p></div><i class="glare"></i><i class="lid"></i></div>
+<button type="button" class="plug"><span>${t.nav.close}</span></button></div></div>`;
 }
 
 export function footer(c: Ctx): string {

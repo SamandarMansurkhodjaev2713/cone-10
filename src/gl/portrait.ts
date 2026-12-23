@@ -56,7 +56,7 @@ export class Portrait {
     this.room.set('table', [this.pot]);
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
-    this.stage.resize(w, h, 1);
+    this.stage.resize(w, h);
     const cam = this.room.camera;
     const { height, belly } = this.pot.path;
     const size = Math.max(height / 0.58, (belly * 2) / (0.66 * (w / h)), 0.13);
@@ -74,6 +74,7 @@ export class Portrait {
         shimmer: 0,
         glow: 0,
         exposure: 1,
+        shadows: true,
       },
       null,
       0,

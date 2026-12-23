@@ -13,7 +13,7 @@ Colour targets are half float, 8 bytes a pixel; depth is counted as 4 bytes a sa
 | **Textures, at most**                        | **about 71 MB**  | **about 38 MB** |
 | Multisampled colour and depth, not textures  | 87 MB            | 26 MB           |
 
-The kiln, the pots and the wheel use no image textures: occlusion is stored in vertices, surfaces are computed. When frames take longer than 21 ms the resolution drops in steps, down to 38 % of the pixels.
+The kiln, the pots and the wheel use no image textures: occlusion is stored in vertices, surfaces are computed. The bricks share one baked picture, 768 × 768. When frames take longer than 21 ms, a smaller part of the same target is drawn, at most one step in two seconds and eased over a third of a second; the canvas itself never changes size, and the last frame before the picture comes to rest is always at full sharpness.
 
 ## Measured on 23 December 2026
 

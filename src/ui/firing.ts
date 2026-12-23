@@ -2,7 +2,7 @@ import type { Journey, Walk } from '../gl/journey';
 import { LIMIT, measure, type Sizes, sizes, wallAt } from '../gl/clay';
 import { onPiece, piece, setGlaze, setKind } from '../state/piece';
 import { isGlaze, isKind } from '../state/forms';
-import { $, $$, root, still, t } from './copy';
+import { $, $$, onLang, root, still, t } from './copy';
 import { choose, facts, plan } from './facts';
 import { sound } from './sound';
 
@@ -20,6 +20,8 @@ export function firingPage(): void {
   let world: Journey | null = null;
   const phone = matchMedia('(max-width: 720px)');
   const now = $('.now');
+  // Asked for now: later the address may belong to the other language, one folder deeper.
+  const models = new URL(`${root.dataset['root'] ?? './'}models/`, location.href).href;
   const marks = $$<HTMLAnchorElement>('.scale a');
 
   // ---- where we are ------------------------------------------------------------------------
@@ -56,8 +58,7 @@ export function firingPage(): void {
         else a.removeAttribute('aria-current');
     }
     if (!world) return;
-    world.walk = w;
-    world.wake();
+    world.follow(w);
   };
   survey();
   follow();
@@ -72,6 +73,11 @@ export function firingPage(): void {
       world?.size();
     }
     follow();
+  });
+  onLang(() => {
+    survey();
+    follow();
+    showSizes();
   });
   const go = (id: string, smooth: boolean) => {
     const i = scenes.findIndex((s) => s.id === id);
@@ -152,7 +158,7 @@ export function firingPage(): void {
       phone: phone.matches,
       quiet: still.matches,
       font: 'Cou',
-      models: `${root.dataset['root'] ?? './'}models/`,
+      models,
       intro: !seen && scrollY < 40 && !piece.touched,
       sound,
       onReady: (j) => {
@@ -163,11 +169,30 @@ export function firingPage(): void {
       },
     });
   };
+  /** The lump lands hard enough for the words beside it to feel it. */
+  const jolt = () => {
+    for (const [i, e] of $$('.hero > *').entries())
+      e.animate(
+        [
+          { transform: 'none' },
+          { transform: `translateY(${7 - i * 2}px) rotate(${i ? 0.15 : -0.35}deg)`, offset: 0.16 },
+          { transform: 'none' },
+        ],
+        { duration: 380, delay: i * 18, easing: 'cubic-bezier(.2, 0, .2, 1)' },
+      );
+  };
   const hands = (j: Journey) => {
     const wall = $('.wall');
     const mine = $('.mine');
     const captions = $$('.outcomes li');
     let shown = '';
+    onLang(() => {
+      shown = '';
+      if (phone.matches) j.measure();
+      j.wake();
+    });
+    addEventListener('covered', (e) => j.cover((e as CustomEvent<boolean>).detail));
+    j.onHit = jolt;
     j.onFrame = () => {
       const text = `${Math.round(j.temperature)}°`;
       if (now && text !== shown) now.textContent = shown = text;

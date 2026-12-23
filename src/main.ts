@@ -3,9 +3,11 @@ import { isGlaze, isKind } from './state/forms';
 import { setGlaze, setKind } from './state/piece';
 import { $$, root } from './ui/copy';
 import { facts } from './ui/facts';
+import { language } from './ui/language';
 import { menu } from './ui/menu';
 
 menu();
+language();
 const page = root.dataset['page'];
 // The page may already be on its way to the other language: what it asks for now would be cut off.
 const staying = root.dataset['leaving'] === undefined;

@@ -92,6 +92,8 @@ export const en = {
   nav: {
     skip: 'Skip to reserving a place',
     menu: 'Look into the kiln: menu',
+    brick: 'Menu',
+    said: 'The page is now in English',
     close: 'Put the plug back',
     pages: 'Pages',
     curve: 'Firing curve',
@@ -304,6 +306,7 @@ export const en = {
     rest: (sum: string) => `${sum} + €14 delivery`,
     pay: (sum: string) => `Pay the ${sum} deposit`,
     paying: 'Writing your shelf card',
+    yours: 'The place is yours',
     controls: 'Demo controls',
     race: 'Someone takes my place first',
     full: 'The load is full',

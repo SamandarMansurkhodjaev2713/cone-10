@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -14,11 +15,12 @@ import {
   PlaneGeometry,
   Quaternion,
   Scene,
+  SRGBColorSpace,
   type Texture,
+  TextureLoader,
   Vector3,
   type IUniform,
   type MeshPhysicalMaterial,
-  type WebGLRenderer,
 } from 'three';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { columnOf, type Firing, isBack, PLACES, shelfOf } from '../state/calendar';
@@ -26,6 +28,11 @@ import { FORMS, GLAZES, type Kind } from '../state/forms';
 import { ceramic, type CeramicUniforms, ceramicUniforms, latheGeometry } from './ceramic';
 import { throwForm } from './clay';
 import { HEAT, NOISE } from './glsl';
+import skinUrl from '../assets/brick-skin.webp';
+import skinSmallUrl from '../assets/brick-skin-s.webp';
+import highUrl from '../assets/brick-high.webp';
+import highSmallUrl from '../assets/brick-high-s.webp';
+import { breath } from './breath';
 import { makePath, writePath } from './path';
 
 interface Part {
@@ -51,12 +58,47 @@ const PAINT: Record<string, Paint> = {
   brick: BRICK,
   mortar: { colour: '#8a7a66', rough: 0.95, offset: 30 },
   steel: { colour: '#33383a', rough: 0.42, metal: 0.8, offset: -900 },
-  shelf: { colour: '#c2bbae', rough: 0.85, offset: -78 },
+  shelf: { colour: '#cfc9bd', rough: 0.85, offset: -78 },
   prop: { colour: '#c9b89c', rough: 0.9, offset: -66 },
   pad: { colour: '#b0946f', rough: 0.9, offset: -96 },
   cone: { colour: '#e9e0cc', rough: 0.8, offset: -118 },
   tile: { colour: '#7fb79c', rough: 0.4, offset: -40 },
 };
+
+/**
+ * Every face of every brick has its own picture: colour, and how far each point lies below the plane
+ * it was pressed flat to. The slope is taken along the picture and carried into the room.
+ */
+const SKIN = /* glsl */ `
+uniform sampler2D uSkinMap, uHighMap; varying vec2 vSkin;
+vec3 carved(vec3 n){
+  vec2 e = vec2(1. / 1024., 1. / 2048.) * max(1., .7 * length(vec2(dFdx(vSkin.x), dFdy(vSkin.x))) * 1024.);
+  vec2 rise = vec2(texture2D(uHighMap, vSkin + vec2(e.x, 0.)).r - texture2D(uHighMap, vSkin - vec2(e.x, 0.)).r, texture2D(uHighMap, vSkin + vec2(0., e.y)).r - texture2D(uHighMap, vSkin - vec2(0., e.y)).r) * .005 / (2. * e);
+  vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vSkin), uy = dFdy(vSkin); float det = ux.x * uy.y - uy.x * ux.y;
+  if (abs(det) < 1e-14) return n;
+  vec3 T = (px * uy.y - py * ux.y) / det, B = (py * ux.x - px * uy.x) / det;
+  return normalize(n - (viewMatrix * vec4(T * rise.x / max(dot(T, T), 1e-8) + B * rise.y / max(dot(B, B), 1e-8), 0.)).xyz * .85);
+}
+`;
+
+/**
+ * A pyrometric cone leaning over, 64 mm tall and set 8 degrees off upright. It softens from the tip:
+ * every slice turns a little more than the one below, so it bows like a real one at any moment of the
+ * fall, and only touches the pad at the end.
+ */
+const CONE = /* glsl */ `
+void leanOver(inout vec3 p, inout vec3 n){
+  const float set_ = .1396; float s = p.y / cos(set_), u = s * 2.4 / .064, across = p.x - sin(set_) * s, ph = set_, x = 0., y = 0.;
+  const int N = 14;
+  for (int i = 0; i < N; i++) {
+    float v = (float(i) + .5) / float(N) * u;
+    ph = set_ + uBend * 2.827 * pow(clamp((v - .10) / .62, 0., 1.), 1.25);
+    x += sin(ph) * s / float(N); y += cos(ph) * s / float(N);
+  }
+  float q = set_ + uBend * 2.827 * pow(clamp((u - .10) / .62, 0., 1.), 1.25), d = -(q - set_);
+  p = vec3(x + across * cos(q), y - across * sin(q), p.z);
+  n = vec3(n.x * cos(d) - n.y * sin(d), n.x * sin(d) + n.y * cos(d), n.z);
+}`;
 
 export const placeAt = (id: number): Vector3 =>
   new Vector3(
@@ -73,6 +115,9 @@ export class Kiln {
   readonly camera = new PerspectiveCamera(30, 1, 0.02, 9);
   readonly heat: IUniform<number> = { value: 20 };
   readonly time: IUniform<number> = { value: 0 };
+  /** Eight brick faces, colour and height, from art/brick.py. */
+  private readonly skin: IUniform<Texture | null> = { value: null };
+  private readonly high: IUniform<Texture | null> = { value: null };
   readonly door = new Group();
   private plug: Mesh | null = null;
   private readonly cones: { mesh: Mesh; bend: IUniform<number> }[] = [];
@@ -89,6 +134,8 @@ export class Kiln {
   private readonly sun = new DirectionalLight(0xf3f7ff, 3.1);
   /** 1 while the door is closed: no daylight gets in, some glow gets out. */
   private readonly shut: IUniform<number> = { value: 0 };
+  /** The white wash on the shelves lights every pot from below. */
+  readonly floor = new Vector3();
   private nearProp = 0;
   private hidden = -1;
   /** The front middle prop dissolves while the lens is closer than it is. */
@@ -124,18 +171,32 @@ export class Kiln {
     this.scene.add(this.tiles);
   }
 
-  async load(url: string): Promise<void> {
-    const [file] = await Promise.all([
-      fetch(url).then((r) => r.arrayBuffer()),
+  async load(download: Promise<ArrayBuffer>): Promise<void> {
+    const pictures = new TextureLoader();
+    const [file, skin, high] = await Promise.all([
+      download,
+      pictures.loadAsync(this.phone ? skinSmallUrl : skinUrl),
+      pictures.loadAsync(this.phone ? highSmallUrl : highUrl),
       MeshoptDecoder.ready,
     ]);
+    skin.colorSpace = SRGBColorSpace;
+    for (const t of [skin, high]) {
+      t.flipY = false;
+      t.anisotropy = this.phone ? 2 : 8;
+    }
+    this.skin.value = skin;
+    this.high.value = high;
     const size = new Uint32Array(file, 0, 1)[0] ?? 0;
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))) as {
       range: number;
       parts: Part[];
     };
     const body = new Uint8Array(file, 4 + size);
-    for (const part of head.parts) this.add(part, body, head.range);
+    // One part a frame: unpacking all of it at once would be felt.
+    for (const part of head.parts) {
+      this.add(part, body, head.range);
+      await breath();
+    }
     // The model has no mortar behind the back wall: without it the joints open onto nothing.
     const bed = new PlaneGeometry(1.86, 1.9);
     bed.setAttribute('aTone', new BufferAttribute(new Float32Array(16).fill(0.8), 4));
@@ -143,6 +204,19 @@ export class Kiln {
     mortar.position.set(0, 0.8, -0.9285);
     mortar.receiveShadow = true;
     this.scene.add(mortar);
+    // Mortar under the floor's edges: through the open joints one could see out of the kiln.
+    for (const [w, h, d, x, y, z] of [
+      [0.07, 0.06, 1.02, -0.868, -0.036, -0.46],
+      [0.07, 0.06, 1.02, 0.868, -0.036, -0.46],
+      [1.8, 0.01, 1.2, 0, -0.1, -0.4],
+    ] as const) {
+      const lump = new BoxGeometry(w, h, d);
+      const n = lump.getAttribute('position').count;
+      lump.setAttribute('aTone', new BufferAttribute(new Float32Array(n * 4).fill(0.7), 4));
+      const m = new Mesh(lump, mortar.material);
+      m.position.set(x, y, z);
+      this.scene.add(m);
+    }
   }
 
   private add(part: Part, body: Uint8Array, range: number): void {
@@ -165,38 +239,32 @@ export class Kiln {
     const pos = new Int16Array(part.vertices * 4);
     const nor = new Int8Array(part.vertices * 4);
     const tone = new Uint8Array(part.vertices * 4);
-    const bent = part.stride > 16 ? new Float32Array(part.vertices * 3) : null;
+    const cone = part.material === 'cone';
+    const skin = part.stride === 20 ? new Uint16Array(part.vertices * 2) : null;
+    const word = new Uint16Array(raw.buffer);
     for (let i = 0; i < part.vertices; i++) {
       const b = i * part.stride;
       for (let k = 0; k < 3; k++) {
         pos[i * 4 + k] = short[b / 2 + k] ?? 0;
         nor[i * 4 + k] = small[b + 8 + k] ?? 0;
-        // Morph targets in glTF are offsets, so the bent cone is the straight one plus this.
-        if (bent) bent[i * 3 + k] = ((short[b / 2 + k] ?? 0) + (short[b / 2 + 8 + k] ?? 0)) / 32767;
       }
       tone.set(raw.subarray(b + 12, b + 16), i * 4);
+      if (skin) skin.set(word.subarray(b / 2 + 8, b / 2 + 10), i * 2);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 4, true));
     g.setAttribute('normal', new BufferAttribute(nor, 4, true));
     g.setAttribute('aTone', new BufferAttribute(tone, 4, true));
+    if (skin) g.setAttribute('aSkin', new BufferAttribute(skin, 2, true));
     g.setIndex(new BufferAttribute(new Uint32Array(index.buffer), 1));
     const bend: IUniform<number> = { value: 0 };
-    if (bent) {
-      const target = new BufferGeometry();
-      target.setAttribute('position', new BufferAttribute(bent, 3));
-      target.setIndex(g.index);
-      target.computeVertexNormals();
-      g.setAttribute('aBent', target.getAttribute('position'));
-      g.setAttribute('aBentN', target.getAttribute('normal'));
-    }
     const where =
       part.name.startsWith('door') || part.name === 'plug'
         ? 'door'
         : part.name === 'face'
           ? 'face'
           : 'in';
-    const mesh = new Mesh(g, this.paint(part.material, where, bent ? bend : undefined));
+    const mesh = new Mesh(g, this.paint(part.material, where, cone ? bend : undefined));
     mesh.scale.setScalar(range);
     mesh.castShadow = part.name !== 'mortar' && part.name !== 'walls' && part.name !== 'burners';
     mesh.receiveShadow = true;
@@ -210,7 +278,12 @@ export class Kiln {
       mesh.position.set(...part.at);
       this.scene.add(mesh);
     }
-    if (bent) this.cones.push({ mesh, bend });
+    if (cone) {
+      // Set a little askew, so that each one falls past its neighbour and not through it.
+      mesh.rotation.y = -0.66;
+      mesh.position.z -= 0.006;
+      this.cones.push({ mesh, bend });
+    }
   }
 
   private paint(
@@ -226,8 +299,10 @@ export class Kiln {
     });
     const tile = name === 'tile';
     const prop = name === 'prop';
+    const brick = name === 'brick';
+    const shelf = name === 'shelf';
     m.customProgramCacheKey = () =>
-      `kiln-${where}-${bend ? 'bend' : tile ? 'tile' : prop ? 'prop' : 'still'}`;
+      `kiln-${where}-${bend ? 'bend' : tile || prop || brick || shelf ? name : 'still'}`;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         uHeat: this.heat,
@@ -236,42 +311,108 @@ export class Kiln {
         uBend: bend ?? { value: 0 },
         uProp: this.prop,
         uShut: this.shut,
+        uSkinMap: this.skin,
+        uHighMap: this.high,
       });
       sh.vertexShader = sh.vertexShader
         .replace(
           '#include <common>',
-          `#include <common>\n${tile ? '' : 'attribute vec4 aTone;'} varying vec4 vTone; varying vec3 vW, vL; ${bend ? 'attribute vec3 aBent, aBentN; uniform float uBend;' : ''}`,
+          `#include <common>\n${tile ? '' : 'attribute vec4 aTone;'} varying vec4 vTone; varying vec3 vW, vL, vN; ${brick ? 'attribute vec2 aSkin; varying vec2 vSkin;' : ''} ${bend ? `uniform float uBend;\n${CONE}` : ''}`,
         )
         .replace(
           '#include <beginnormal_vertex>',
-          `#include <beginnormal_vertex>\nvTone = ${tile ? 'vec4(.9, .9, .9, 1.)' : 'aTone * vec4(1.1, 1.1, 1.1, 1.)'};${bend ? 'objectNormal = normalize(mix(objectNormal, aBentN, uBend));' : ''}`,
+          `#include <beginnormal_vertex>\nvTone = ${tile ? 'vec4(.9, .9, .9, 1.)' : 'aTone * vec4(1.1, 1.1, 1.1, 1.)'};${bend ? 'vec3 coneN = objectNormal, coneP = position; leanOver(coneP, coneN); objectNormal = coneN;' : ''}`,
         )
         .replace(
           '#include <begin_vertex>',
-          `#include <begin_vertex>\n${bend ? 'transformed = mix(transformed, aBent, uBend);' : ''}
+          `#include <begin_vertex>\n${bend ? 'transformed = coneP;' : ''}
           vec4 own = vec4(transformed, 1.);
           #ifdef USE_INSTANCING
           own = instanceMatrix * own;
           #endif
-          vL = own.xyz * ${tile ? '1.' : '2.4'}; vW = (modelMatrix * own).xyz;`,
+          vN = objectNormal; vL = own.xyz * ${tile ? '1.' : '2.4'}; vW = (modelMatrix * own).xyz; ${brick ? 'vSkin = aSkin;' : ''}`,
         );
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL; uniform float uHeat, uTime, uOffset, uProp, uShut;\n${NOISE}\n${HEAT}`,
+          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL, vN; uniform float uHeat, uTime, uOffset, uProp, uShut;\n${NOISE}\n${HEAT}${brick ? SKIN : ''}`,
         )
         .replace(
           '#include <color_fragment>',
           /* glsl */ `#include <color_fragment>
           ${prop ? 'if (abs(vW.x) < .06 && vW.z > -.3 && h31(vec3(gl_FragCoord.xy, 1.)) < uProp) discard;' : ''}
-          float sand = fbm(vL * 190.), stain = fbm(vL * 7.);
+          float sand, wet_ = 0., deep_ = 0.; vec3 bulge_ = vec3(0.);
+          ${
+            brick
+              ? /* glsl */ `
+          vec3 baked = texture2D(uSkinMap, vSkin).rgb; deep_ = 1. - texture2D(uHighMap, vSkin).r;
+          sand = clamp(.5 + (dot(baked, vec3(.3, .55, .15)) - .33) * 1.6, 0., 1.);
+          vec3 who = floor(vTone.rgb * 255. + .5); float id = fract(dot(who, vec3(.1370, .2713, .4191))), id2 = fract(id * 7.13);
+          /* no two bricks came out of their own firing alike: buff, straw, a few toasted, a few grey */
+          vec3 tint = mix(vec3(.80, .78, .75), vec3(1.12, 1.08, 1.02), id); tint = mix(tint, vec3(1.02, .76, .54), step(.80, id2)); tint = mix(tint, vec3(.70, .71, .72), step(id2, .10));
+          diffuseColor.rgb = baked * tint * (.55 + .45 * vTone.rgb);
+          ${
+            where === 'door'
+              ? 'float reek = smoothstep(.5, .8, fbm(vL * vec3(5., 3., 5.) + 2.)) * .35; diffuseColor.rgb *= 1. - reek * vec3(.8, .9, 1.);'
+              : `
+          /* the burners have licked the walls for years: soot in tongues above the ports, brown flash higher up */
+          float near_ = min(abs(vW.z + .22), abs(vW.z + .70)), up_ = max(vW.y, 0.);
+          float tongue_ = exp(-pow(near_ / (.055 + .13 * up_), 2.)) * smoothstep(1.05, .0, up_ + (fbm(vec3(vW.z * 7., up_ * 3., 1.)) - .5) * .7) * smoothstep(.50, .74, abs(vW.x)) * step(vW.z, .0);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.20, .175, .16), tongue_ * (.70 + .3 * fbm(vL * 30.)));
+          float flash_ = smoothstep(.42, .72, fbm(vW * vec3(2.6, 2., 2.6) + 5.)) * step(vW.z, .0); diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .68, .52), flash_ * .8);`
+          }`
+              : /* glsl */ `
+          sand = fbm(vL * 190.); float stain = fbm(vL * 7.);
           diffuseColor.rgb *= vTone.rgb * (.80 + .34 * sand) * mix(vec3(1.04, 1., .95), vec3(.82, .80, .80), smoothstep(.35, .85, stain));
-          float pit = smoothstep(.74, .92, vnoise(vL * 560.)); diffuseColor.rgb *= 1. - .24 * pit;`,
+          diffuseColor.rgb *= 1. - .24 * smoothstep(.74, .92, vnoise(vL * 560.));`
+          }
+          ${
+            shelf
+              ? /* glsl */ `
+          /* a black carbide slab under white kaolin wash: brushed on, thick in places, flaked off where shelves were stacked */
+          vec3 core = vec3(.165, .145, .125) * (.7 + .6 * sand); float top_ = smoothstep(.5, .8, vN.y);
+          float brushed = fbm(vec3(vL.x * 5. + vL.z * 1.4, vL.z * 34., 2.)), lump = fbm(vL * 26. + 3.), fine_ = vnoise(vL * 330.);
+          float lost = smoothstep(.70, .76, lump * .8 + fine_ * .12 + .10 * vnoise(vL * 95.)) * .9;
+          /* down the edge the wash ran in short tongues and stopped */
+          float along_ = abs(vN.x) > abs(vN.z) ? vL.z : vL.x, run_ = fbm(vec3(along_ * 8., 1., 5.)) * .55 + pow(vnoise(vec3(along_ * 46., 2., 5.)), 3.) * .75 + vnoise(vec3(along_ * 190., 3., 5.)) * .07;
+          float below = .2 - fract((vW.y - .13) / .4 + .5) * .4; /* how far under the top of its shelf */
+          float side_ = smoothstep(.0022, -.0012, below - .006 - .013 * run_ - .002 * fine_) * (.86 + .14 * brushed);
+          float wash = mix(side_, (.90 + .10 * smoothstep(.2, .6, brushed)) * (1. - lost), top_);
+          vec3 lime = diffuseColor.rgb * (.90 + .16 * brushed) * (.95 + .10 * lump);
+          /* rings where somebody else's pots stood and flashed the wash, one firing over another */
+          vec2 rc = floor(vL.xz * 2.9), rf = fract(vL.xz * 2.9) - .5; float rr = h31(vec3(rc, 2.)); vec2 rp = rf - (vec2(h31(vec3(rc, 3.)), h31(vec3(rc, 5.))) - .5) * .5;
+          float ring_ = exp(-pow((length(rp) - .17 - .11 * rr) / .016, 2.)) * step(.35, rr) * (.4 + .6 * vnoise(vec3(vL.xz * 31., 4.))) * top_;
+          lime *= mix(vec3(1.), vec3(.74, .56, .42), ring_ * .75);
+          diffuseColor.rgb = mix(core, lime, wash);
+          /* where glaze ran off a pot: a glassy button nobody has ground away yet, in a toasted halo */
+          vec2 dc = floor(vL.xz * 5.), df = fract(vL.xz * 5.) - .5; float dr = h31(vec3(dc, 4.)); vec2 dp = df - (vec2(h31(vec3(dc, 6.)), h31(vec3(dc, 8.))) - .5) * .6;
+          float big = .030 + .10 * (dr - .72), far_ = length(dp) * (1. + .13 * sin(atan(dp.y, dp.x) * 3. + dr * 20.)) / big, has = step(.72, dr) * top_;
+          diffuseColor.rgb *= 1. - has * smoothstep(2.4, .9, far_) * vec3(.10, .24, .34);
+          float drop_ = has * (1. - smoothstep(.92, 1.04, far_));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.075, .125, .085), vec3(.050, .020, .012), step(.86, dr)) * (1.3 - .5 * far_), drop_); wet_ = drop_;
+          bulge_ = vec3(dp.x, 0., dp.y) / big * drop_ * far_ * .9;`
+              : prop
+                ? /* glsl */ `
+          /* extruded cordierite: faint draw lines, wash wiped off dirty fingers near the ends, flame-side toasting */
+          float end_ = abs(fract((vW.y - .13) / .4) - .5) * 2., draw_ = vnoise(vec3(vL.x * 260., vL.y * 3., vL.z * 260.));
+          diffuseColor.rgb *= .93 + .14 * draw_;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .67, .61) * (.85 + .25 * sand), smoothstep(.84, .97, end_ + (fbm(vL * vec3(30., 12., 30.)) - .5) * .34) * .8);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .66, .48), smoothstep(.42, .70, fbm(vec3(vL.x * 4., vL.y * 2.2, vL.z * 4.) + 9.)) * .7);
+          float speck = smoothstep(.70, .76, vnoise(vL * 170.) * .5 + vnoise(vL.zxy * 390.) * .5); diffuseColor.rgb *= 1. - speck * vec3(.15, .22, .27);`
+                : ''
+          }`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = mix(roughness, .08, wet_);',
         )
         .replace(
           '#include <normal_fragment_maps>',
-          /* glsl */ `{ vec3 q = vL * 210.; float e = .35; vec3 gr = vec3(vnoise(q + vec3(e,0.,0.)) - vnoise(q - vec3(e,0.,0.)), vnoise(q + vec3(0.,e,0.)) - vnoise(q - vec3(0.,e,0.)), vnoise(q + vec3(0.,0.,e)) - vnoise(q - vec3(0.,0.,e)));
-          normal = normalize(normal - (viewMatrix * vec4(gr, 0.)).xyz * .15); }`,
+          brick
+            ? 'normal = carved(normal);'
+            : /* glsl */ `{ vec3 q = vL * 210.; float e = .35; vec3 gr = vec3(vnoise(q + vec3(e,0.,0.)) - vnoise(q - vec3(e,0.,0.)), vnoise(q + vec3(0.,e,0.)) - vnoise(q - vec3(0.,e,0.)), vnoise(q + vec3(0.,0.,e)) - vnoise(q - vec3(0.,0.,e)));
+          normal = normalize(normal - (viewMatrix * vec4(gr * (1. - wet_) * ${prop ? '.09' : '.17'} - bulge_, 0.)).xyz);
+           }`,
         )
         .replace(
           '#include <aomap_fragment>',
@@ -288,7 +429,7 @@ export class Kiln {
           float flame = side * smoothstep(1.5, .0, vW.y) + smoothstep(1.02, 1.42, vW.y) * .8;
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat)); /* the lens stops down, so small differences show */
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
-          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + (1. - vTone.a) * 62. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + (1. - vTone.a) * 62. + deep_ * 90. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
           totalEmissiveRadiance += heat(t) * (.86 + .30 * (1. - vTone.a)) * smoothstep(.0, .25, inside + .02);
           ${where === 'door' ? 'vec2 q = (vL.xy - vec2(.887, .989)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15));' : ''}
           }`,
@@ -301,7 +442,7 @@ export class Kiln {
   seat(f: Firing, mine: number): void {
     if (this.guests.length === 0) {
       const g = latheGeometry(this.phone ? 40 : 64, this.phone ? 4 : 3);
-      const shared = ceramicUniforms(makePath());
+      const shared = { ...ceramicUniforms(makePath()), uFloor: { value: this.floor } };
       for (const form of FORMS) {
         const path = makePath();
         writePath(throwForm(form), path);
@@ -407,11 +548,6 @@ export class Kiln {
     }
   }
 
-  /** Compiles everything off the clock, so the first look into the kiln does not stall the scroll. */
-  warm(renderer: WebGLRenderer): Promise<unknown> {
-    return renderer.compileAsync(this.scene, this.camera);
-  }
-
   update(o: {
     heat: number;
     day: number;
@@ -430,6 +566,7 @@ export class Kiln {
     this.prop.value = o.plug > 0.5 ? 1.01 : this.nearProp;
     if (this.plug) this.plug.visible = o.plug < 0.5;
     for (const g of this.guests) g.material.envMapIntensity = this.indoors;
+    this.floor.setScalar(0.24 * this.indoors);
     const u = this.guests[0]?.u;
     if (u) {
       u.uHeat.value = o.heat;
@@ -442,8 +579,13 @@ export class Kiln {
       const t = Math.min(1, Math.max(0, (this.peak(o.heat) - a) / (b - a)));
       return t * t * (3 - 2 * t);
     };
-    const bends = [fall(1222, 1262), fall(1256, 1292), fall(1280, 1325)];
+    const bends = [fall(1222, 1262), fall(1256, 1306), fall(1280, 1325)];
     this.cones.forEach((c, i) => (c.bend.value = bends[i] ?? 0));
+  }
+
+  /** What casts shadows here and can move: the pieces that step aside, the bricks that come out. */
+  get state(): number {
+    return this.hidden * 1000 + Math.round(this.prop.value * 400) + (this.plug?.visible ? 0.5 : 0);
   }
 
   /** Cones remember the hottest moment; they never stand up again. `after` is set by the journey. */

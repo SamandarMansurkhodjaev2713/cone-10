@@ -1,7 +1,7 @@
 import { dateOf, freeIn } from '../state/calendar';
 import { FORMS, GLAZES } from '../state/forms';
 import { calendar } from './built';
-import { type Ctx, footer, link, melt } from './parts';
+import { type Ctx, footer, link, coat } from './parts';
 
 const img = (c: Ctx, name: string, alt: string, w: number, h: number, eager = false) =>
   `<img src="${c.root}stills/${name}.webp" width="${w}" height="${h}" alt="${alt}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
@@ -53,7 +53,7 @@ export function orderPage(c: Ctx): string {
 <div class="field"><label for="o-place">${o.place}</label><select id="o-place" aria-describedby="o-place-e"><option value="">${o.choose}</option></select>${err('o-place')}<p class="near"></p></div>
 <div class="field"><label for="o-name">${o.name}</label><input id="o-name" autocomplete="name" aria-describedby="o-name-e">${err('o-name')}</div>
 <div class="field"><label for="o-email">${o.email}</label><input id="o-email" type="email" autocomplete="email" inputmode="email" aria-describedby="o-email-e">${err('o-email')}</div>
-<table class="sum"><tbody></tbody></table><button type="submit" class="glazed"><span>${t.cta}</span>${melt}</button><p class="demo under">${o.demo}</p>
+<table class="sum"><tbody></tbody></table><button type="submit" class="glazed"><span>${t.cta}</span>${coat}</button><p class="demo under">${o.demo}</p>
 <details><summary>${o.controls}</summary><label class="check"><input type="checkbox" id="d-race"> ${o.race}</label><label class="check"><input type="checkbox" id="d-full"> ${o.full}</label></details></form>
 <div class="done" tabindex="-1" hidden><h2></h2><p class="done-text"></p><p>${o.doneNote}</p><p><button type="button" class="line" data-change>${o.change}</button> <button type="button" class="line" data-another>${o.another}</button></p></div>
 <aside class="preview"><canvas aria-hidden="true"></canvas><div class="still still-order" aria-hidden="true"></div><p data-size></p><p><a class="line" href="${link(c, 'home', '#form')}">${o.reshape}</a></p></aside></div></main>${footer(c)}`;
@@ -61,5 +61,5 @@ export function orderPage(c: Ctx): string {
 
 export function lostPage(c: Ctx): string {
   const { t } = c;
-  return `<main class="page lost"><div class="shard" aria-hidden="true">${img(c, 'shard', '', 1200, 900, true)}</div><h1>${t.lost.title}</h1><p class="lead">${t.lost.lead}</p><p><a class="glazed" href="${link(c, 'home')}"><span>${t.lost.back}</span>${melt}</a></p></main>${footer(c)}`;
+  return `<main class="page lost"><div class="shard" aria-hidden="true">${img(c, 'shard', '', 1200, 900, true)}</div><h1>${t.lost.title}</h1><p class="lead">${t.lost.lead}</p><p><a class="glazed" href="${link(c, 'home')}"><span>${t.lost.back}</span>${coat}</a></p></main>${footer(c)}`;
 }

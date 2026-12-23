@@ -153,7 +153,7 @@ CP = (.30, D / 2 - SD / 2 + .05, Z0 + GAP); B.add([Vector(p) + Vector(CP) for p 
 for ci, nm in enumerate((9, 10, 11)):
     N = 26; H = .064; V, K, F = [], [], []; th0 = math.radians(8)
     for i in range(N + 1):
-        t = i / N; r = .0085 * (1 - t) + .0018; s = t * H; tri = [(math.cos(a) * r, math.sin(a) * r) for a in [q * 6.283 / 12 for q in range(12)]]; tri = [(x * (1 - .28 * math.cos(3 * math.atan2(y, x))), y * (1 - .28 * math.cos(3 * math.atan2(y, x)))) for x, y in tri]
+        t = i / N; r = .0085 * (1 - t) + .0018; s = t * H; tri = [(math.cos(math.radians(a)) * q, math.sin(math.radians(a)) * q) for a in [c + d for c in (60, 180, 300) for d in (-60, -11, 0, 11)] for q in [r * min(.70 / math.cos(math.radians((a + 60) % 120 - 60)), 1.24)]]   # pressed in a mould: three flat faces, narrow edges
         V += [(x + math.sin(th0) * s, y, math.cos(th0) * s) for x, y in tri]
         px = pz = 0; ph = th0
         for j in range(i): u = (j + .5) / N; ph = th0 + math.radians(162) * min(1, max(0, (u - .10) / .62)) ** 1.25; px += math.sin(ph) * H / N; pz += math.cos(ph) * H / N

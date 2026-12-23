@@ -41,4 +41,7 @@ Pale celadon at 20°, black-body colour above 500°, soot and cream for type. Co
 
 - **WebGL 2 through `WebGLRenderer`.** The heavy work is three fragment shaders; WebGPU would add a second code path and no picture.
 - **Pots larger than a place are scaled to fit the shelf.** A 26 cm plate does not fit a 15 cm place in one row of seven; the alternative was fewer than 42 places.
+- **Brick from numbers, not from a photograph.** Eight faces with their own chips, pits and fire cracks are computed as height in millimetres (`art/brick.py`). The same height lights the kiln in every state from daylight to white heat, which a photograph with its own light baked in cannot do.
+- **Cones stand askew on their pad**, 38 degrees off the line, so that each falls past its neighbour. In a straight row the bent ones went through each other.
+- **A glazed surface has one reflection.** The second, blurred one under the glass was switched off: real glaze has a single surface, and the blur showed the triangles of the mesh.
 - **The front middle prop dissolves** when the lens goes past it to the visitor's pot. The kiln keeps it in every wide shot.

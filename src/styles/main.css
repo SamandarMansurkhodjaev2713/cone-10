@@ -30,6 +30,7 @@
   --glaze: #1d1210;
   --glaze-ink: #f7ead9;
   --body: #b06f45;
+  --break: #b05a26;
   --heat: cubic-bezier(0.3, 0, 0.1, 1);
   --edge: max(clamp(16px, 2.6vw, 44px), env(safe-area-inset-left), env(safe-area-inset-right));
   --face: Cou, Rockwell, 'Roboto Slab', Georgia, serif;
@@ -155,59 +156,174 @@ img {
 /* ---- the two kinds of button: a thing under glaze, and a scored line ---- */
 .glazed {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  min-height: 58px;
-  padding: 6px 26px 12px;
-  background: linear-gradient(var(--glaze) calc(100% - 9px), var(--body) 0);
+  min-height: 66px;
+  padding: 9px 30px 18px;
+  background: url('../assets/clay.webp') 0 0 / 100% 100%;
   color: var(--glaze-ink);
   font-weight: 900;
-  font-size: 1.08em;
+  font-size: 1.12em;
   line-height: 1.1;
   text-decoration: none;
-  border-radius: 3px 3px 5px 5px;
+  border-radius: 6px;
+  transition: transform 0.45s var(--heat);
 }
 .glazed span {
   position: relative;
+  z-index: 1;
 }
-.melt {
+.glazed > i,
+.craze {
   position: absolute;
-  left: 0;
-  top: calc(100% - 10px);
-  width: 100%;
-  height: 25px;
-  fill: var(--glaze);
-  transform: scaleY(0.24);
-  transform-origin: 50% 0;
-  transition: transform 1.1s var(--heat);
+  inset: 0;
   pointer-events: none;
 }
-.glazed:hover .melt,
-.glazed:focus-visible .melt {
-  transform: scaleY(1);
+.coat {
+  background:
+    url('../assets/coat.webp') 0 0 / 100% 100%,
+    var(--glaze);
+  mask: url('../assets/coat-on.webp') 0 0 / 100% 100%;
 }
-.glazed:active {
-  transform: translateY(2px);
+/* Where the coat is thin the clay's iron comes through; when the tile is fired the whole of it glows. */
+.coat::before,
+.coat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
-.glazed:active .melt {
-  transform: scaleY(0.6);
-  transition-duration: 0.12s;
+.coat::before {
+  background: var(--break);
+  mask: url('../assets/break.webp') 0 0 / 100% 100%;
+  opacity: 0.8;
+  transition: opacity 0.9s var(--heat);
 }
-.glazed[aria-busy='true'] .melt {
-  animation: run 1.5s var(--heat) infinite alternate;
+.coat::after {
+  background:
+    url('../assets/coat.webp') 0 0 / 100% 100%,
+    linear-gradient(90deg, #8a2405, #b03607 45%, #dd6f16 57%, #8a240500 74%) 100% 0 / 340% 100%;
+  opacity: 0;
+  transition: opacity 0.5s;
 }
-.glazed[disabled] {
-  background: #cbbba6;
-  color: var(--ink);
-  cursor: default;
+/* A straight cord with a bead at its end, pushed out from under the coat. */
+.glazed > .run {
+  inset: 62% 0 auto;
+  height: 91%;
+  background:
+    url('../assets/run-a.webp') 0 0 / 100% 100%,
+    var(--glaze);
+  mask: url('../assets/run-a-on.webp') 0 0 / 100% 100%;
+  transform: translateY(-46%);
+  transition: transform 0.5s var(--heat);
 }
-.glazed[disabled] .melt {
-  display: none;
+.glazed > .late {
+  background-image: url('../assets/run-b.webp');
+  mask-image: url('../assets/run-b-on.webp');
+  transform: translateY(-58%);
 }
-@keyframes run {
-  to {
-    transform: scaleY(1.15);
+.craze {
+  inset: 3px 4px 12px;
+  width: calc(100% - 8px);
+  height: calc(100% - 15px);
+  fill: none;
+  stroke: var(--glaze-ink);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.craze path {
+  vector-effect: non-scaling-stroke;
+}
+@media (hover: hover) {
+  .glazed:hover {
+    transform: translateY(-1px);
   }
+  .glazed:hover .run {
+    transform: none;
+    transition-duration: 1.15s;
+  }
+  .glazed:hover .late {
+    transform: translateY(-9%);
+    transition-duration: 1.5s;
+  }
+  .glazed:hover .coat::before {
+    opacity: 1;
+  }
+}
+.glazed:focus-visible .run {
+  transform: none;
+}
+/* The thumb goes into wet glaze: at once, and it comes back slowly. */
+.glazed:active {
+  transform: translateY(2px) scale(0.988);
+  transition-duration: 0.09s;
+}
+.glazed:active .run {
+  transform: translateY(-34%);
+  transition-duration: 0.14s;
+}
+.glazed[aria-busy='true'] {
+  color: #fff3df;
+  cursor: progress;
+}
+.glazed[aria-busy='true'] .coat::after {
+  opacity: 1;
+  animation: fire 1.3s cubic-bezier(0.4, 0, 0.5, 1) both;
+}
+.glazed[aria-busy='true'] .run {
+  background-color: #7c2004;
+  transform: translateY(6%);
+  transition:
+    transform 1.3s var(--heat),
+    background-color 0.7s 0.3s;
+}
+@keyframes fire {
+  from {
+    background-position:
+      0 0,
+      100% 0;
+  }
+  to {
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+form .glazed {
+  justify-content: center;
+  min-width: min(100%, 330px);
+}
+/* Out of the kiln: the glow dies and the glass takes the light once. */
+.glazed[data-state='done'] .coat {
+  animation: cool 0.6s ease-out both;
+}
+@keyframes cool {
+  from {
+    filter: brightness(2.2) saturate(1.4);
+  }
+}
+.glazed[data-state='crazed'] .craze {
+  opacity: 0.36;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.42s cubic-bezier(0.1, 0.7, 0.3, 1);
+}
+.glazed[data-state='crazed'] .run {
+  transform: translateY(-62%);
+}
+.craze {
+  transition: opacity 0.6s;
+}
+/* Not glazed yet. */
+.glazed[disabled] {
+  color: #1c0f08;
+  cursor: default;
+  transform: none;
+}
+.glazed[disabled] > i,
+.glazed[disabled] > svg {
+  display: none;
 }
 .line {
   display: inline-flex;
@@ -270,94 +386,293 @@ img {
   background: var(--cream);
 }
 .spy {
-  width: 60px;
-  min-height: 44px;
-  background: #a88d6d;
-  display: grid;
-  place-items: center;
-  box-shadow: inset 0 0 0 5px #8a7156;
+  position: relative;
+  width: 92px;
+  height: 44px;
+  background: #2a1408;
+  overflow: hidden;
+}
+/* The seam round a loose brick is where the fire shows first. */
+.spy::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 90% at 50% 50%, #ffdc8f, #f58a22 60%, #a53207);
 }
 .spy i {
-  width: 28px;
-  height: 18px;
-  background: radial-gradient(#ffe3a3, #f08a2c 55%, #a42c06);
-  box-shadow: inset 0 2px 3px #3a0a00;
-  transition:
-    width 0.4s var(--heat),
-    height 0.4s var(--heat);
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  /* The plain end of the brick: the number stamped in the middle would run through the word. */
+  background: url('../assets/brick.webp') 6% 46% / 270% 300%;
+  box-shadow:
+    inset 0 1px 0 #f6e4c4b0,
+    inset 0 -2px 3px #4a2f1880;
+  color: #1d0f06;
+  font: 900 15px/1 var(--face);
+  text-shadow: 0 1px 0 #f3dcb8;
+  transition: transform 0.35s var(--heat);
 }
-.spy:hover i {
-  width: 40px;
-  height: 26px;
+.spy:hover i,
+.spy:focus-visible i {
+  transform: translate(9px, 3px) rotate(2.5deg);
 }
 
 .menu {
   position: fixed;
   inset: 0;
   z-index: 30;
-  background: #6d5a45 url('/stills/door.webp') center / cover;
+  overflow: hidden;
+}
+.door {
+  position: absolute;
+  inset: 0;
   display: grid;
-  place-items: center;
-  --r: 0px;
-  clip-path: circle(var(--r) at calc(100% - var(--edge) - 30px) 36px);
-  transition: clip-path 0.7s var(--heat);
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: clamp(10px, 2.4svh, 26px);
+  padding: max(16px, env(safe-area-inset-top)) var(--edge) max(16px, env(safe-area-inset-bottom));
 }
-.menu.open {
-  --r: 150vmax;
+/* Bigger than the screen, with the ragged end of a bonded wall: seen only while we walk up to it. */
+.door::before {
+  content: '';
+  position: absolute;
+  inset: -14% -10%;
+  z-index: -1;
+  background: #5d4a36 url('../assets/wall.webp') center / cover;
+  clip-path: polygon(
+    0 0,
+    97% 0,
+    97% 8%,
+    100% 8%,
+    100% 16%,
+    96% 16%,
+    96% 24%,
+    99% 24%,
+    99% 32%,
+    97% 32%,
+    97% 40%,
+    100% 40%,
+    100% 56%,
+    96% 56%,
+    96% 64%,
+    99% 64%,
+    99% 80%,
+    97% 80%,
+    97% 88%,
+    100% 88%,
+    100% 100%,
+    3% 100%,
+    3% 92%,
+    0 92%,
+    0 84%,
+    4% 84%,
+    4% 68%,
+    1% 68%,
+    1% 60%,
+    3% 60%,
+    3% 44%,
+    0 44%,
+    0 28%,
+    4% 28%,
+    4% 20%,
+    1% 20%,
+    1% 8%,
+    0 8%
+  );
 }
+.eye {
+  position: relative;
+  display: grid;
+  width: min(100%, 1180px);
+  max-height: 100%;
+  min-height: 0;
+}
+.eye > * {
+  grid-area: 1 / 1;
+}
+/* The hole has the depth of a brick, and every side of it catches the fire differently. */
 .hole {
-  width: min(92vw, 860px);
-  max-height: calc(100svh - 150px);
+  min-height: 0;
   overflow: auto;
-  padding: clamp(20px, 5svh, 56px) clamp(20px, 5vw, 64px);
-  background: radial-gradient(130% 130% at 50% 45%, #ffe9b8 0 28%, #ffc865 62%, #f29a3a 100%);
-  color: #210b02;
-  box-shadow:
-    0 0 0 clamp(8px, 1.6vw, 18px) #4a3120,
-    inset 0 14px 34px #7a2604;
+  overscroll-behavior: contain;
+  border: solid;
+  border-width: clamp(8px, 1.7vw, 24px) clamp(8px, 1.9vw, 28px);
+  border-color: #6b2508 #a8420d #e08a35 #8f360b;
+  padding: clamp(6px, 2svh, 26px) clamp(14px, 3.4vw, 54px) clamp(8px, 1.6svh, 18px);
+  background:
+    radial-gradient(90% 70% at 50% 42%, #fff0c4 0 18%, #ffd277 58%, #f7a640 100%), #ffc865;
+  color: #2b0d02;
+  box-shadow: 0 0 60px 6px #ff7a1c5c;
+}
+.glare,
+.lid {
+  pointer-events: none;
+}
+.glare {
+  background: radial-gradient(#fff6da, #ffd98c);
+  opacity: 0;
+}
+.lid {
+  background: url('../assets/brick.webp') center / 100% 100%;
+  transform: translateY(190%);
 }
 .menu nav {
   display: grid;
+  grid-template-columns: 1fr 1fr;
 }
+/* Every link stands on a shelf; the slab runs on under its neighbour. */
 .menu nav a {
+  position: relative;
+  display: grid;
+  grid-template-columns: clamp(58px, 9.4vw, 132px) 1fr;
+  align-items: end;
+  gap: clamp(8px, 1.4vw, 22px);
+  padding-top: clamp(8px, 3.4svh, 40px);
   font-weight: 900;
-  font-size: clamp(30px, min(7.6svh, 8.6vw), 72px);
-  line-height: 1.12;
+  font-size: clamp(25px, min(3.5vw, 7.4svh), 54px);
+  line-height: 1;
   letter-spacing: -0.025em;
   text-decoration: none;
-  padding: 2px 0;
 }
-.menu nav a[aria-current] {
+.menu nav a::after {
+  content: '';
+  grid-column: 1 / -1;
+  height: clamp(8px, 2svh, 19px);
+  margin: calc(-1 * clamp(8px, 1.4vw, 22px)) -1px 0;
+  background: linear-gradient(#ffc970 0 22%, #c4611a 26%, #9d430d 80%, #7a3008);
+}
+.menu nav a:nth-child(-n + 2)::after {
+  background: linear-gradient(#ffbd5c 0 22%, #b5540f 26%, #8f3a0a 80%, #6d2806);
+}
+.menu nav span {
+  padding-bottom: 0.32em;
+  transition: transform 0.35s var(--heat);
+}
+.hot {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.menu nav svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: url(#hot) #b5500f;
+}
+.menu nav svg * {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.5s var(--heat),
+    fill 0.3s;
+}
+.menu nav a:is(:hover, :focus-visible, [aria-current]) svg {
+  fill: #7a2604;
+}
+.menu nav a:is(:hover, :focus-visible) span {
+  transform: translateX(0.14em);
+}
+.menu nav a[aria-current] span {
   text-decoration: underline;
   text-decoration-thickness: 0.09em;
   text-underline-offset: 0.12em;
 }
-.menu nav a:hover {
-  color: #8a1f00;
+/* Nine goes first, ten bows, eleven only thinks about it. */
+.to-home:is(:hover, :focus-visible, [aria-current]) .c1 {
+  transform: rotate(64deg) scaleY(0.94);
+}
+.to-home:is(:hover, :focus-visible, [aria-current]) .c2 {
+  transform: rotate(38deg);
+}
+.to-home:is(:hover, :focus-visible, [aria-current]) .c3 {
+  transform: rotate(7deg);
+}
+.to-forms:is(:hover, :focus-visible) path {
+  transform: scale(0.86, 1.2);
+}
+.menu nav .drip {
+  fill: #7a2604;
+  transform: scaleY(0.45);
+  transform-origin: 50% 0;
+}
+.to-glazes:is(:hover, :focus-visible, [aria-current]) .drip {
+  fill: #fff0c4;
+  transform: none;
+}
+.menu nav .leaf {
+  fill: #7a2604;
+  transform-origin: 0 50%;
+}
+.to-kiln:is(:hover, :focus-visible, [aria-current]) .leaf {
+  transform: scaleX(0.16);
+}
+.to-unloaded:is(:hover, :focus-visible) svg path {
+  transform: translateY(-9px);
+}
+.menu nav .mine-too {
+  transform: translateY(-14px) scale(0.86);
+  opacity: 0.45;
+}
+.to-order:is(:hover, :focus-visible, [aria-current]) .mine-too {
+  transform: none;
+  opacity: 1;
 }
 .menu :focus-visible {
-  outline-color: #210b02;
+  outline-color: #2b0d02;
 }
 .menu-foot {
   display: flex;
   flex-wrap: wrap;
   gap: 0 28px;
-  margin-top: 2svh;
+  margin-top: clamp(2px, 1.4svh, 16px);
 }
 .plug {
-  position: absolute;
-  bottom: max(18px, env(safe-area-inset-bottom));
-  left: 50%;
-  translate: -50% 0;
-  background: var(--ink);
-  color: var(--cream);
-  min-height: 48px;
-  padding: 8px 22px;
+  min-height: 52px;
+  padding: 8px 34px;
+  background: url('../assets/brick.webp') 6% 46% / 270% 560%;
+  color: #1d0f06;
   font-weight: 900;
+  text-shadow: 0 1px 0 #f3dcb8;
   white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 #f6e4c4b0,
+    inset 0 -3px 4px #4a2f1880,
+    0 7px 9px -3px #140a04;
 }
 .menu .plug:focus-visible {
   outline-color: var(--straw);
+}
+
+/* ---- the other language: a sponge, a smear and a needle ---- */
+.wiping {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wiping > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+}
+.wiping img {
+  transform-origin: 0 50%;
+}
+.wiping img:first-of-type {
+  transform-origin: 50% 50%;
+}
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* ---- the firing: one canvas behind, one held stage per scene ---- */
@@ -769,34 +1084,55 @@ input[type='range']::-moz-range-thumb {
   line-height: 1.15;
 }
 .sw i {
-  height: clamp(34px, 6svh, 58px);
-  border-bottom: 8px solid #b06f45;
-  border-radius: 0 0 3px 3px;
-  transition: border-width 0.4s var(--heat);
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  aspect-ratio: 300 / 176;
+  background: 0 0 / 100% 100%;
+  border-radius: 5px;
+  transition: transform 0.35s var(--heat);
 }
+.sw:hover i {
+  transform: translateY(-3px);
+}
+.sw:active i {
+  transform: translateY(1px);
+  transition-duration: 0.09s;
+}
+/* The chosen test tile is pulled out of the row. */
 .sw:has(:checked) i {
-  border-bottom-width: 0;
-  box-shadow:
-    0 0 0 3px var(--celadon),
-    0 0 0 6px var(--ink);
+  transform: translateY(-9px);
+}
+.sw::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -7px;
+  height: 4px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.35s var(--heat);
+}
+.sw:has(:checked)::after {
+  transform: none;
 }
 .sw:has(:checked) span {
   font-weight: 900;
 }
 .sw-celadon i {
-  background: linear-gradient(#c5b48f, #8fae98 18%, #6f9a84);
+  background-image: url('../assets/tile-celadon.webp');
 }
 .sw-tenmoku i {
-  background: linear-gradient(#9a4d1b, #2a1610 22%, #140c0a);
+  background-image: url('../assets/tile-tenmoku.webp');
 }
 .sw-ash i {
-  background: linear-gradient(#a8743c, #b8a05c 18%, #6b6a30);
+  background-image: url('../assets/tile-ash.webp');
 }
 .sw-shino i {
-  background: linear-gradient(#c8713f, #ece0cf 26%, #efe6d8);
+  background-image: url('../assets/tile-shino.webp');
 }
 .sw-iron i {
-  background: linear-gradient(#b5672f, #7a2512 20%, #3a120b);
+  background-image: url('../assets/tile-iron.webp');
 }
 .outcomes {
   position: absolute;
@@ -1191,6 +1527,11 @@ html:not(.gl) .preview .still {
 .done p + p {
   margin-top: 0.8em;
 }
+.done p:has(> .line + .line) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
 .done:focus {
   outline: 0;
 }
@@ -1306,6 +1647,9 @@ html:not(.gl) .preview .still {
 
 /* ---- phone: one screen, one thought ---- */
 @media (max-width: 720px) {
+  .door::before {
+    background-image: url('../assets/wall-s.webp');
+  }
   .phone-only {
     display: block;
   }
@@ -1427,11 +1771,6 @@ html:not(.gl) .preview .still {
   .sw {
     font-size: 12px;
   }
-  .sw:has(:checked) i {
-    box-shadow:
-      0 0 0 2px var(--celadon),
-      0 0 0 4px var(--ink);
-  }
   /* A heavier name would run into its neighbour here. */
   .sw:has(:checked) span {
     font-weight: 400;
@@ -1548,6 +1887,14 @@ html:not(.gl) .preview .still {
   .menu-foot {
     gap: 0 20px;
   }
+  .menu nav {
+    grid-template-columns: 1fr;
+  }
+  .menu nav a {
+    grid-template-columns: clamp(52px, 17vw, 76px) 1fr;
+    padding-top: clamp(2px, 1svh, 12px);
+    font-size: clamp(24px, min(8.4vw, 5svh), 40px);
+  }
 }
 @media (max-width: 380px), (max-width: 720px) and (max-height: 700px) {
   body {
@@ -1570,13 +1917,17 @@ html:not(.gl) .preview .still {
   .copy,
   .outcomes,
   .stage > .tag,
-  .menu,
-  .melt,
+  .menu nav *,
+  .glazed,
+  .run,
+  .coat::before,
+  .craze,
   .spy i {
     transition-duration: 0.01s;
   }
-  .glazed[aria-busy='true'] .melt {
-    animation: none;
+  .glazed .coat,
+  .glazed .coat::after {
+    animation: none !important;
   }
 }
 @media (forced-colors: active) {

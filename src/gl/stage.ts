@@ -26,6 +26,8 @@ export interface View {
   shimmer: number;
   glow: number;
   exposure: number;
+  /** Something that casts a shadow has moved since the last frame. */
+  shadows: boolean;
 }
 
 /**
@@ -57,6 +59,7 @@ export class Stage {
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.setClearColor(0x000000, 0);
     this.a = this.target(phone ? 2 : 4, true);
     const material = new ShaderMaterial({
@@ -73,12 +76,12 @@ export class Stage {
         uShimmer: { value: new Vector2() },
         uGlow: { value: new Vector2() },
         uExposure: { value: new Vector2(1, 1) },
-        uPx: { value: new Vector2(1, 1) },
+        uPart: { value: new Vector2(1, 1) },
       },
       vertexShader:
         'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uTime, uAspect; uniform vec3 uBackA, uBackB; uniform vec2 uShimmer, uGlow, uExposure, uPx;
+      varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uTime, uAspect; uniform vec3 uBackA, uBackB; uniform vec2 uShimmer, uGlow, uExposure, uPart;
       ${NOISE}
       vec3 film(vec3 x){ /* Hill curve fitted to a print film; keeps orange orange until it is really hot */
         x = mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777) * x;
@@ -87,9 +90,9 @@ export class Stage {
       }
       vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       vec3 look(sampler2D t, vec2 uv, vec3 back, float glow, float ex){
-        vec4 c = texture2D(t, uv);
+        vec2 s = uv * uPart; vec4 c = texture2D(t, s);
         if (glow > .001) {
-          vec3 g = textureLod(t, uv + vec2(.004, .006), 4.).rgb * .30 + textureLod(t, uv - vec2(.008, .004), 5.).rgb * .36 + textureLod(t, uv + vec2(-.01, .012), 6.).rgb * .34;
+          vec3 g = textureLod(t, s + vec2(.004, .006), 4.).rgb * .30 + textureLod(t, s - vec2(.008, .004), 5.).rgb * .36 + textureLod(t, s + vec2(-.01, .012), 6.).rgb * .34;
           c.rgb = mix(c.rgb, g, .16 * glow) + g * .05 * glow;
         }
         vec2 q = uv - vec2(.36, .72); float fall = dot(q, q * vec2(1., .8));
@@ -139,9 +142,15 @@ export class Stage {
     });
   }
 
-  /** `quality` 0.5…1 is moved by the frame clock; the pixel budget keeps memory flat on big screens. */
-  resize(width: number, height: number, quality: number): void {
-    const budget = (this.phone ? 1.15e6 : 1.9e6) * quality;
+  /**
+   * Share of the target that is drawn into, 0.4…1. Nothing is allocated when it changes, so the
+   * frame clock may move it without a hitch.
+   */
+  quality = 1;
+
+  /** The pixel budget keeps memory flat on big screens. */
+  resize(width: number, height: number): void {
+    const budget = this.phone ? 1.15e6 : 2.8e6;
     const dpr = Math.min(devicePixelRatio || 1, this.phone ? 2 : 1.75);
     this.scale = Math.min(dpr, Math.sqrt(budget / (width * height)));
     this.css = [width, height];
@@ -166,22 +175,28 @@ export class Stage {
     };
     const both = to !== null && mix > 0.0005 && mix < 0.9995;
     const first = to !== null && mix >= 0.9995 ? to : from;
+    // Quality is an area; the sides shrink by its root.
+    const side = Math.sqrt(this.quality);
+    const w = Math.round(this.size.x * side);
+    const h = Math.round(this.size.y * side);
+    this.a.viewport.set(0, 0, w, h);
     this.renderer.setRenderTarget(this.a);
     this.renderer.clear();
+    this.renderer.shadowMap.needsUpdate = first.shadows;
     this.renderer.render(first.scene, first.camera);
     if (both && to) {
       this.b ??= this.target(0, true);
+      this.b.viewport.set(0, 0, w, h);
       this.renderer.setRenderTarget(this.b);
       this.renderer.clear();
+      this.renderer.shadowMap.needsUpdate = to.shadows;
       this.renderer.render(to.scene, to.camera);
-    } else if (this.b) {
-      this.b.dispose();
-      this.b = null;
     }
     const second = both && to ? to : first;
     set('tA', this.a.texture);
     set('tB', this.b?.texture ?? null);
     set('uMix', both ? mix : 0);
+    (u['uPart']?.value as Vector2).set(w / this.size.x, h / this.size.y);
     set('uTime', time % 600);
     set('uBackA', first.back);
     set('uBackB', second.back);
@@ -192,7 +207,27 @@ export class Stage {
     this.renderer.render(this.scene, this.flat);
   }
 
+  /**
+   * Compiles off the clock. The target has to be the real one while asking: programs differ by
+   * output colour space, and a set compiled for the screen would all be built again on first use.
+   */
+  compile(v: View): Promise<unknown> {
+    this.renderer.setRenderTarget(this.a);
+    const done = this.renderer.compileAsync(v.scene, v.camera);
+    this.renderer.setRenderTarget(null);
+    return done;
+  }
+
+  /** The second scene's target is made before anyone scrolls: made on demand it would cost a frame. */
+  prepare(): void {
+    this.b ??= this.target(0, true);
+    this.renderer.setRenderTarget(this.b);
+    this.renderer.clear();
+    this.renderer.setRenderTarget(null);
+  }
+
   rehearse(v: View): void {
+    this.renderer.shadowMap.needsUpdate = true;
     const t = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: this.a.samples });
     this.renderer.setRenderTarget(t);
     this.renderer.render(v.scene, v.camera);

@@ -46,3 +46,32 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Cones, 768 × 1024: the third cone was cut off by the edge. The camera steps back on narrow screens. Frame.
 - Header, 320 and 360 px: the spyhole button drifted to the middle. Back at the right edge. Frame.
 - Links of the temperature scale had no names for a screen reader, the skip link stood outside every landmark. Fixed. Playwright with axe.
+
+## Round 7: the kiln in daylight
+
+- Kiln, Blender lead: the back wall read as poured concrete. It was: two thirds of the wall bricks and most of the front had been exported inside out, were never drawn, and the mortar behind stood in for them. The packing script now measures the volume of every brick and turns the wrong ones. Real courses appeared for the first time. Ray test over the wall, frame.
+- Bricks, art director: one tiled picture of clay on every face, flat joints. Eight computed faces with height; each brick takes its own, turned by chance, toasted or grey by chance. Chips, pits, cracks and mortar set back in the joints. Frame, scenes 4, 6, 8.
+- Shelves, photographer: knife-sharp slabs with a wood grain. Rims rounded 4 mm and worn unevenly, posts rounded and seated on three wads of alumina, kaolin wash with rings of old pots and glassy drips. Frame.
+- Shelf edge: the first wash ended in even scallops, like lace. Finer, softer and lower. Frame.
+- Floor: at white heat two black slits showed where the kiln was open to nothing. Mortar under the floor's edges. Frame at 1126 degrees.
+
+## Round 8: the wheel
+
+- Pan, art director: blots like camouflage. Splashes are now drops with a belly, heavy ones have run and end in a bead; the pool ends in a lip. Frame.
+- Wheel head: radial scratches across it. The splashes of the side wall were being drawn on the top as well. They hang on walls only. Frame.
+- Side of the head: black. The shadow of the pot was applied to everything below the top. Steel and slip came back. Frame.
+
+## Round 9: glaze
+
+- Pot, shader lead: the highlight went in steps. The mesh had no normals of its own and the renderer fell back to flat triangles. Frame.
+- Highlight again: a second, blurred window with a grid in it beside the sharp one. Glass has one surface; the lower reflection is off. Frame.
+- White heat: thin dark outlines round the pots. The clear coat was mirroring an unlit room. It fades out as the kiln starts to glow. Frame at 1237 degrees.
+- Cones: the tenth went through the eleventh. Turned on the pad. Frame at 1287 degrees.
+
+## Round 10: buttons and test tiles
+
+- Main button, product designer: a flat rectangle with a wavy strip. It is a tile now, with foot, coat, thick roll and drips lit by the same window as the pots; all eight states drawn. Frames of each state.
+- First tile: an even white line round the whole edge, the look of a button from 2006. The reflection is a window now and sits in one place. Frame.
+- Crazing: straight lines like a wiring plan. Redrawn as curves, thinner, behind the words. Frame.
+- Sending: black drips under a glowing tile. They glow too, and the tile keeps its width when the words change. Frame.
+- Glazes: gradients in rounded boxes. Five test tiles, grooved, dipped, with bare feet. Frame.

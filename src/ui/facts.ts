@@ -9,7 +9,7 @@ import {
   onTop,
 } from '../state/calendar';
 import { calendar, deposit, firing, onPiece, piece, price, setPlace, why } from '../state/piece';
-import { $, $$, put, root, t } from './copy';
+import { $, $$, onLang, put, root, t } from './copy';
 
 export const placeName = (id: number) =>
   t.place.name(shelfOf(id), numberOf(id), byBurner(id), onTop(id));
@@ -41,26 +41,32 @@ export function facts(): void {
     for (const r of $$<HTMLInputElement>('input[name="glaze"]'))
       r.checked = r.value === piece.glaze;
   };
-  const dates = $('[data-dates]');
-  dates?.replaceChildren(
-    ...calendar
-      .slice(0, 3)
-      .map((f) =>
-        Object.assign(document.createElement('li'), { textContent: t.dateShort(dateOf(f)) }),
-      ),
-  );
-  $$('[data-table] tbody tr').forEach((tr, i) => {
-    const f = calendar[i];
-    if (!f) return;
-    const cells = [
-      t.dateShort(dateOf(f)),
-      `${t.dateShort(dateOf(f, 2))}, 18:00`,
-      t.kilnPage.of(freeIn(f)),
-    ];
-    [...tr.children].forEach((c, k) => (c.textContent = cells[k] ?? ''));
-  });
+  const dates = () => {
+    $('[data-dates]')?.replaceChildren(
+      ...calendar
+        .slice(0, 3)
+        .map((f) =>
+          Object.assign(document.createElement('li'), { textContent: t.dateShort(dateOf(f)) }),
+        ),
+    );
+    $$('[data-table] tbody tr').forEach((tr, i) => {
+      const f = calendar[i];
+      if (!f) return;
+      const cells = [
+        t.dateShort(dateOf(f)),
+        `${t.dateShort(dateOf(f, 2))}, 18:00`,
+        t.kilnPage.of(freeIn(f)),
+      ];
+      [...tr.children].forEach((c, k) => (c.textContent = cells[k] ?? ''));
+    });
+  };
+  dates();
   all();
   onPiece(all);
+  onLang(() => {
+    dates();
+    all();
+  });
   setInterval(all, 60_000);
 }
 
@@ -146,6 +152,7 @@ export function plan(point: (id: number) => void): void {
   });
   paint();
   onPiece((what) => (what === 'place' || what === 'load') && paint());
+  onLang(paint);
 }
 
 export function choose(id: number): void {

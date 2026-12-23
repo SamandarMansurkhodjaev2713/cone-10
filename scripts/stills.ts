@@ -79,7 +79,7 @@ function broken(canvas: HTMLCanvasElement): void {
     m.position.x += x - cx;
     m.position.z += z - cz;
   });
-  stage.resize(canvas.clientWidth, canvas.clientHeight, 1);
+  stage.resize(canvas.clientWidth, canvas.clientHeight);
   const camera = new PerspectiveCamera(26, canvas.clientWidth / canvas.clientHeight, 0.05, 6);
   camera.position.set(0.05, 0.3, 0.72);
   camera.lookAt(0, 0.062, 0.05);
@@ -91,6 +91,7 @@ function broken(canvas: HTMLCanvasElement): void {
       shimmer: 0,
       glow: 0,
       exposure: 1,
+      shadows: true,
     },
     null,
     0,

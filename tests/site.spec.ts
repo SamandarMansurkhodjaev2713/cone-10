@@ -107,12 +107,81 @@ test('menu: opens, holds the focus, closes with Escape', async ({ page }) => {
   await expect(page.locator('#menu')).toBeHidden();
 });
 
-test('languages: links win, the choice is kept', async ({ page }) => {
+test('menu: can be turned back halfway, from where it is', async ({ page }) => {
+  await page.goto('./');
+  const [before, after] = await page.evaluate(async () => {
+    const wide = () => document.querySelector('.eye')?.getBoundingClientRect().width ?? 0;
+    const press = (s: string) => document.querySelector<HTMLElement>(s)?.click();
+    press('.spy');
+    await new Promise((r) => setTimeout(r, 300));
+    const was = wide();
+    press('.plug');
+    await new Promise((r) => requestAnimationFrame(r));
+    return [was, wide()];
+  });
+  // Neither end of the way: it turns round where it was.
+  expect(before).toBeGreaterThan(0);
+  expect(Math.abs((after ?? 0) - (before ?? 0))).toBeLessThan((before ?? 0) * 0.45);
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('.spy')).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('language: links win, the choice is kept, nothing reloads', async ({ page }) => {
   await page.goto('kiln/');
+  await page.evaluate(() => ((window as unknown as { same: number }).same = 1));
   await page.locator('.spy').click();
   await page.locator('.menu-foot a').click();
   await expect(page).toHaveURL(/ru\/kiln\/$/);
   await expect(page.locator('h1')).toHaveText('Печь');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  expect(await page.evaluate(() => (window as unknown as { same?: number }).same)).toBe(1);
+  await page.goBack();
+  await expect(page.locator('h1')).toHaveText('The kiln');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+for (const path of ['', 'forms/', 'glazes/', 'kiln/', 'unloaded/', 'order/'])
+  test(`language: /${path || 'home'} after the switch reads like the page itself`, async ({
+    page,
+  }) => {
+    const words = () =>
+      page.evaluate(() => {
+        const skip = '.now, .said, .wall, [data-until], script, style';
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const out: string[] = [document.title];
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          const text = (n.nodeValue ?? '').trim();
+          if (text && !n.parentElement?.closest(skip)) out.push(text);
+        }
+        for (const e of document.querySelectorAll('[aria-label], img[alt]'))
+          out.push(e.getAttribute('aria-label') ?? e.getAttribute('alt') ?? '');
+        for (const e of document.querySelectorAll('a')) out.push(e.href.replace('?lang=en', ''));
+        return out;
+      });
+    await page.goto(`ru/${path}`);
+    await page.waitForLoadState('networkidle');
+    const served = await words();
+    await page.goto(`./${path}?lang=en`);
+    await page.waitForLoadState('networkidle');
+    await page.locator('[data-lang]').first().dispatchEvent('click');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    await expect(page.locator('.wiping')).toHaveCount(0);
+    expect(await words()).toEqual(served);
+  });
+
+test('language: a half-filled order survives the switch, focus stays on it', async ({ page }) => {
+  await page.goto('order/?lang=en');
+  await page.locator('#o-name').fill('Vera');
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('#o-place-e')).toHaveText('Choose a place in the kiln first.');
+  const link = page.locator('[data-lang]').first();
+  await link.focus();
+  await link.dispatchEvent('click');
+  await expect(page).toHaveURL(/\/ru\/order\/$/);
+  await expect(page.locator('#o-name')).toHaveValue('Vera');
+  await expect(page.locator('#o-place-e')).toHaveText('Сначала выберите место в печи.');
+  await expect(page.locator('.said')).toHaveText('Страница теперь на русском');
+  if (await link.isVisible()) await expect(link).toBeFocused();
 });
 
 test.describe('a Russian browser', () => {

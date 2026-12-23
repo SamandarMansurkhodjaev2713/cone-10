@@ -17,10 +17,44 @@ import {
   Vector3,
   type IUniform,
 } from 'three';
+import { Drops } from './drops';
 import { NOISE } from './glsl';
 import type { Pot } from './pot';
 
-type Slip = { uSlip: IUniform<number>; uBlur: IUniform<number>; uWetness: IUniform<number> };
+type Slip = {
+  uSlip: IUniform<number>;
+  uBlur: IUniform<number>;
+  uWetness: IUniform<number>;
+  /** Radius of whatever stands on the wheel. */
+  uFoot: IUniform<number>;
+};
+
+/**
+ * Splashes on an upright wall: drops thrown out by the wheel. Each one is round where it hit and has
+ * run down a little if it was heavy. `p` is along the wall and up it, in cells.
+ */
+const SPLASH = /* glsl */ `
+float dome_ = 0., tone_ = 0.; vec2 tilt_ = vec2(0.);
+float splash(vec2 p, float big, float seed){
+  vec2 c = floor(p), f = fract(p); float d = 0.;
+  for (int y = 0; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 q = c + vec2(x, y); float a = h31(vec3(q, seed)), b = h31(vec3(q, seed + 7.)), k = h31(vec3(q, seed + 13.));
+    float r = big * (.10 + .34 * k * k * k); vec2 o = vec2(x, y) + vec2(.5 + (a - .5) * .7, .5 + (b - .5) * .7) - f;
+    float run = step(.55, k) * k * .9; float along = clamp(o.y, 0., run);
+    float w = r * mix(1., .34, smoothstep(0., .25, along));
+    float hit = 1. - smoothstep(w * .82, w, length(vec2(o.x, o.y - along)));
+    float bead = 1. - smoothstep(r * .5, r * .62, length(vec2(o.x, o.y - run)));
+    float on = step(.42, a) * max(hit, bead * step(.55, k)), l = min(length(vec2(o.x, o.y - along)) / w, k > .55 ? length(vec2(o.x, o.y - run)) / (r * .62) : 9.);
+    /* a drop has a belly: thick in the middle, and the heavy ones are still wet */
+    if (on > d) {
+      dome_ = sqrt(max(0., 1. - l * l)); tone_ = k;
+      vec2 lean = vec2(o.x, o.y - along) / w, tail = vec2(o.x, o.y - run) / (r * .62);
+      tilt_ = -(k > .55 && length(tail) < length(lean) ? tail : lean) * on;
+    }
+    d = max(d, on);
+  }
+  return d;
+}`;
 
 /** Bare material plus the grey slip that ends up on everything near a wheel. */
 function splashed(
@@ -33,12 +67,15 @@ function splashed(
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vO;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vO, vRound, vUp;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvO = position; vRound = normalMatrix * vec3(-position.z, 0., position.x) / max(length(position.xz), 1e-4); vUp = normalMatrix * vec3(0., 1., 0.);',
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vO; uniform float uSlip, uBlur, uWetness;\n${NOISE}`,
+        `#include <common>\nvarying vec3 vO, vRound, vUp; uniform float uSlip, uBlur, uWetness, uFoot;\n${NOISE}\n${SPLASH}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -47,8 +84,14 @@ function splashed(
         float n1 = fbm(vec3(vO.x * 38., vO.y * 60., vO.z * 38.)), n2 = fbm(vec3(rad * 260., dir * 1.6));
         float nn = mix(n1, n2, uBlur * .8);
         float slip = clamp(${amount}, 0., 1.) * uSlip;
+        /* drops hang on walls only, and drown where the pool begins */
+        float wall_ = 1. - smoothstep(.35, .6, abs(dot(normalize(vNormal), normalize(vUp)))); wall_ *= ${key === 'head' ? 'step(vO.y, -.003)' : 'step(rad, .2415) * smoothstep(-.074, -.070, vO.y)'};
+        dome_ *= wall_; tilt_ *= wall_;
         vec3 mud = mix(vec3(.50, .43, .345), vec3(.345, .275, .205), clamp(uWetness * (.55 + .6 * n2), 0., 1.));
-        diffuseColor.rgb = mix(diffuseColor.rgb, mud * (.86 + .28 * n2), slip);`,
+        mud *= .95 + .05 * sin(rad * 1500. + n2 * 4.); mud *= mix(1., mix(1.38, 1., tone_) * (.80 + .30 * dome_), step(1e-4, dome_)); diffuseColor.rgb = mix(diffuseColor.rgb, mud * (.86 + .28 * n2), slip);
+        /* the pot keeps the light off the wheel right beside it, and stands in its own slurry */
+        float beside = max(0., rad - uFoot) + step(vO.y, -.004);
+        diffuseColor.rgb *= 1. - ${key === 'head' ? '.72' : '0.'} * exp(-beside / .0045) - ${key === 'head' ? '.26' : '0.'} * exp(-beside / .02);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -62,11 +105,49 @@ function splashed(
         '#include <normal_fragment_maps>',
         /* glsl */ `{ float e = .0006; float k = slip * (1. - uBlur * .6);
           float gx = fbm((vO + vec3(e, 0., 0.)) * 90.) - fbm((vO - vec3(e, 0., 0.)) * 90.), gz = fbm((vO + vec3(0., 0., e)) * 90.) - fbm((vO - vec3(0., 0., e)) * 90.);
-          normal = normalize(normal - (viewMatrix * vec4(gx, 0., gz, 0.)).xyz * k * 1.1); }`,
+          normal = normalize(normal - (viewMatrix * vec4(gx, 0., gz, 0.)).xyz * k * 1.1);
+          /* a drop is a lens of clay, and the pool ends in a thick soft lip */
+          normal = normalize(normal + (vRound * tilt_.x + vUp * tilt_.y) * .85 * step(1e-4, dome_) + vUp * slip * (1. - slip) * 2.6 * step(vO.y, -.004) * step(dome_, 1e-4)); }`,
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        // The slip in the pan throws light back up at the underside of everything above it.
+        `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * (1. - metalnessFactor) * vec3(.34, .29, .23) * ${key === 'head' ? '(1. - smoothstep(-.012, -.001, vO.y))' : '0.'};`,
       )
       .replace(
         '#include <lights_physical_fragment>',
-        '#include <lights_physical_fragment>\nmaterial.clearcoat = slip * uWetness * .8; material.clearcoatRoughness = .16;',
+        '#include <lights_physical_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.115, .10, .085) * uSlip * smoothstep(-.004, -.012, vO.y); material.clearcoat = slip * uWetness * .8; material.clearcoatRoughness = .16;',
+      );
+  };
+  return m;
+}
+
+/** A sea sponge: holes inside holes, dark all the way down, and grey slip soaked into one side. */
+function porous(m: MeshPhysicalMaterial): MeshPhysicalMaterial {
+  m.customProgramCacheKey = () => 'sponge';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vO;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vO;\n${NOISE}
+        float holes(vec3 p){
+          return smoothstep(.56, .74, vnoise(p * 210.)) + .8 * smoothstep(.58, .74, vnoise(p * 470. + 9.)) + .4 * smoothstep(.55, .75, vnoise(p * 1050. + 4.));
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float hole = min(1., holes(vO)); diffuseColor.rgb *= mix(vec3(1.06), vec3(.17, .11, .06), hole);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .22) * (1. - .7 * hole), smoothstep(.45, .7, fbm(vO * 40.) + vO.x * 6.));`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `{ float e = .0007; vec3 k = vec3(holes(vO + vec3(e, 0., 0.)), holes(vO + vec3(0., e, 0.)), holes(vO + vec3(0., 0., e))) - holes(vO);
+          normal = normalize(normal + (viewMatrix * vec4(k, 0.)).xyz * .55); }`,
       );
   };
   return m;
@@ -79,12 +160,14 @@ const lathe = (p: [number, number][], seg: number) =>
 export class Room {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(26, 1, 0.05, 6);
+  readonly drops = new Drops();
   private readonly wheel = new Group();
   private readonly head: Mesh;
   private readonly slip: Slip = {
     uSlip: { value: 1 },
     uBlur: { value: 0 },
     uWetness: { value: 1 },
+    uFoot: { value: 0.05 },
   };
   private readonly table: Mesh;
   private readonly contact: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
@@ -136,7 +219,7 @@ export class Room {
         metal,
         this.slip,
         'head',
-        '(smoothstep(.40, .66, n2 + smoothstep(.17, .06, rad) * .42) * .95 + smoothstep(.62, .67, mix(n1, .5, uBlur)) * .7) * step(-.004, vO.y) + step(vO.y, -.004) * smoothstep(.45, .6, n1) * .8',
+        'smoothstep(-.0006, -.0001, vO.y + .0012 * step(rad, .149)) * smoothstep(.150, .128, rad + (n2 - .5) * .052 + (nn - .5) * .012) * (.9 + .1 * n2) + smoothstep(-.0035, -.006, vO.y) * max(smoothstep(.40, .56, fbm(vec3(vO.x * 30., vO.y * 26., vO.z * 30.)) + smoothstep(-.012, -.004, vO.y) * .22) * .92, splash(vec2(an * 26., vO.y * 95.), 1.2, 3.))',
       ),
     );
     this.head.receiveShadow = this.head.castShadow = true;
@@ -149,7 +232,7 @@ export class Room {
     const pan = new Mesh(
       lathe(
         [
-          [0.055, -0.112],
+          [0.044, -0.11],
           [0.18, -0.116],
           [0.218, -0.113],
           [0.227, -0.104],
@@ -169,21 +252,21 @@ export class Room {
         enamel,
         this.slip,
         'pan',
-        'smoothstep(.80, .84, vnoise(vO * vec3(150., 105., 150.) + 3.)) * .9 + smoothstep(.74, .79, vnoise(vO * vec3(62., 26., 62.))) * .85 + smoothstep(-.070, -.108, vO.y + n1 * .03) * step(rad, .2385)',
+        'max(splash(vec2(an * 22., vO.y * 58.), 1., 1.), splash(vec2(an * 61., vO.y * 150.), 1.15, 5.)) * smoothstep(-.034, -.046, vO.y) * step(rad, .2425) + smoothstep(-.0715, -.0765, vO.y + (n1 - .5) * .030 + .004 * sin(an * 3. + 1.)) * step(rad, .2385)',
       ),
     );
     pan.receiveShadow = pan.castShadow = true;
     this.wheel.add(pan);
     const sponge = new Mesh(
       spongeGeometry(),
-      new MeshPhysicalMaterial({ color: new Color('#c9a75f'), roughness: 0.95 }),
+      porous(new MeshPhysicalMaterial({ color: new Color('#c9a062'), roughness: 0.9 })),
     );
     sponge.position.set(0.186, -0.082, 0.085);
     sponge.scale.set(1.15, 0.72, 0.9);
     sponge.rotation.set(0.1, 0.6, 0.15);
     sponge.castShadow = sponge.receiveShadow = true;
     this.wheel.add(sponge);
-    this.scene.add(this.wheel);
+    this.scene.add(this.wheel, this.drops.mesh);
 
     this.table = new Mesh(
       new CircleGeometry(3, 48),
@@ -214,8 +297,15 @@ export class Room {
     }
   }
 
+  foot(r: number): void {
+    this.slip.uFoot.value = r;
+  }
+
   /** The wheel, or the clean table with one or three pieces on it. */
   set(mode: 'wheel' | 'table', pots: Pot[]): void {
+    for (const p of pots)
+      if (mode === 'table') p.u.uFloor.value.set(0.36, 0.46, 0.39);
+      else p.u.uFloor.value.set(0.2, 0.165, 0.13);
     this.wheel.visible = mode === 'wheel';
     this.table.visible = mode === 'table';
     this.contact.forEach((c, i) => {

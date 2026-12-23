@@ -39,10 +39,18 @@ const hollow = new Float32Array(PATH);
 export function writePath(c: Clay, out: PathTextures): void {
   const line = out.line.image.data as unknown as Float32Array;
   const skin = out.skin.image.data as unknown as Uint16Array;
+  // Cubic, not linear: a straight line between rows turns the slope in steps, and wet clay shows each one.
   const at = (a: Float32Array, f: number) => {
     const i = Math.min(ROWS - 1.001, Math.max(0, f));
     const k = Math.floor(i);
-    return (a[k] ?? 0) + ((a[k + 1] ?? 0) - (a[k] ?? 0)) * (i - k);
+    const t = i - k;
+    const p1 = a[k] ?? 0;
+    const p2 = a[k + 1] ?? 0;
+    const p0 = k > 0 ? (a[k - 1] ?? 0) : 2 * p1 - p2;
+    const p3 = k + 2 < ROWS ? (a[k + 2] ?? 0) : 2 * p2 - p1;
+    return (
+      p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
+    );
   };
   const normal = (f: number): [number, number] => {
     const dr = at(c.r, f + 1) - at(c.r, f - 1);

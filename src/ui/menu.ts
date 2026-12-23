@@ -1,35 +1,111 @@
+import wall from '../assets/wall.webp';
+import wallSmall from '../assets/wall-s.webp';
 import { sound } from './sound';
-import { $, $$, root, still, t } from './copy';
+import { $, $$, onLang, root, still, t } from './copy';
 
-/** The spyhole: a plug comes out of the door and the way to every page is behind it. */
+const OPEN = 720;
+
+/**
+ * The spyhole. The eye goes up to the kiln door until the hole fills the view, and on the way the
+ * brick that closes it is drawn out. One set of animations plays both ways, so it can be turned
+ * back at any moment from wherever it is.
+ */
 export function menu(): void {
   const box = $('.menu');
   const spy = $<HTMLButtonElement>('.spy');
   const plug = $<HTMLButtonElement>('.plug');
-  if (!box || !spy || !plug) return;
-  const behind = $$('main, .foot, .top, .scale, .skip');
-  let timer = 0;
-  const set = (open: boolean) => {
-    clearTimeout(timer);
+  const door = $('.door');
+  const eye = $('.eye');
+  const lid = $('.lid');
+  const glare = $('.glare');
+  if (!box || !spy || !plug || !door || !eye || !lid || !glare) return;
+  const behind = $$('main, .foot, .top, .scale');
+  const cover = (on: boolean) => dispatchEvent(new CustomEvent('covered', { detail: on }));
+  let moves: Animation[] = [];
+  let open = false;
+
+  /** Measured once per opening, before anything moves. */
+  const build = () => {
+    for (const m of moves) m.cancel();
+    const from = spy.getBoundingClientRect();
+    const to = eye.getBoundingClientRect();
+    const small = Math.max(from.width / to.width, 0.04);
+    const dx = from.x + from.width / 2 - (to.x + to.width / 2);
+    const dy = from.y + from.height / 2 - (to.y + to.height / 2);
+    door.style.transformOrigin = `${to.x + to.width / 2}px ${to.y + to.height / 2}px`;
+    // Walking up to a wall is even in log scale: the last step looks as long as the first.
+    const walk = Array.from({ length: 25 }, (_, i) => {
+      const k = i / 24;
+      // A step, not a creep: quick off the mark, soft at the wall.
+      const e = 1 - (1 - k) ** 2.4 * (1 + 0.6 * k);
+      const s = small ** (1 - e);
+      const left = (1 - s) / (1 - small);
+      return { transform: `translate(${dx * left}px, ${dy * left}px) scale(${s})` };
+    });
+    const timing = (duration: number, delay = 0, easing = 'linear') =>
+      ({ duration, delay, easing, fill: 'both' }) as const;
+    moves = [
+      door.animate(walk, timing(OPEN * 0.86)),
+      // Drawn towards us, turned in the hand, and let go.
+      lid.animate(
+        [
+          { transform: 'none', easing: 'cubic-bezier(.5, 0, .6, 1)' },
+          {
+            transform: 'translateY(3%) scale(1.13) rotate(-1.2deg)',
+            offset: 0.45,
+            easing: 'cubic-bezier(.5, 0, 1, .8)',
+          },
+          { transform: 'translateY(190%) scale(1.3) rotate(-9deg)' },
+        ],
+        timing(OPEN * 0.8, OPEN * 0.2),
+      ),
+      // Eyes need a moment for the fire.
+      glare.animate([{ opacity: 1 }, { opacity: 0 }], timing(OPEN * 0.55, OPEN * 0.45, 'ease-out')),
+    ];
+    const last = moves[2];
+    if (last)
+      last.onfinish = () => {
+        if (open) cover(true);
+        else {
+          box.hidden = true;
+          for (const m of moves) m.cancel();
+          moves = [];
+        }
+      };
+  };
+
+  const set = (to: boolean) => {
+    if (to === open) return;
+    open = to;
     spy.setAttribute('aria-expanded', String(open));
     for (const e of behind) e.inert = open;
     root.style.overflow = open ? 'hidden' : '';
-    if (open) {
+    if (open && box.hidden) {
       box.hidden = false;
-      void box.offsetWidth; // the closed hole has to be painted once, or there is nothing to open from
-      box.classList.add('open');
-      $<HTMLAnchorElement>('nav a', box)?.focus({ preventScroll: true });
-    } else {
-      box.classList.remove('open');
-      timer = window.setTimeout(() => (box.hidden = true), still.matches ? 0 : 700);
-      spy.focus({ preventScroll: true });
+      build();
     }
+    cover(false);
+    for (const m of moves) {
+      m.updatePlaybackRate(still.matches ? (open ? 1000 : -1000) : open ? 1 : -1.6);
+      m.play();
+    }
+    if (open) ($('nav a[aria-current]', box) ?? $('nav a', box))?.focus({ preventScroll: true });
+    else spy.focus({ preventScroll: true });
   };
+  // Hidden boxes do not load their pictures; the wall has to be there before the first step towards it.
+  const ready = () => {
+    const i = new Image();
+    i.src = matchMedia('(max-width: 720px)').matches ? wallSmall : wall;
+    void i.decode().catch(() => undefined);
+  };
+  for (const kind of ['pointerenter', 'focus'] as const)
+    spy.addEventListener(kind, ready, { once: true });
+  setTimeout(ready, 4000);
   spy.addEventListener('click', () => set(true));
   plug.addEventListener('click', () => set(false));
   box.addEventListener('click', (e) => {
-    if (e.target === box) set(false);
     const a = (e.target as Element).closest('a');
+    if (!a && !(e.target as Element).closest('.hole, button')) set(false);
     // A link to the page we are already on only has to close the hole.
     if (a && a.pathname === location.pathname && a.origin === location.origin && !a.search) {
       e.preventDefault();
@@ -37,7 +113,8 @@ export function menu(): void {
       scrollTo({ top: 0, behavior: 'instant' });
     }
   });
-  box.addEventListener('keydown', (e) => {
+  addEventListener('keydown', (e) => {
+    if (!open) return;
     if (e.key === 'Escape') set(false);
     if (e.key !== 'Tab') return;
     const stops = $$<HTMLElement>('a, button', box);
@@ -48,14 +125,26 @@ export function menu(): void {
       (e.shiftKey ? last : stops[0])?.focus();
     }
   });
+  addEventListener('resize', () => {
+    // The hole has moved; the way back to the button has to start from its new place.
+    if (!open) return;
+    build();
+    for (const m of moves) m.finish();
+  });
+
   const buttons = $$<HTMLButtonElement>('.sound');
+  const label = () => {
+    for (const b of buttons) {
+      b.setAttribute('aria-pressed', String(sound.on));
+      if (!b.classList.contains('listen'))
+        b.textContent = sound.on ? t.nav.soundOn : t.nav.soundOff;
+    }
+  };
+  onLang(label);
   for (const b of buttons)
     b.addEventListener('click', () => {
       void sound.toggle().then((on) => {
-        for (const x of buttons) {
-          x.setAttribute('aria-pressed', String(on));
-          if (!x.classList.contains('listen')) x.textContent = on ? t.nav.soundOn : t.nav.soundOff;
-        }
+        label();
         dispatchEvent(new Event('sound'));
         if (on) sound.ping(1);
       });
