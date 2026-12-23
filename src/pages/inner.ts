@@ -19,7 +19,7 @@ const DRESS = {
 export function formsPage(c: Ctx): string {
   const { t } = c;
   return `<main class="page"><h1>${t.formsPage.title}</h1><p class="lead">${t.formsPage.lead}</p>
-<ul class="ware">${FORMS.map((f, i) => `<li><button type="button" class="set" data-use-kind="${f.id}">${img(c, `form-${f.id}`, t.formsPage.alt(t.forms[f.id].name, t.glazes[DRESS[f.id]].name), 800, 800, i < 2)}<span class="line">${t.formsPage.use}</span></button><h2>${t.forms[f.id].name} <b>${t.money(f.price)}</b></h2><p>${t.forms[f.id].note}</p></li>`).join('')}</ul></main>${footer(c)}`;
+<ul class="ware">${FORMS.map((f, i) => `<li><button type="button" class="set" data-use-kind="${f.id}">${img(c, `form-${f.id}`, t.formsPage.alt(t.forms[f.id].name, t.glazes[DRESS[f.id]].name), 800, 800, i < 2)}</button><h2>${t.forms[f.id].name} <b>${t.money(f.price)}</b></h2><p>${t.forms[f.id].note}</p><button type="button" class="line" data-use-kind="${f.id}">${t.formsPage.use}</button></li>`).join('')}</ul></main>${footer(c)}`;
 }
 
 export function glazesPage(c: Ctx): string {

@@ -204,6 +204,7 @@ export class Journey {
     const c = this.stage.canvas;
     this.width = c.clientWidth;
     this.height = c.clientHeight;
+    if (this.phone) this.measure();
     this.stage.resize(this.width, this.height, this.quality);
     for (const cam of [this.room.camera, this.kiln.camera]) {
       cam.fov = FOV;
@@ -534,8 +535,26 @@ export class Journey {
     );
     return this.blend(hero, form, ease(0, 1, at));
   }
+  private readonly free = {
+    place: { share: 0.4, y: 0.45 },
+    cooling: { share: 0.4, y: 0.36 },
+    open: { share: 0.4, y: 0.36 },
+  };
   private get gap(): number {
     return this.pots[0].path.belly * 2 + 0.05;
+  }
+
+  /**
+   * What a phone's text sheet leaves of the screen: the share of its height below the header,
+   * and where the middle of that strip is for the camera. Sheets grow with text and language.
+   */
+  private measure(): void {
+    for (const id of ['place', 'cooling', 'open'] as const) {
+      const sheet = document.querySelector<HTMLElement>(`#${id} .sheet`);
+      const top = (sheet?.offsetTop ?? this.height * 0.5) / this.height;
+      const head = 66 / this.height;
+      this.free[id] = { share: Math.max(0.12, top - head), y: 1 - (top + head) };
+    }
   }
 
   private kilnFrame(at: number): Frame {
@@ -546,10 +565,11 @@ export class Journey {
     const h = this.mine.path.height * k;
     const w = this.mine.path.belly * 2 * k;
     const wide = (): Frame => {
-      const frame = ph ? 1.27 / aspect : clamp(1.95 / aspect, 1.12, 1.42);
+      const { share, y } = this.free.place;
+      const frame = ph ? Math.max(1.27 / aspect, 0.95 / share) : clamp(1.95 / aspect, 1.12, 1.42);
       const d = frame / (2 * TAN);
       return ph
-        ? { p: new Vector3(0, 1.0, d - 0.1), t: new Vector3(0, 0.66, -0.3), sx: 0, sy: 0.45 }
+        ? { p: new Vector3(0, 1.0, d - 0.1), t: new Vector3(0, 0.66, -0.3), sx: 0, sy: y }
         : { p: new Vector3(0.12, 0.86, d), t: new Vector3(0.02, 0.62, -0.2), sx: -0.35, sy: 0 };
     };
     const near = (fh: number, fw: number, sx: number, sy: number, side: number): Frame =>
@@ -569,7 +589,7 @@ export class Journey {
       spot.x > 0 ? -0.1 : 0.1,
     );
     const cones = (): Frame => {
-      const frame = ph ? 0.15 / aspect : 0.19;
+      const frame = ph ? 0.15 / aspect : Math.max(0.19, 0.22 / aspect);
       return this.look(
         new Vector3(0.294, 0.566, -0.21),
         frame / (2 * TAN),
@@ -585,14 +605,14 @@ export class Journey {
         p: new Vector3(0.05, 1.03, 0.2 + frame / (2 * TAN)),
         t: new Vector3(0.007, 0.975, 0.2),
         sx: ph ? 0 : -0.36,
-        sy: ph ? 0.36 : 0.05,
+        sy: ph ? this.free.cooling.y : 0.05,
       };
     };
     const open = near(
-      ph ? 0.2 : 0.42,
+      ph ? Math.min(0.2, this.free.open.share * 0.58) : 0.42,
       ph ? 0.4 : 0.26,
       ph ? 0 : 0.4,
-      ph ? 0.36 : -0.14,
+      ph ? this.free.open.y : -0.14,
       spot.x > 0 ? -0.16 : 0.16,
     );
     if (at <= 3) return this.blend(wide(), quartz, ease(0.05, 0.95, at - 2));
@@ -601,7 +621,8 @@ export class Journey {
       f.p.lerp(f.t, ease(0, 0.8, at - 3) * 0.16);
       return f;
     }
-    if (at <= 5) return this.blend(wide(), cones(), ease(0.5, 1, at - 4));
+    // The haze has gone before the camera moves: the whole kiln at 1140° deserves a clean look.
+    if (at <= 5) return this.blend(wide(), cones(), ease(0.66, 1, at - 4));
     if (at <= 6) return this.blend(cones(), shut(), ease(0, 0.62, at - 5));
     return this.blend(shut(), open, ease(0.3, 1, at - 6));
   }
@@ -635,7 +656,13 @@ export class Journey {
     const seg = Math.floor(at);
     // Which world is on screen, and how far the hot air has carried us into the other one.
     const change = seg === 1 || seg === 3 || seg === 4;
-    let mix = change ? (this.quiet ? ease(0.45, 0.55, f) : ease(0.18, 0.82, f)) : 0;
+    let mix = change
+      ? this.quiet
+        ? ease(0.45, 0.55, f)
+        : seg === 4
+          ? ease(0.1, 0.64, f)
+          : ease(0.18, 0.82, f)
+      : 0;
     const inRoom = seg === 0 || seg === 1 || seg === 4;
     if (!this.ready) mix = 0;
     const heat = this.heatAt(at, hold);

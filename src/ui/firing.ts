@@ -171,6 +171,7 @@ export function firingPage(): void {
     j.onFrame = () => {
       const text = `${Math.round(j.temperature)}°`;
       if (now && text !== shown) now.textContent = shown = text;
+      if (j.holding) document.documentElement.classList.add('touched');
       if (j.walk.at < 1.3 && (j.holding || j.moving)) showSizes();
       if (wall) {
         const show = j.walk.at > 0.86 && j.walk.at < 1.13 && (j.holding || piece.touched);
@@ -191,7 +192,7 @@ export function firingPage(): void {
           const li = captions[i];
           if (!li) return;
           li.style.left = `${p.x.toFixed(1)}px`;
-          li.style.top = `${Math.min(p.y + 34, innerHeight - 84).toFixed(1)}px`;
+          li.style.top = `${Math.min(p.y + 42, innerHeight - 62).toFixed(1)}px`;
           li.style.bottom = 'auto';
         });
     };

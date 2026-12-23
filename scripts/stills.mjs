@@ -129,10 +129,10 @@ if (only !== 'ware') {
   }
   // Frames for the inner pages: the loaded kiln red-hot, the cones, the bricks of the door.
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await between(4, 0.5);
+  await between(4, 0.66);
   await save(page, 'kiln-hot');
   await page.setViewportSize({ width: 1200, height: 900 });
-  await at(5, 0.6);
+  await at(5, 0.85);
   await save(page, 'cones', 0.8);
   await page.setViewportSize({ width: 1440, height: 900 });
   await at(6, 0.5);

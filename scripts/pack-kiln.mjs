@@ -64,30 +64,55 @@ function occlusion(map, uv, index, count) {
   });
 }
 
+/** Vertex lists of the separate solids in a mesh: faces are split at hard edges, so weld by position. */
+function solids(p, index) {
+  const ids = new Map();
+  const weld = Array.from({ length: p.length / 3 }, (_, v) => {
+    const key = [0, 1, 2].map((k) => p[v * 3 + k].toFixed(4)).join();
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key);
+  });
+  const up = Array.from({ length: ids.size }, (_, i) => i);
+  const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+  for (let t = 0; t < index.length; t += 3)
+    for (const o of [1, 2]) up[find(weld[index[t]])] = find(weld[index[t + o]]);
+  const out = new Map();
+  weld.forEach((w, v) => {
+    const r = find(w);
+    if (!out.has(r)) out.set(r, []);
+    out.get(r).push(v);
+  });
+  return [...out.values()];
+}
+
 /**
- * In the Blender file the two bricks beside the spyhole sit half a course too high and leave a gap.
- * Here the left one is laid into its course and widened, and the right one, which only doubled its
- * neighbour, is folded away.
+ * In the Blender file the two half bricks beside the spyhole sit half a course too high.
+ * The left one is laid into its course and widened up to the hole; the right one only doubled its
+ * neighbour, so it is folded away inside it. The plug follows the hole.
  */
-function seatSpyhole(name, p) {
-  const hole = [0.88, 1.02];
-  const drop = 1.02 - 14.5 * (1.5 / 22);
-  for (let i = 0; i < p.length; i += 3) {
-    const x = p[i] - hole[0];
-    const y = p[i + 1] - hole[1];
-    if (name === 'plug') {
-      p[i] += 0.007;
-      p[i + 1] -= drop;
-    } else if (Math.abs(y) < 0.0325 && Math.abs(x) > 0.036 && Math.abs(x) < 0.1175) {
-      if (x > 0) {
-        p[i] = hole[0] + 0.15;
-        p[i + 1] = hole[1] - drop;
-        p[i + 2] = 0;
-      } else {
-        p[i] = hole[0] - 0.178 + ((x + 0.1155) / 0.075) * 0.144;
-        p[i + 1] -= drop;
+function seatSpyhole(name, p, index) {
+  const course = [0.956, 1.022];
+  const lay = (list, x0, x1) => {
+    const lo = [Infinity, Infinity];
+    const hi = [-Infinity, -Infinity];
+    for (const v of list)
+      for (const k of [0, 1]) {
+        lo[k] = Math.min(lo[k], p[v * 3 + k]);
+        hi[k] = Math.max(hi[k], p[v * 3 + k]);
       }
+    for (const v of list) {
+      p[v * 3] = x0 + ((p[v * 3] - lo[0]) / (hi[0] - lo[0])) * (x1 - x0);
+      p[v * 3 + 1] =
+        course[0] + ((p[v * 3 + 1] - lo[1]) / (hi[1] - lo[1])) * (course[1] - course[0]);
     }
+  };
+  for (const list of solids(p, index)) {
+    const x = list.reduce((sum, v) => sum + p[v * 3], 0) / list.length;
+    const y = list.reduce((sum, v) => sum + p[v * 3 + 1], 0) / list.length;
+    if (name === 'plug') lay(list, 0.849, 0.927);
+    else if (Math.abs(y - 1.02) < 0.005 && Math.abs(x - 0.8025) < 0.005) lay(list, 0.699, 0.845);
+    else if (Math.abs(y - 1.02) < 0.005 && Math.abs(x - 0.9575) < 0.005)
+      for (const v of list) p.set([1.04, 0.989, 0], v * 3);
   }
 }
 
@@ -107,7 +132,8 @@ for (const node of gltf.nodes) {
   if (node.mesh === undefined) continue;
   const prim = gltf.meshes[node.mesh].primitives[0];
   const pos = accessor(prim.attributes.POSITION);
-  if (node.name === 'door' || node.name === 'plug') seatSpyhole(node.name, pos.data);
+  if (node.name === 'door' || node.name === 'plug')
+    seatSpyhole(node.name, pos.data, accessor(prim.indices).data);
   const nor = accessor(prim.attributes.NORMAL).data;
   const col = accessor(prim.attributes.COLOR_0).data;
   const uv = prim.attributes.TEXCOORD_0 === undefined ? null : accessor(prim.attributes.TEXCOORD_0);

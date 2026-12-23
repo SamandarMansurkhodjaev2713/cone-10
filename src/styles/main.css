@@ -949,6 +949,7 @@ dt {
 .page > .lead {
   font-size: 1.3em;
   max-width: 26em;
+  text-wrap: balance;
   margin: 1.1em 0 2.6em;
   line-height: 1.35;
 }
@@ -963,10 +964,10 @@ dt {
 .ware li {
   grid-column: span 4;
 }
-.ware li:nth-child(5n + 1) {
+.ware li:first-child {
   grid-column: span 7;
 }
-.ware li:nth-child(5n + 2) {
+.ware li:nth-child(2) {
   grid-column: span 5;
   align-self: end;
 }
@@ -990,6 +991,9 @@ dt {
   display: grid;
   gap: clamp(60px, 9vw, 150px);
 }
+.buckets li {
+  min-width: 0;
+}
 .buckets h2 {
   font-size: clamp(40px, 6.4vw, 110px);
   margin-bottom: 0.2em;
@@ -1002,6 +1006,7 @@ dt {
 .three figcaption {
   padding-top: 10px;
   max-width: 18em;
+  text-wrap: balance;
 }
 .shelfful {
   display: grid;
@@ -1195,15 +1200,26 @@ html:not(.gl) .preview .still {
 }
 .lost {
   min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  column-gap: clamp(28px, 4vw, 80px);
+}
+.lost > * {
+  grid-column: 1;
 }
 .lost h1 {
-  font-size: clamp(40px, 7vw, 120px);
+  font-size: clamp(40px, min(6vw, 13svh), 120px);
   line-height: 0.95;
   max-width: 11em;
 }
-.shard {
-  width: min(720px, 74vw);
-  margin: 0 0 1.5em auto;
+.lost .shard {
+  grid-area: 1 / 2 / 5 / 3;
+  align-self: center;
+}
+.shard img {
+  width: 100%;
 }
 
 .still-clay {
@@ -1235,6 +1251,16 @@ html:not(.gl) .preview .still {
 }
 
 @media (max-width: 1100px) and (min-width: 721px) {
+  .glazing {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .sw {
+    font-size: 12px;
+  }
+  .touch {
+    top: 30svh;
+    white-space: nowrap;
+  }
   .sheet {
     width: 46vw;
     padding-inline: 20px calc(var(--edge) + 30px);
@@ -1497,8 +1523,16 @@ html:not(.gl) .preview .still {
     position: static;
     margin-top: 40px;
   }
-  .shard {
-    width: 100%;
+  .lost {
+    display: block;
+  }
+  .page.lost h1 {
+    margin-top: 24px;
+    font-size: clamp(38px, 11.5vw, 64px);
+  }
+  .shard img {
+    max-height: 34svh;
+    object-fit: cover;
   }
   .menu-foot {
     gap: 0 20px;
@@ -1510,6 +1544,9 @@ html:not(.gl) .preview .still {
   }
   .lang {
     display: none;
+  }
+  .spy {
+    margin-left: auto;
   }
   .cool dl div:nth-child(4) {
     display: none;
