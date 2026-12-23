@@ -43,7 +43,10 @@ export class Sound {
       filter.Q.value = q;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      source.connect(filter).connect(gain).connect(this.master as GainNode);
+      source
+        .connect(filter)
+        .connect(gain)
+        .connect(this.master as GainNode);
       source.start();
       return { gain, filter };
     };
@@ -63,7 +66,11 @@ export class Sound {
     const ctx = this.ctx;
     if (!ctx || !this.on) return;
     const t = ctx.currentTime;
-    this.burner?.gain.gain.setTargetAtTime(Math.min(1, Math.max(0, (o.heat - 60) / 900)) * 0.5, t, 0.3);
+    this.burner?.gain.gain.setTargetAtTime(
+      Math.min(1, Math.max(0, (o.heat - 60) / 900)) * 0.5,
+      t,
+      0.3,
+    );
     this.burner?.filter.frequency.setTargetAtTime(140 + o.heat * 0.28, t, 0.3);
     this.clay?.gain.gain.setTargetAtTime(o.touch * 0.3, t, 0.05);
     this.clay?.filter.frequency.setTargetAtTime(600 + o.spin * 120, t, 0.05);
@@ -80,7 +87,11 @@ export class Sound {
     const ctx = this.ctx;
     if (!ctx || !this.master || !this.on) return;
     const f = 2600 + Math.random() * 3800;
-    for (const [k, a] of [[1, 1], [2.32, 0.4], [3.9, 0.15]] as const) {
+    for (const [k, a] of [
+      [1, 1],
+      [2.32, 0.4],
+      [3.9, 0.15],
+    ] as const) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.frequency.value = f * k;

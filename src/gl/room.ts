@@ -23,7 +23,12 @@ import type { Pot } from './pot';
 type Slip = { uSlip: IUniform<number>; uBlur: IUniform<number>; uWetness: IUniform<number> };
 
 /** Bare material plus the grey slip that ends up on everything near a wheel. */
-function splashed(m: MeshPhysicalMaterial, u: Slip, key: string, amount: string): MeshPhysicalMaterial {
+function splashed(
+  m: MeshPhysicalMaterial,
+  u: Slip,
+  key: string,
+  amount: string,
+): MeshPhysicalMaterial {
   m.customProgramCacheKey = () => `slip-${key}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -31,7 +36,10 @@ function splashed(m: MeshPhysicalMaterial, u: Slip, key: string, amount: string)
       .replace('#include <common>', '#include <common>\nvarying vec3 vO;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vO; uniform float uSlip, uBlur, uWetness;\n${NOISE}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vO; uniform float uSlip, uBlur, uWetness;\n${NOISE}`,
+      )
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -46,7 +54,10 @@ function splashed(m: MeshPhysicalMaterial, u: Slip, key: string, amount: string)
         '#include <roughnessmap_fragment>',
         'float roughnessFactor = mix(roughness, mix(.8, .26 + .3 * n1, uWetness), slip);',
       )
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * (1. - slip);')
+      .replace(
+        '#include <metalnessmap_fragment>',
+        'float metalnessFactor = metalness * (1. - slip);',
+      )
       .replace(
         '#include <normal_fragment_maps>',
         /* glsl */ `{ float e = .0006; float k = slip * (1. - uBlur * .6);
@@ -62,10 +73,7 @@ function splashed(m: MeshPhysicalMaterial, u: Slip, key: string, amount: string)
 }
 
 const lathe = (p: [number, number][], seg: number) =>
-  new LatheGeometry(
-    p.map(([r, y]) => new Vector2(r, y)).reverse(),
-    seg,
-  );
+  new LatheGeometry(p.map(([r, y]) => new Vector2(r, y)).reverse(), seg);
 
 /** The potter's corner: wheel head, splash pan, sponge, and a clean table for finished pieces. */
 export class Room {
@@ -73,7 +81,11 @@ export class Room {
   readonly camera = new PerspectiveCamera(26, 1, 0.05, 6);
   private readonly wheel = new Group();
   private readonly head: Mesh;
-  private readonly slip: Slip = { uSlip: { value: 1 }, uBlur: { value: 0 }, uWetness: { value: 1 } };
+  private readonly slip: Slip = {
+    uSlip: { value: 1 },
+    uBlur: { value: 0 },
+    uWetness: { value: 1 },
+  };
   private readonly table: Mesh;
   private readonly contact: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
   private readonly sun: DirectionalLight;
@@ -89,41 +101,94 @@ export class Room {
     sun.shadow.radius = 3.4;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.0012;
-    Object.assign(sun.shadow.camera, { left: -0.42, right: 0.42, top: 0.36, bottom: -0.3, near: 0.4, far: 2.4 });
+    Object.assign(sun.shadow.camera, {
+      left: -0.42,
+      right: 0.42,
+      top: 0.36,
+      bottom: -0.3,
+      near: 0.4,
+      far: 2.4,
+    });
     this.scene.add(sun, sun.target);
     this.sun = sun;
 
-    const metal = new MeshPhysicalMaterial({ color: new Color('#b9bab6'), metalness: 1, roughness: 0.34, clearcoat: 0.5 });
+    const metal = new MeshPhysicalMaterial({
+      color: new Color('#b9bab6'),
+      metalness: 1,
+      roughness: 0.34,
+      clearcoat: 0.5,
+    });
     const rings: [number, number][] = [[0, 0]];
-    for (let r = 0.03; r < 0.165; r += 0.0225) rings.push([r - 0.0009, 0], [r, -0.0009], [r + 0.0009, 0]);
-    rings.push([0.1745, 0], [0.1765, -0.0018], [0.1765, -0.0205], [0.1745, -0.0225], [0.15, -0.0225], [0.06, -0.034], [0.05, -0.12]);
+    for (let r = 0.03; r < 0.14; r += 0.0225)
+      rings.push([r - 0.0009, 0], [r, -0.0009], [r + 0.0009, 0]);
+    rings.push(
+      [0.1515, 0],
+      [0.1535, -0.0018],
+      [0.1535, -0.0185],
+      [0.1515, -0.0205],
+      [0.13, -0.0205],
+      [0.06, -0.034],
+      [0.05, -0.12],
+    );
     this.head = new Mesh(
       lathe(rings, phone ? 96 : 160),
-      splashed(metal, this.slip, 'head', '(smoothstep(.40, .66, n2 + smoothstep(.17, .06, rad) * .42) * .95 + smoothstep(.62, .67, mix(n1, .5, uBlur)) * .7) * step(-.004, vO.y) + step(vO.y, -.004) * smoothstep(.45, .6, n1) * .8'),
+      splashed(
+        metal,
+        this.slip,
+        'head',
+        '(smoothstep(.40, .66, n2 + smoothstep(.17, .06, rad) * .42) * .95 + smoothstep(.62, .67, mix(n1, .5, uBlur)) * .7) * step(-.004, vO.y) + step(vO.y, -.004) * smoothstep(.45, .6, n1) * .8',
+      ),
     );
     this.head.receiveShadow = this.head.castShadow = true;
     this.wheel.add(this.head);
-    const enamel = new MeshPhysicalMaterial({ color: new Color('#24473b'), roughness: 0.32, clearcoat: 0.6 });
+    const enamel = new MeshPhysicalMaterial({
+      color: new Color('#24473b'),
+      roughness: 0.32,
+      clearcoat: 0.6,
+    });
     const pan = new Mesh(
       lathe(
         [
-          [0.055, -0.078], [0.2, -0.082], [0.262, -0.079], [0.272, -0.07], [0.276, -0.02], [0.279, 0.012], [0.283, 0.017], [0.289, 0.017], [0.292, 0.012], [0.2885, -0.02], [0.284, -0.075], [0.276, -0.09], [0.2, -0.094],
+          [0.055, -0.112],
+          [0.18, -0.116],
+          [0.218, -0.113],
+          [0.227, -0.104],
+          [0.231, -0.064],
+          [0.234, -0.036],
+          [0.238, -0.031],
+          [0.244, -0.031],
+          [0.247, -0.036],
+          [0.2435, -0.066],
+          [0.239, -0.108],
+          [0.231, -0.122],
+          [0.18, -0.126],
         ],
         phone ? 96 : 160,
       ),
-      splashed(enamel, this.slip, 'pan', 'smoothstep(.80, .84, vnoise(vO * vec3(150., 105., 150.) + 3.)) * .9 + smoothstep(.74, .79, vnoise(vO * vec3(62., 26., 62.))) * .85 + smoothstep(-.035, -.078, vO.y + n1 * .03) * step(rad, .283)'),
+      splashed(
+        enamel,
+        this.slip,
+        'pan',
+        'smoothstep(.80, .84, vnoise(vO * vec3(150., 105., 150.) + 3.)) * .9 + smoothstep(.74, .79, vnoise(vO * vec3(62., 26., 62.))) * .85 + smoothstep(-.070, -.108, vO.y + n1 * .03) * step(rad, .2385)',
+      ),
     );
     pan.receiveShadow = pan.castShadow = true;
     this.wheel.add(pan);
-    const sponge = new Mesh(spongeGeometry(), new MeshPhysicalMaterial({ color: new Color('#c9a75f'), roughness: 0.95 }));
-    sponge.position.set(0.222, -0.05, 0.075);
+    const sponge = new Mesh(
+      spongeGeometry(),
+      new MeshPhysicalMaterial({ color: new Color('#c9a75f'), roughness: 0.95 }),
+    );
+    sponge.position.set(0.186, -0.082, 0.085);
     sponge.scale.set(1.15, 0.72, 0.9);
     sponge.rotation.set(0.1, 0.6, 0.15);
     sponge.castShadow = sponge.receiveShadow = true;
     this.wheel.add(sponge);
     this.scene.add(this.wheel);
 
-    this.table = new Mesh(new CircleGeometry(3, 48), new ShadowMaterial({ color: 0x14231c, opacity: 0.3 }));
+    this.table = new Mesh(
+      new CircleGeometry(3, 48),
+      new ShadowMaterial({ color: 0x14231c, opacity: 0.3 }),
+    );
     this.table.rotation.x = -Math.PI / 2;
     this.table.receiveShadow = true;
     this.table.visible = false;
@@ -135,7 +200,8 @@ export class Room {
           transparent: true,
           depthWrite: false,
           uniforms: { uR: { value: 0.05 } },
-          vertexShader: 'varying vec2 vP; void main(){ vP = position.xy * .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * .5, 0., 1.); }',
+          vertexShader:
+            'varying vec2 vP; void main(){ vP = position.xy * .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * .5, 0., 1.); }',
           fragmentShader:
             'varying vec2 vP; uniform float uR; void main(){ float d = max(0., length(vP) - uR); gl_FragColor = vec4(.03, .05, .04, .62 * exp(-d / .010) + .26 * exp(-d / .045)); }',
         }),

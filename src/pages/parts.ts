@@ -51,7 +51,10 @@ try{if(document.createElement('canvas').getContext('webgl2'))d.classList.add('gl
 
 export function header(c: Ctx): string {
   const { t } = c;
-  const other = c.t.lang === 'en' ? `${c.root}ru/${PATHS[c.page === 'lost' ? 'home' : c.page]}` : `${c.root}${PATHS[c.page === 'lost' ? 'home' : c.page]}?lang=en`;
+  const other =
+    c.t.lang === 'en'
+      ? `${c.root}ru/${PATHS[c.page === 'lost' ? 'home' : c.page]}`
+      : `${c.root}${PATHS[c.page === 'lost' ? 'home' : c.page]}?lang=en`;
   const here = (p: PageName) => (p === c.page ? ' aria-current="page"' : '');
   return `<a class="skip" href="${link(c, 'order')}">${t.nav.skip}</a>
 <header class="top"><a class="tag brand" href="${link(c, 'home')}"${here('home')}>${t.brand}</a>${c.page === 'home' ? '<span class="tag now" aria-hidden="true">20°</span>' : ''}
@@ -67,7 +70,10 @@ ${(['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const).map((p) =>
 export function footer(c: Ctx): string {
   const { t } = c;
   return `<footer class="foot"><p class="foot-name">${t.brand}</p><div><p>${t.footer.who}</p><p><a class="line" href="mailto:hello@cone10.example">hello@cone10.example</a></p></div>
-<div><p id="next-firings">${t.footer.next}</p><ol aria-labelledby="next-firings" data-dates>${calendar.slice(0, 3).map((f) => `<li>${t.dateShort(dateOf(f))}</li>`).join('')}</ol></div><p class="foot-note">${t.footer.demo}</p></footer>`;
+<div><p id="next-firings">${t.footer.next}</p><ol aria-labelledby="next-firings" data-dates>${calendar
+    .slice(0, 3)
+    .map((f) => `<li>${t.dateShort(dateOf(f))}</li>`)
+    .join('')}</ol></div><p class="foot-note">${t.footer.demo}</p></footer>`;
 }
 export const nextLine = (c: Ctx) => {
   const f = calendar[0];

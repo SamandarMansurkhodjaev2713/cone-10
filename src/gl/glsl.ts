@@ -19,8 +19,8 @@ float fbm(vec3 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .28 + vnois
 export const HEAT = /* glsl */ `
 vec3 heat(float t){
   vec3 a = vec3(.0), b;
-  b = vec3(.055, .0012, .0);   a = mix(a, b, smoothstep(470., 580., t));
-  b = vec3(.34, .012, .0008);  a = mix(a, b, smoothstep(570., 740., t));
+  b = vec3(.13, .0052, .0004);   a = mix(a, b, smoothstep(470., 580., t));
+  b = vec3(.42, .018, .0010);  a = mix(a, b, smoothstep(570., 740., t));
   b = vec3(1.02, .10, .004);   a = mix(a, b, smoothstep(720., 920., t));
   b = vec3(1.75, .37, .022);   a = mix(a, b, smoothstep(900., 1090., t));
   b = vec3(2.45, .98, .16);    a = mix(a, b, smoothstep(1070., 1290., t));

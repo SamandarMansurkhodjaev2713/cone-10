@@ -47,7 +47,13 @@ export class Stage {
     readonly canvas: HTMLCanvasElement,
     private readonly phone: boolean,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      depth: false,
+      powerPreference: 'high-performance',
+    });
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -69,7 +75,8 @@ export class Stage {
         uExposure: { value: new Vector2(1, 1) },
         uPx: { value: new Vector2(1, 1) },
       },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      vertexShader:
+        'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: /* glsl */ `
       varying vec2 vUv; uniform sampler2D tA, tB; uniform float uMix, uTime, uAspect; uniform vec3 uBackA, uBackB; uniform vec2 uShimmer, uGlow, uExposure, uPx;
       ${NOISE}
@@ -108,9 +115,10 @@ export class Stage {
           float boil = exp(-pow((line - uv.y) / .26, 2.)) * smoothstep(0., .12, m) * smoothstep(1., .88, m);
           vec2 k = (w * vec2(.05, .085) + w2 * vec2(.016, .028)) * boil + d;
           vec3 A = vec3(0.), B = vec3(0.);
-          for (int i = 0; i < 4; i++) { float f = .55 + .30 * float(i); vec2 u = clamp(uv + k * f, .002, .998);
+          float grain = h31(vec3(gl_FragCoord.xy, 7.));
+          for (int i = 0; i < 6; i++) { float f = .55 + .18 * (float(i) + grain); vec2 u = clamp(uv + k * f, .002, .998);
             if (t < .999) A += look(tA, u, uBackA, uGlow.x, uExposure.x); if (t > .001) B += look(tB, u, uBackB, uGlow.y, uExposure.y); }
-          c = mix(A, B, t) * .25;
+          c = mix(A, B, t) / 6.;
         } else c = m < .5 ? look(tA, clamp(uv + d, .001, .999), uBackA, uGlow.x, uExposure.x) : look(tB, clamp(uv + d, .001, .999), uBackB, uGlow.y, uExposure.y);
         c += (h31(vec3(gl_FragCoord.xy, fract(uTime) * 91.)) - .5) * .014;
         gl_FragColor = vec4(c, 1.);
@@ -142,7 +150,8 @@ export class Stage {
     this.renderer.setSize(this.size.x, this.size.y, false);
     this.a.setSize(this.size.x, this.size.y);
     this.b?.setSize(this.size.x, this.size.y);
-    this.quad.material.uniforms['uAspect']!.value = width / height;
+    const aspect = this.quad.material.uniforms['uAspect'];
+    if (aspect) aspect.value = width / height;
   }
 
   get aspect(): number {

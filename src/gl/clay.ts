@@ -26,7 +26,11 @@ export function wallAt(c: Clay, i: number): number {
   const b = Math.min(ROWS - 1, i + 1);
   const ds =
     Math.hypot((c.r[b] ?? 0) - (c.r[a] ?? 0), (c.z[b] ?? 0) - (c.z[a] ?? 0)) / Math.max(1, b - a);
-  return clamp((c.mass[i] ?? 0) / (2 * Math.PI * (c.r[i] ?? 1) * Math.max(ds, 1e-5)), 0.0016, 0.022);
+  return clamp(
+    (c.mass[i] ?? 0) / (2 * Math.PI * (c.r[i] ?? 1) * Math.max(ds, 1e-5)),
+    0.0016,
+    0.022,
+  );
 }
 
 export function throwForm(form: Form): Clay {
@@ -68,7 +72,7 @@ export function throwForm(form: Form): Clay {
     const s = arc(c, i);
     c.groove[i] =
       -0.00055 *
-      (0.6 + 0.4 * Math.sin(s * 61 + form.price)) *
+      (0.5 + 0.34 * Math.sin(s * 61 + form.price) + 0.3 * Math.sin(s * 143 + form.price * 2)) *
       Math.max(0, Math.sin((s / 0.0092) * Math.PI * 2)) *
       smooth(clamp(t * 6, 0, 1)) *
       smooth(clamp((1 - t) * 9, 0, 1));
@@ -95,7 +99,11 @@ function resample(dense: [number, number][], c: Clay): void {
     const s = (i / (ROWS - 1)) * total;
     while (k < dense.length - 1 && (len[k] ?? 0) < s) k++;
     const [a, b] = [dense[k - 1] as [number, number], dense[k] as [number, number]];
-    const t = clamp((s - (len[k - 1] ?? 0)) / Math.max(1e-9, (len[k] ?? 0) - (len[k - 1] ?? 0)), 0, 1);
+    const t = clamp(
+      (s - (len[k - 1] ?? 0)) / Math.max(1e-9, (len[k] ?? 0) - (len[k - 1] ?? 0)),
+      0,
+      1,
+    );
     c.r[i] = a[0] + (b[0] - a[0]) * t;
     c.z[i] = Math.max(0, a[1] + (b[1] - a[1]) * t);
   }
@@ -105,7 +113,12 @@ function resample(dense: [number, number][], c: Clay): void {
 export function lump(to: Clay): Clay {
   const volume = to.mass.reduce((a, b) => a + b, 0) + Math.PI * (to.r[0] ?? 0) ** 2 * 0.007;
   const radius = Math.cbrt(volume / 1.9);
-  const c: Clay = { ...to, r: new Float32Array(ROWS), z: new Float32Array(ROWS), groove: new Float32Array(ROWS) };
+  const c: Clay = {
+    ...to,
+    r: new Float32Array(ROWS),
+    z: new Float32Array(ROWS),
+    groove: new Float32Array(ROWS),
+  };
   for (let i = 0; i < ROWS; i++) {
     const a = (i / (ROWS - 1)) * 1.42;
     c.r[i] = radius * (0.86 + 0.14 * Math.sin(a * 2)) * Math.cos(a) ** 0.62;
@@ -158,18 +171,19 @@ export function pull(c: Clay, row: number, dx: number, dy: number, dt: number): 
   const push = clamp(dx, -most, most) * give;
   const lift = clamp(dy, -most, most) * (dy > 0 ? give : 1);
   const height = c.z[ROWS - 1] ?? 0.1;
-  const up =
-    lift > 0 ? Math.min(lift, LIMIT.hMax - height) : Math.max(lift, LIMIT.hMin - height);
+  const up = lift > 0 ? Math.min(lift, LIMIT.hMax - height) : Math.max(lift, LIMIT.hMin - height);
   for (let i = 0; i < ROWS; i++) {
     const g = Math.exp(-(((i - row) / sigma) ** 2) / 2);
     c.r[i] = clamp((c.r[i] ?? 0) + push * g, LIMIT.rMin, LIMIT.rMax);
-    const carried = i >= row ? 1 : smooth(row === 0 ? 1 : i / row) * 0.5 + (0.5 * i) / Math.max(1, row);
+    const carried =
+      i >= row ? 1 : smooth(row === 0 ? 1 : i / row) * 0.5 + (0.5 * i) / Math.max(1, row);
     c.z[i] = Math.max(0, (c.z[i] ?? 0) + up * carried);
     // Two fingertips: a hollow with a small ridge pushed up beside it.
     const f = (i - row) / 1.7;
     const depth = 0.0011 * Math.exp((-f * f) / 2) - 0.00035 * Math.exp(-((Math.abs(f) - 2.4) ** 2));
     const k = Math.min(1, dt * 9);
-    if (Math.abs(f) < 5) c.groove[i] = (c.groove[i] ?? 0) * (1 - k * Math.exp((-f * f) / 9)) - depth * k;
+    if (Math.abs(f) < 5)
+      c.groove[i] = (c.groove[i] ?? 0) * (1 - k * Math.exp((-f * f) / 9)) - depth * k;
   }
   relax(c, row, 0.22);
 }
@@ -178,9 +192,11 @@ function relax(c: Clay, row: number, strength: number): void {
   for (let i = 1; i < ROWS - 1; i++) {
     const near = Math.exp(-(((i - row) / 16) ** 2)) * strength;
     c.r[i] = (c.r[i] ?? 0) + (((c.r[i - 1] ?? 0) + (c.r[i + 1] ?? 0)) / 2 - (c.r[i] ?? 0)) * near;
-    c.z[i] = (c.z[i] ?? 0) + (((c.z[i - 1] ?? 0) + (c.z[i + 1] ?? 0)) / 2 - (c.z[i] ?? 0)) * near * 0.6;
+    c.z[i] =
+      (c.z[i] ?? 0) + (((c.z[i - 1] ?? 0) + (c.z[i + 1] ?? 0)) / 2 - (c.z[i] ?? 0)) * near * 0.6;
   }
-  c.r[ROWS - 1] = (c.r[ROWS - 1] ?? 0) * 0.96 + (2 * (c.r[ROWS - 2] ?? 0) - (c.r[ROWS - 3] ?? 0)) * 0.04;
+  c.r[ROWS - 1] =
+    (c.r[ROWS - 1] ?? 0) * 0.96 + (2 * (c.r[ROWS - 2] ?? 0) - (c.r[ROWS - 3] ?? 0)) * 0.04;
   c.z[0] = 0;
   for (let i = 1; i < ROWS; i++) {
     const below = c.z[i - 1] ?? 0;
@@ -194,7 +210,8 @@ function relax(c: Clay, row: number, strength: number): void {
 /** What the clay does by itself between touches: a thin rim sways, sinks and flares. Returns true while moving. */
 export function settle(c: Clay, dt: number, spinning: number): boolean {
   let weak = 0;
-  for (let i = 40; i < ROWS; i++) weak = Math.max(weak, clamp((SOFT - wallAt(c, i)) / (SOFT - THIN), 0, 1));
+  for (let i = 40; i < ROWS; i++)
+    weak = Math.max(weak, clamp((SOFT - wallAt(c, i)) / (SOFT - THIN), 0, 1));
   const target = weak * spinning;
   c.shake += (target - c.shake) * Math.min(1, dt * (target > c.shake ? 2.2 : 1.4));
   if (c.shake < 0.004 && target === 0) {

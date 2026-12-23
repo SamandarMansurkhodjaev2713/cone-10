@@ -1,4 +1,12 @@
-import { DataTexture, FloatType, HalfFloatType, DataUtils, LinearFilter, NearestFilter, RGBAFormat } from 'three';
+import {
+  DataTexture,
+  FloatType,
+  HalfFloatType,
+  DataUtils,
+  LinearFilter,
+  NearestFilter,
+  RGBAFormat,
+} from 'three';
 import { type Clay, ROWS, wallAt } from './clay';
 
 /** Samples across the section: up the outside, over the lip, down the inside, to the middle of the floor. */
@@ -104,7 +112,8 @@ export function writePath(c: Clay, out: PathTextures): void {
   let walked = 0;
   for (let i = 0; i < PATH; i++) {
     const p = (k: number, n: 0 | 1) => pts[Math.min(PATH - 1, Math.max(0, k)) * 2 + n] ?? 0;
-    const sk = (k: number) => DataUtils.fromHalfFloat(skin[Math.min(PATH - 1, Math.max(0, k)) * 4] ?? 0);
+    const sk = (k: number) =>
+      DataUtils.fromHalfFloat(skin[Math.min(PATH - 1, Math.max(0, k)) * 4] ?? 0);
     const step = Math.hypot(p(i, 0) - p(i - 1, 0), p(i, 1) - p(i - 1, 1));
     walked += step;
     const span = 5;

@@ -1,0 +1,190 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, test } from '@playwright/test';
+
+const PAGES = ['', 'forms/', 'glazes/', 'kiln/', 'unloaded/', 'order/', '404.html'];
+const SIZES = [
+  [1920, 1080],
+  [1440, 900],
+  [1280, 720],
+  [1200, 550],
+  [768, 1024],
+  [390, 844],
+  [360, 740],
+  [320, 640],
+] as const;
+
+test.use({ locale: 'en-US' });
+
+const errors = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => {
+  const list: string[] = [];
+  errors.set(page, list);
+  page.on('console', (m) => m.type() === 'error' && list.push(m.text()));
+  page.on('pageerror', (e) => list.push(e.message));
+});
+test.afterEach(({ page }) => {
+  expect(errors.get(page)).toEqual([]);
+});
+
+/** Scrolls so that a scene is held on screen. */
+const hold = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    const s = document.getElementById(id);
+    const high = document.querySelector<HTMLElement>('.stage')?.offsetHeight ?? innerHeight;
+    if (s) scrollTo({ top: s.offsetTop + (s.offsetHeight - high) / 2, behavior: 'instant' });
+  }, id);
+
+test('from the clay to a reserved place, by mouse', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('h1')).toBeVisible();
+  await hold(page, 'form');
+  await page.locator('input[name="kind"][value="bowl"]').check({ force: true });
+  await expect(page.locator('[data-price]')).toHaveText('€85');
+  await hold(page, 'place');
+  await page.locator('[data-plan] button:not([data-taken])').first().click();
+  await expect(page.locator('[data-says]')).toContainText('yours');
+  await hold(page, 'glaze');
+  await page.locator('input[name="glaze"][value="shino"]').check({ force: true });
+  await hold(page, 'open');
+  await page.locator('#open .glazed').click();
+  await expect(page).toHaveURL(/order\/$/);
+  await expect(page.locator('#o-kind')).toHaveValue('bowl');
+  await expect(page.locator('#o-glaze')).toHaveValue('shino');
+  await expect(page.locator('#o-place')).not.toHaveValue('');
+  await page.locator('#o-name').fill('Ada');
+  await page.locator('#o-email').fill('ada@example.com');
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('.done h2')).toContainText('Your bowl is on shelf');
+});
+
+test('the same way with the keyboard alone', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit leaves links out of the tab order by default');
+  await page.goto('./#place');
+  await page.locator('[data-plan] button[tabindex="0"]').focus();
+  for (let i = 0; i < 42; i++) {
+    const free = await page.evaluate(() => !document.activeElement?.hasAttribute('data-taken'));
+    if (free) break;
+    await page.keyboard.press(i % 7 === 6 ? 'ArrowUp' : i % 14 < 7 ? 'ArrowRight' : 'ArrowLeft');
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-plan] [aria-pressed="true"]')).toHaveCount(1);
+  await page.goto('order/');
+  await page.locator('#o-name').focus();
+  await page.keyboard.type('Ada');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('ada@example.com');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.done')).toBeFocused();
+});
+
+test('the form says what is missing, and what happens when a place is taken', async ({ page }) => {
+  await page.goto('order/');
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('#o-place-e')).toHaveText('Choose a place in the kiln first.');
+  await expect(page.locator('#o-email-e')).not.toBeEmpty();
+  await expect(page.locator('#o-place')).toBeFocused();
+  await page.locator('#o-place').selectOption({ index: 1 });
+  await page.locator('#o-name').fill('Ada');
+  await page.locator('#o-email').fill('ada@example.com');
+  await page.locator('summary').click();
+  await page.locator('#d-race').check();
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('.near button')).toHaveCount(2);
+  await page.locator('.near button').first().click();
+  await page.locator('#d-full').check();
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('.full')).toContainText('This load is full');
+  await page.locator('.full button').click();
+  await expect(page.locator('#o-firing')).toHaveValue('1');
+});
+
+test('menu: opens, holds the focus, closes with Escape', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('.spy').click();
+  await expect(page.locator('#menu nav a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.spy')).toBeFocused();
+  await expect(page.locator('#menu')).toBeHidden();
+});
+
+test('languages: links win, the choice is kept', async ({ page }) => {
+  await page.goto('kiln/');
+  await page.locator('.spy').click();
+  await page.locator('.menu-foot a').click();
+  await expect(page).toHaveURL(/ru\/kiln\/$/);
+  await expect(page.locator('h1')).toHaveText('Печь');
+});
+
+test.describe('a Russian browser', () => {
+  test.use({ locale: 'ru-RU' });
+  test('is taken to /ru/ on its first visit only', async ({ page }) => {
+    await page.goto('./');
+    await expect(page).toHaveURL(/\/ru\/$/);
+    await page.goto('./?lang=en');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.goto('./');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
+
+test('storage forbidden: the way to the order still works', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const k of ['localStorage', 'sessionStorage'])
+      Object.defineProperty(window, k, {
+        get() {
+          throw new DOMException('denied', 'SecurityError');
+        },
+      });
+  });
+  await page.goto('order/');
+  await page.locator('#o-place').selectOption({ index: 1 });
+  await page.locator('#o-name').fill('Ada');
+  await page.locator('#o-email').fill('ada@example.com');
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('.done h2')).toBeVisible();
+});
+
+test('without WebGL the stills and every word are there', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto('./');
+  await expect(page.locator('html')).not.toHaveClass(/gl/);
+  await expect(page.locator('.still-clay')).toBeVisible();
+  await expect(page.locator('#cooling dl')).toBeVisible();
+  await page.locator('#place [data-plan] button:not([data-taken])').first().click();
+  await expect(page.locator('[data-says]')).toContainText('yours');
+});
+
+test('reduced motion keeps the order of things', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await hold(page, 'cone');
+  await expect(page.locator('#cone h2')).toBeInViewport();
+});
+
+test('without JavaScript the text and the dates are in the page', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(baseURL ?? '');
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('[data-days]')).toHaveText(/^\d+$/);
+  await expect(page.locator('#clay .glazed')).toBeVisible();
+  await context.close();
+});
+
+for (const path of PAGES)
+  for (const lang of path === '404.html' ? [''] : ['', 'ru/'])
+    test(`axe and sideways scroll: /${lang}${path}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(`${lang}${path}`);
+      const found = await new AxeBuilder({ page }).analyze();
+      expect(found.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ') ?? ''}`)).toEqual(
+        [],
+      );
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        expect(over, `${width}×${height}`).toBeLessThanOrEqual(0);
+      }
+    });

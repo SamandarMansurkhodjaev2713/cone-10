@@ -11,7 +11,16 @@ import { Pot, potGeometry } from './pot';
 import { Room } from './room';
 import { Stage, type View } from './stage';
 
-export const STOPS = ['clay', 'form', 'place', 'quartz', 'glaze', 'cone', 'cooling', 'open'] as const;
+export const STOPS = [
+  'clay',
+  'form',
+  'place',
+  'quartz',
+  'glaze',
+  'cone',
+  'cooling',
+  'open',
+] as const;
 export type Stop = (typeof STOPS)[number];
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -75,7 +84,15 @@ export class Journey {
 
   static async open(
     canvas: HTMLCanvasElement,
-    o: { phone: boolean; quiet: boolean; font: string; models: string; intro: boolean; sound: Sound; onReady: (j: Journey) => void },
+    o: {
+      phone: boolean;
+      quiet: boolean;
+      font: string;
+      models: string;
+      intro: boolean;
+      sound: Sound;
+      onReady: (j: Journey) => void;
+    },
   ): Promise<Journey> {
     const j = new Journey(canvas, o);
     j.size();
@@ -83,6 +100,7 @@ export class Journey {
     o.onReady(j);
     await j.kiln.load(`${o.models}kiln.bin`);
     j.kiln.seat(firing(), j.place);
+    await j.kiln.warm(j.stage.renderer);
     j.ready = true;
     j.wake();
     return j;
@@ -90,7 +108,13 @@ export class Journey {
 
   private constructor(
     canvas: HTMLCanvasElement,
-    private readonly o: { phone: boolean; quiet: boolean; font: string; intro: boolean; sound: Sound },
+    private readonly o: {
+      phone: boolean;
+      quiet: boolean;
+      font: string;
+      intro: boolean;
+      sound: Sound;
+    },
   ) {
     this.phone = o.phone;
     this.quiet = o.quiet;
@@ -109,6 +133,7 @@ export class Journey {
       p.u.uRust.value = [0.2, 0.75, 0.1][i] ?? 0;
       p.u.uTurn.value = 0.6 + i * 2.2;
     });
+    this.mine.material.envMap = env;
     this.kiln.scene.add(this.mine.root);
     this.digits = new Digits(o.font);
     this.kiln.scene.add(this.digits.mesh);
@@ -205,7 +230,9 @@ export class Journey {
   /** Screen point → radius and height on the pot's silhouette plane, in metres. */
   private onClay(x: number, y: number): { r: number; y: number; side: number } {
     const cam = this.room.camera;
-    const ndc = new Vector3((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5).unproject(cam);
+    const ndc = new Vector3((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5).unproject(
+      cam,
+    );
     const dir = ndc.sub(cam.position);
     const t = -cam.position.z / dir.z;
     const p = cam.position.clone().addScaledVector(dir, t);
@@ -219,14 +246,22 @@ export class Journey {
     const p = this.onClay(x, y);
     const c = this.shown;
     const row = rowAt(c, p.y, p.r);
-    return p.y > -0.008 - slack && p.y < (c.z[ROWS - 1] ?? 0) + slack && p.r < (c.r[row] ?? 0) + slack;
+    return (
+      p.y > -0.008 - slack && p.y < (c.z[ROWS - 1] ?? 0) + slack && p.r < (c.r[row] ?? 0) + slack
+    );
   }
   grab(x: number, y: number): boolean {
     if (!this.touches(x, y, this.phone ? 0.03 : 0.012)) return false;
     this.finishIntro();
     const p = this.onClay(x, y);
     const row = Math.max(5, rowAt(this.shown, p.y, p.r));
-    this.hand = { row, x: p.r, y: p.y, r0: p.r - (this.shown.r[row] ?? 0), z0: p.y - (this.shown.z[row] ?? 0) };
+    this.hand = {
+      row,
+      x: p.r,
+      y: p.y,
+      r0: p.r - (this.shown.r[row] ?? 0),
+      z0: p.y - (this.shown.z[row] ?? 0),
+    };
     this.wake();
     return true;
   }
@@ -289,8 +324,13 @@ export class Journey {
     let d = Infinity;
     for (let id = 0; id < 42; id++) {
       const p = placeAt(id);
-      const q = p.clone().setY(p.y + 0.05).project(this.kiln.camera);
-      const e = placeAt(id).setX(p.x + 0.076).project(this.kiln.camera);
+      const q = p
+        .clone()
+        .setY(p.y + 0.05)
+        .project(this.kiln.camera);
+      const e = placeAt(id)
+        .setX(p.x + 0.076)
+        .project(this.kiln.camera);
       const k = Math.max(12, ((e.x - q.x) * this.width) / 2);
       const n = Math.hypot(((q.x + 1) / 2) * this.width - x, ((1 - q.y) / 2) * this.height - y) / k;
       if (n < 1.15 && n < d) {
@@ -313,6 +353,16 @@ export class Journey {
       const v = p.root.position.clone().project(this.room.camera);
       return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
     });
+  }
+
+  /** The lip of the visitor's own piece on screen, while it stands among the others. */
+  tip(): { x: number; y: number } {
+    const r = this.mine.root;
+    const v = r.position
+      .clone()
+      .setY(r.position.y + this.mine.path.height * r.scale.y)
+      .project(this.kiln.camera);
+    return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
   }
 
   // ---- time --------------------------------------------------------------------------------
@@ -424,8 +474,19 @@ export class Journey {
       sy: lerp(a.sy, b.sy, t),
     };
   }
-  private look(target: Vector3, distance: number, rise: number, side: number, sx: number, sy: number): Frame {
-    const p = new Vector3(Math.sin(side) * Math.cos(rise), Math.sin(rise), Math.cos(side) * Math.cos(rise));
+  private look(
+    target: Vector3,
+    distance: number,
+    rise: number,
+    side: number,
+    sx: number,
+    sy: number,
+  ): Frame {
+    const p = new Vector3(
+      Math.sin(side) * Math.cos(rise),
+      Math.sin(rise),
+      Math.cos(side) * Math.cos(rise),
+    );
     return { p: p.multiplyScalar(distance).add(target), t: target, sx, sy };
   }
 
@@ -439,11 +500,26 @@ export class Journey {
     if (at > 2.5) {
       const gap = this.gap;
       const span = ph ? w : gap * 2 + w;
-      const d = Math.max(h / (ph ? 0.3 : 0.36), span / (aspect * (ph ? 0.62 : 0.8)), 0.2) / (2 * TAN);
-      return this.look(new Vector3(0, h * 0.5, 0), d + 0.06, 0.2, 0, 0, ph ? 0.1 : -0.12);
+      const d =
+        Math.max(h / (ph ? 0.3 : 0.32), span / (aspect * (ph ? 0.62 : 0.8)), 0.2) / (2 * TAN);
+      return this.look(new Vector3(0, h * 0.5, 0), d + 0.06, 0.2, 0, 0, ph ? 0.1 : -0.34);
     }
-    const hero = this.look(new Vector3(0, h * 0.45, 0), size(ph ? 0.27 : 0.42, ph ? 0.6 : 0.34) + 0.05, 0.235, 0, ph ? 0 : 0.4, ph ? -0.27 : -0.12);
-    const form = this.look(new Vector3(0, h * 0.45, 0), size(ph ? 0.3 : 0.5, ph ? 0.62 : 0.42) + 0.05, 0.2, 0, ph ? 0 : -0.36, ph ? 0.1 : -0.1);
+    const hero = this.look(
+      new Vector3(0, h * 0.45, 0),
+      size(ph ? 0.27 : 0.42, ph ? 0.6 : 0.34) + 0.05,
+      0.235,
+      0,
+      ph ? 0 : 0.44,
+      ph ? -0.27 : -0.14,
+    );
+    const form = this.look(
+      new Vector3(0, h * 0.45, 0),
+      size(ph ? 0.3 : 0.5, ph ? 0.62 : 0.42) + 0.05,
+      0.2,
+      0,
+      ph ? 0 : -0.36,
+      ph ? 0.1 : -0.1,
+    );
     return this.blend(hero, form, ease(0, 1, at));
   }
   private get gap(): number {
@@ -465,17 +541,48 @@ export class Journey {
         : { p: new Vector3(0.12, 0.86, d), t: new Vector3(0.02, 0.62, -0.2), sx: -0.35, sy: 0 };
     };
     const near = (fh: number, fw: number, sx: number, sy: number, side: number): Frame =>
-      this.look(new Vector3(spot.x, spot.y + h * 0.5, spot.z), Math.max(h / fh, w / (aspect * fw), 0.24) / (2 * TAN) + 0.04, 0.1, side, sx, sy);
-    const quartz = near(ph ? 0.24 : 0.4, ph ? 0.5 : 0.3, 0, ph ? 0.06 : -0.16, spot.x > 0 ? -0.1 : 0.1);
+      this.look(
+        new Vector3(spot.x, spot.y + h * 0.5, spot.z),
+        Math.max(h / fh, w / (aspect * fw), 0.24) / (2 * TAN) + 0.04,
+        0.1,
+        side,
+        sx,
+        sy,
+      );
+    const quartz = near(
+      ph ? 0.24 : 0.4,
+      ph ? 0.5 : 0.3,
+      0,
+      ph ? 0.06 : -0.16,
+      spot.x > 0 ? -0.1 : 0.1,
+    );
     const cones = (): Frame => {
       const frame = ph ? 0.15 / aspect : 0.19;
-      return this.look(new Vector3(0.294, 0.566, -0.21), frame / (2 * TAN), 0.13, -0.16, ph ? 0 : 0.36, ph ? 0.0 : -0.2);
+      return this.look(
+        new Vector3(0.294, 0.566, -0.21),
+        frame / (2 * TAN),
+        0.13,
+        -0.16,
+        ph ? 0 : 0.36,
+        ph ? 0.0 : -0.2,
+      );
     };
     const shut = (): Frame => {
       const frame = ph ? 0.72 / aspect : 1.02;
-      return { p: new Vector3(0.05, 1.08, 0.3 + frame / (2 * TAN)), t: new Vector3(0, 0.99, 0.2), sx: ph ? 0 : -0.36, sy: ph ? 0.36 : 0.05 };
+      return {
+        p: new Vector3(0.05, 1.08, 0.3 + frame / (2 * TAN)),
+        t: new Vector3(0, 0.99, 0.2),
+        sx: ph ? 0 : -0.36,
+        sy: ph ? 0.36 : 0.05,
+      };
     };
-    const open = near(ph ? 0.2 : 0.42, ph ? 0.4 : 0.26, ph ? 0 : 0.4, ph ? 0.36 : -0.14, spot.x > 0 ? -0.16 : 0.16);
+    const open = near(
+      ph ? 0.2 : 0.42,
+      ph ? 0.4 : 0.26,
+      ph ? 0 : 0.4,
+      ph ? 0.36 : -0.14,
+      spot.x > 0 ? -0.16 : 0.16,
+    );
     if (at <= 3) return this.blend(wide(), quartz, ease(0.05, 0.95, at - 2));
     if (at < 4) {
       const f = this.blend(quartz, quartz, 0);
@@ -498,13 +605,13 @@ export class Journey {
       case 2:
         return f === 0 ? 60 : lerp(60, 565, e);
       case 3:
-        return f === 0 ? lerp(565, 590, hold) : lerp(590, 1060, ease(0, 0.6, f));
+        return f === 0 ? lerp(565, 581, hold) : lerp(581, 1060, ease(0, 0.6, f));
       case 4:
         return f === 0 ? 1060 : lerp(1060, 1236, ease(0.35, 1, f));
       case 5:
-        return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 640, e);
+        return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 780, e);
       case 6:
-        return f === 0 ? lerp(640, 420, hold) : lerp(420, 20, ease(0, 0.75, f));
+        return f === 0 ? lerp(780, 640, hold) : lerp(640, 20, ease(0, 0.7, f));
       default:
         return 20;
     }
@@ -580,14 +687,22 @@ export class Journey {
     m.root.position.set(spot.x, spot.y + 0.0006 + lower * 0.05, spot.z + lower * 0.12);
     const u = m.u;
     u.uTurn.value = 0.9;
-    u.uWet.value = glazed ? 0 : 0.3 * (1 - ease(1.9, 2.4, at));
+    u.uWet.value = glazed ? 0 : 0.75 * (1 - ease(1.9, 2.4, at));
     u.uFired.value = glazed ? 2 : ease(500, 900, heat);
     u.uGlazed.value = glazed;
-    u.uHeat.value = heat - 34;
+    u.uHeat.value = heat + 8;
+    m.material.envMapIntensity = this.kiln.indoors;
     u.uCrackle.value = ease(6.3, 7, at);
     u.uTime.value = this.time;
-    const day = at < 4 ? 1 - ease(2.1, 2.75, at) : at < 5.2 ? 0 : at < 6 ? 0.72 * ease(5.3, 5.8, at) : lerp(0.72, 1, ease(6.2, 6.8, at));
-    const shut = at < 5.2 ? 0 : at < 6 ? ease(5.32, 5.86, at) : 1 - ease(6.04, 6.62, at);
+    const day =
+      at < 4
+        ? (1 - 0.9 * ease(2.1, 2.75, at)) * (1 - ease(3.05, 3.3, at))
+        : at < 5.2
+          ? 0
+          : at < 6
+            ? 0.62 * ease(5.55, 5.9, at)
+            : lerp(0.62, 1, ease(6.2, 6.8, at));
+    const shut = at < 5.2 ? 0 : at < 6 ? ease(5.4, 5.9, at) : 1 - ease(6.04, 6.62, at);
     this.kiln.after = at > 5;
     this.kiln.update({
       heat,
@@ -625,15 +740,30 @@ export class Journey {
       const wide = frame * aspect * (this.phone ? 0.9 : 0.74);
       const height = Math.min(wide / this.digits.span, frame * 0.72);
       const x = cam.position.x + ((spot.x - cam.position.x) * d) / (cam.position.z - spot.z);
-      this.digits.place(cam, new Vector3(x, spot.y + 0.004 + Math.max(0, h - height * 0.62) * (this.phone ? 1 : 0.2), z), height, ink, show);
+      this.digits.place(
+        cam,
+        new Vector3(x, spot.y + 0.004 + Math.max(0, h - height * 0.62) * (this.phone ? 1 : 0.2), z),
+        height,
+        ink,
+        show,
+      );
       return;
     }
     const show = ease(4.84, 4.97, at) * (1 - ease(5.03, 5.18, at));
-    const z = -0.246;
+    const z = -0.2385;
     const d = cam.position.z - z;
     const frame = d * 2 * TAN;
-    const height = Math.min((frame * aspect * (this.phone ? 0.86 : 0.62)) / this.digits.span, frame * 0.6);
-    const x = this.phone ? 0.294 : 0.294 - frame * aspect * 0.3;
-    this.digits.place(cam, new Vector3(x, 0.5325 + (this.phone ? frame * 0.12 : 0.002), z), height, ink, show);
+    const height = Math.min(
+      (frame * aspect * (this.phone ? 0.86 : 0.56)) / this.digits.span,
+      frame * 0.6,
+    );
+    const x = this.phone ? 0.294 : 0.294 - frame * aspect * 0.34;
+    this.digits.place(
+      cam,
+      new Vector3(x, 0.5325 + frame * (this.phone ? 0.12 : 0.15), z),
+      height,
+      ink,
+      show,
+    );
   }
 }

@@ -52,13 +52,19 @@ function restore(): Piece {
     if (isKind(o['kind'])) fresh.kind = o['kind'];
     if (isGlaze(o['glaze'])) fresh.glaze = o['glaze'];
     fresh.clay = throwForm(formOf(fresh.kind));
-    const [r, z, mass, groove] = [unpack(o['r'], 1e6), unpack(o['z'], 1e6), unpack(o['m'], 1e11), unpack(o['g'], 1e7)];
+    const [r, z, mass, groove] = [
+      unpack(o['r'], 1e6),
+      unpack(o['z'], 1e6),
+      unpack(o['m'], 1e11),
+      unpack(o['g'], 1e7),
+    ];
     if (o['touched'] === true && r && z && mass && groove) {
       fresh.clay = { r, z, mass, groove, shake: 0 };
       fresh.touched = true;
     }
     if (o['firing'] === 1 || o['firing'] === 2 || o['firing'] === 3) fresh.firing = o['firing'];
-    if (typeof o['place'] === 'number' && o['place'] >= 0 && o['place'] < PLACES) fresh.place = Math.floor(o['place']);
+    if (typeof o['place'] === 'number' && o['place'] >= 0 && o['place'] < PLACES)
+      fresh.place = Math.floor(o['place']);
   } catch {
     return fresh;
   }
@@ -87,7 +93,12 @@ export function keep(): void {
       firing: piece.firing,
       place: piece.place,
       touched: piece.touched,
-      ...(piece.touched && { r: pack(c.r, 1e6), z: pack(c.z, 1e6), m: pack(c.mass, 1e11), g: pack(c.groove, 1e7) }),
+      ...(piece.touched && {
+        r: pack(c.r, 1e6),
+        z: pack(c.z, 1e6),
+        m: pack(c.mass, 1e11),
+        g: pack(c.groove, 1e7),
+      }),
     }),
   );
 }

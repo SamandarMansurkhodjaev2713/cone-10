@@ -12,18 +12,18 @@
 
 ## Shots, desktop
 
-| # | Scene | Frame |
-|---|---|---|
-| 1 | 20° Clay | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge |
-| 2 | Hands | Same wheel, closer, pot left. A pale board on the right holds eight forms |
-| 3 | Haze | A front of hot air climbs the frame, the kiln shows through |
-| 4 | Loading | Whole chamber, daylight from the open door. Free places carry a green tile |
-| 5 | 573° | Lens goes in to the visitor's pot. Daylight dies, dull red begins |
-| 6 | 1060° | The number turns from straw to soot as the wall outshines it |
-| 7 | Glaze | Cold table, three outcomes of one bucket, glaze climbs down from the lip |
-| 8 | 1285° | White-orange chamber, then the cones at 6 cm |
-| 9 | Shut | Lens backs out, the door swings to, the plug is out and the spyhole glows |
-| 10 | Open | Door, cold light, colours nobody has seen yet. The visitor's piece in front, days left beside it |
+| #   | Scene    | Frame                                                                                                                   |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1   | 20° Clay | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge |
+| 2   | Hands    | Same wheel, closer, pot left. A pale board on the right holds eight forms                                               |
+| 3   | Haze     | A front of hot air climbs the frame, the kiln shows through                                                             |
+| 4   | Loading  | Whole chamber, daylight from the open door. Free places carry a green tile                                              |
+| 5   | 573°     | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                       |
+| 6   | 1060°    | The number turns from straw to soot as the wall outshines it                                                            |
+| 7   | Glaze    | Cold table, three outcomes of one bucket, glaze climbs down from the lip                                                |
+| 8   | 1285°    | White-orange chamber, then the cones at 6 cm                                                                            |
+| 9   | Shut     | Lens backs out, the door swings to, the plug is out and the spyhole glows                                               |
+| 10  | Open     | Door, cold light, colours nobody has seen yet. The visitor's piece in front, days left beside it                        |
 
 ## Shots, phone
 

@@ -1,9 +1,11 @@
 {
-  "name": "site",
+  "name": "cone-10",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
@@ -13,9 +15,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "playwright test",
-    "check": "npm run types && npm run lint && npm run format:check && npm run build && npm run test"
+    "check": "npm run types && npm run lint && npm run format:check && npm run build && npm run test",
+    "pack": "node scripts/pack-kiln.mjs",
+    "stills": "node scripts/stills.mjs"
   },
-  "dependencies": { "gsap": "3.15.1", "three": "0.188.0" },
+  "dependencies": {
+    "three": "0.188.0",
+    "meshoptimizer": "1.1.1"
+  },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",

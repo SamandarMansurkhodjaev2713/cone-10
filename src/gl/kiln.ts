@@ -16,6 +16,8 @@ import {
   type Texture,
   Vector3,
   type IUniform,
+  type MeshPhysicalMaterial,
+  type WebGLRenderer,
 } from 'three';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { columnOf, type Firing, isBack, PLACES, shelfOf } from '../state/calendar';
@@ -36,19 +38,31 @@ interface Part {
   i: [number, number];
 }
 
-const PAINT: Record<string, { colour: string; rough: number; metal?: number; offset: number }> = {
-  brick: { colour: '#d5b995', rough: 0.9, offset: 0 },
-  mortar: { colour: '#8a7a66', rough: 0.95, offset: 42 },
+interface Paint {
+  colour: string;
+  rough: number;
+  metal?: number;
+  /** How far this material lags behind the air of the kiln, degrees. */
+  offset: number;
+}
+const BRICK: Paint = { colour: '#d5b995', rough: 0.9, offset: 0 };
+const PAINT: Record<string, Paint> = {
+  brick: BRICK,
+  mortar: { colour: '#8a7a66', rough: 0.95, offset: 30 },
   steel: { colour: '#33383a', rough: 0.42, metal: 0.8, offset: -900 },
-  shelf: { colour: '#c2bbae', rough: 0.85, offset: -52 },
-  prop: { colour: '#c9b89c', rough: 0.9, offset: -44 },
-  pad: { colour: '#b0946f', rough: 0.9, offset: -30 },
-  cone: { colour: '#e9e0cc', rough: 0.8, offset: 26 },
+  shelf: { colour: '#c2bbae', rough: 0.85, offset: -78 },
+  prop: { colour: '#c9b89c', rough: 0.9, offset: -66 },
+  pad: { colour: '#b0946f', rough: 0.9, offset: -96 },
+  cone: { colour: '#e9e0cc', rough: 0.8, offset: -118 },
   tile: { colour: '#7fb79c', rough: 0.4, offset: -40 },
 };
 
 export const placeAt = (id: number): Vector3 =>
-  new Vector3((columnOf(id) - 3) * 0.152, 0.13 + (shelfOf(id) - 1) * 0.4, isBack(id) ? -0.6 : -0.32);
+  new Vector3(
+    (columnOf(id) - 3) * 0.152,
+    0.13 + (shelfOf(id) - 1) * 0.4,
+    isBack(id) ? -0.6 : -0.32,
+  );
 
 /** How much a piece shrinks to share a shelf with six others. */
 export const fit = (belly: number, height: number) => Math.min(1, 0.071 / belly, 0.235 / height);
@@ -61,10 +75,19 @@ export class Kiln {
   readonly door = new Group();
   private plug: Mesh | null = null;
   private readonly cones: { mesh: Mesh; bend: IUniform<number> }[] = [];
-  private readonly guests: { mesh: InstancedMesh; u: CeramicUniforms; kind: Kind; height: number; belly: number }[] = [];
+  private readonly guests: {
+    mesh: InstancedMesh;
+    material: MeshPhysicalMaterial;
+    u: CeramicUniforms;
+    kind: Kind;
+    height: number;
+    belly: number;
+  }[] = [];
   private readonly seats: { mesh: InstancedMesh; slot: number; matrix: Matrix4; id: number }[] = [];
   private readonly tiles: InstancedMesh;
   private readonly sun = new DirectionalLight(0xf3f7ff, 3.1);
+  /** 1 while the door is closed: no daylight gets in, some glow gets out. */
+  private readonly shut: IUniform<number> = { value: 0 };
   private hidden = -1;
   /** The front middle prop dissolves while the lens is closer than it is. */
   private readonly prop: IUniform<number> = { value: 0 };
@@ -81,15 +104,29 @@ export class Kiln {
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.004;
     this.sun.shadow.radius = 4;
-    Object.assign(this.sun.shadow.camera, { left: -1.25, right: 1.25, top: 1.15, bottom: -1.05, near: 0.6, far: 4.4 });
+    Object.assign(this.sun.shadow.camera, {
+      left: -1.25,
+      right: 1.25,
+      top: 1.15,
+      bottom: -1.05,
+      near: 0.6,
+      far: 4.4,
+    });
     this.scene.add(this.sun, this.sun.target, this.door);
-    this.tiles = new InstancedMesh(new CylinderGeometry(0.049, 0.051, 0.005, 40), this.paint('tile', 'in'), PLACES);
+    this.tiles = new InstancedMesh(
+      new CylinderGeometry(0.049, 0.051, 0.005, 40),
+      this.paint('tile', 'in'),
+      PLACES,
+    );
     this.tiles.receiveShadow = true;
     this.scene.add(this.tiles);
   }
 
   async load(url: string): Promise<void> {
-    const [file] = await Promise.all([fetch(url).then((r) => r.arrayBuffer()), MeshoptDecoder.ready]);
+    const [file] = await Promise.all([
+      fetch(url).then((r) => r.arrayBuffer()),
+      MeshoptDecoder.ready,
+    ]);
     const size = new Uint32Array(file, 0, 1)[0] ?? 0;
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))) as {
       range: number;
@@ -101,9 +138,19 @@ export class Kiln {
 
   private add(part: Part, body: Uint8Array, range: number): void {
     const raw = new Uint8Array(part.vertices * part.stride);
-    MeshoptDecoder.decodeVertexBuffer(raw, part.vertices, part.stride, body.subarray(part.v[0], part.v[0] + part.v[1]));
+    MeshoptDecoder.decodeVertexBuffer(
+      raw,
+      part.vertices,
+      part.stride,
+      body.subarray(part.v[0], part.v[0] + part.v[1]),
+    );
     const index = new Uint8Array(part.indices * 4);
-    MeshoptDecoder.decodeIndexBuffer(index, part.indices, 4, body.subarray(part.i[0], part.i[0] + part.i[1]));
+    MeshoptDecoder.decodeIndexBuffer(
+      index,
+      part.indices,
+      4,
+      body.subarray(part.i[0], part.i[0] + part.i[1]),
+    );
     const short = new Int16Array(raw.buffer);
     const small = new Int8Array(raw.buffer);
     const pos = new Int16Array(part.vertices * 4);
@@ -115,7 +162,8 @@ export class Kiln {
       for (let k = 0; k < 3; k++) {
         pos[i * 4 + k] = short[b / 2 + k] ?? 0;
         nor[i * 4 + k] = small[b + 8 + k] ?? 0;
-        if (bent) bent[i * 3 + k] = (short[b / 2 + 8 + k] ?? 0) / 32767;
+        // Morph targets in glTF are offsets, so the bent cone is the straight one plus this.
+        if (bent) bent[i * 3 + k] = ((short[b / 2 + k] ?? 0) + (short[b / 2 + 8 + k] ?? 0)) / 32767;
       }
       tone.set(raw.subarray(b + 12, b + 16), i * 4);
     }
@@ -133,7 +181,12 @@ export class Kiln {
       g.setAttribute('aBent', target.getAttribute('position'));
       g.setAttribute('aBentN', target.getAttribute('normal'));
     }
-    const where = part.name.startsWith('door') || part.name === 'plug' ? 'door' : part.name === 'face' ? 'face' : 'in';
+    const where =
+      part.name.startsWith('door') || part.name === 'plug'
+        ? 'door'
+        : part.name === 'face'
+          ? 'face'
+          : 'in';
     const mesh = new Mesh(g, this.paint(part.material, where, bent ? bend : undefined));
     mesh.scale.setScalar(range);
     mesh.castShadow = part.name !== 'mortar' && part.name !== 'walls' && part.name !== 'burners';
@@ -151,12 +204,21 @@ export class Kiln {
     if (bent) this.cones.push({ mesh, bend });
   }
 
-  private paint(name: string, where: 'in' | 'face' | 'door', bend?: IUniform<number>): MeshStandardMaterial {
-    const p = PAINT[name] ?? PAINT['brick']!;
-    const m = new MeshStandardMaterial({ color: new Color(p.colour), roughness: p.rough, metalness: p.metal ?? 0 });
+  private paint(
+    name: string,
+    where: 'in' | 'face' | 'door',
+    bend?: IUniform<number>,
+  ): MeshStandardMaterial {
+    const p = PAINT[name] ?? BRICK;
+    const m = new MeshStandardMaterial({
+      color: new Color(p.colour),
+      roughness: p.rough,
+      metalness: p.metal ?? 0,
+    });
     const tile = name === 'tile';
     const prop = name === 'prop';
-    m.customProgramCacheKey = () => `kiln-${where}-${bend ? 'bend' : tile ? 'tile' : prop ? 'prop' : 'still'}`;
+    m.customProgramCacheKey = () =>
+      `kiln-${where}-${bend ? 'bend' : tile ? 'tile' : prop ? 'prop' : 'still'}`;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         uHeat: this.heat,
@@ -164,6 +226,7 @@ export class Kiln {
         uOffset: { value: p.offset },
         uBend: bend ?? { value: 0 },
         uProp: this.prop,
+        uShut: this.shut,
       });
       sh.vertexShader = sh.vertexShader
         .replace(
@@ -186,25 +249,25 @@ export class Kiln {
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL; uniform float uHeat, uTime, uOffset, uProp;\n${NOISE}\n${HEAT}`,
+          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL; uniform float uHeat, uTime, uOffset, uProp, uShut;\n${NOISE}\n${HEAT}`,
         )
         .replace(
           '#include <color_fragment>',
           /* glsl */ `#include <color_fragment>
           ${prop ? 'if (abs(vW.x) < .06 && vW.z > -.3 && h31(vec3(gl_FragCoord.xy, 1.)) < uProp) discard;' : ''}
           float sand = fbm(vL * 190.), stain = fbm(vL * 7.);
-          diffuseColor.rgb *= vTone.rgb * (.80 + .34 * sand) * mix(vec3(1.04, 1., .95), vec3(.82, .80, .80), smoothstep(.45, .75, stain));
-          float pit = smoothstep(.76, .84, vnoise(vL * 330.)); diffuseColor.rgb *= 1. - .35 * pit;`,
+          diffuseColor.rgb *= vTone.rgb * (.80 + .34 * sand) * mix(vec3(1.04, 1., .95), vec3(.82, .80, .80), smoothstep(.35, .85, stain));
+          float pit = smoothstep(.74, .92, vnoise(vL * 560.)); diffuseColor.rgb *= 1. - .24 * pit;`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           /* glsl */ `{ vec3 q = vL * 210.; float e = .35; vec3 gr = vec3(vnoise(q + vec3(e,0.,0.)) - vnoise(q - vec3(e,0.,0.)), vnoise(q + vec3(0.,e,0.)) - vnoise(q - vec3(0.,e,0.)), vnoise(q + vec3(0.,0.,e)) - vnoise(q - vec3(0.,0.,e)));
-          normal = normalize(normal - (viewMatrix * vec4(gr, 0.)).xyz * .42); }`,
+          normal = normalize(normal - (viewMatrix * vec4(gr, 0.)).xyz * .15); }`,
         )
         .replace(
           '#include <aomap_fragment>',
           /* glsl */ `{ float ao = mix(vTone.a, 1., .06); float deep = ${where === 'in' ? 'smoothstep(.05, -.85, vW.z)' : '0.'};
-          reflectedLight.indirectDiffuse *= ao * ao * mix(1., .5, deep); reflectedLight.indirectSpecular *= ao * mix(1., .4, deep);
+          reflectedLight.indirectDiffuse *= mix(.30, 1., ao) * mix(1., .72, deep) * (1. - uShut * ${where === 'in' ? '1.' : '0.'}); reflectedLight.indirectSpecular *= ao * mix(1., .4, deep) * .5 * (1. - uShut * ${where === 'in' ? '1.' : '0.'});
           reflectedLight.directDiffuse *= mix(.55, 1., ao); }`,
         )
         .replace(
@@ -214,9 +277,11 @@ export class Kiln {
           float side = smoothstep(.42, .80, abs(vW.x));
           float lick = fbm(vec3(vW.x * 3., vW.y * 4.2 - uTime * 2.6, vW.z * 5. + uTime * .3));
           float flame = side * smoothstep(1.5, .0, vW.y) + smoothstep(1.02, 1.42, vW.y) * .8;
+          float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat)); /* the lens stops down, so small differences show */
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
-          t += step(300., uHeat) * inside * (uOffset + (1. - vTone.a) * 62. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * 34. * wide + (1. - vTone.a) * 62. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
           totalEmissiveRadiance += heat(t) * (.86 + .30 * (1. - vTone.a)) * smoothstep(.0, .25, inside + .02);
+          ${where === 'door' ? 'vec2 q = (vL.xy - vec2(.88, 1.02)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.42 * exp(-length(q) / .055) + .10 * exp(-length(q) / .20));' : ''}
           }`,
         );
     };
@@ -233,12 +298,24 @@ export class Kiln {
         writePath(throwForm(form), path);
         const u = { ...shared, uLine: { value: path.line }, uSkin: { value: path.skin } };
         const geometry = g.clone();
-        geometry.setAttribute('aLook', new InstancedBufferAttribute(new Float32Array(PLACES * 4), 4));
-        const mesh = new InstancedMesh(geometry, ceramic(u, { many: true }), PLACES);
+        geometry.setAttribute(
+          'aLook',
+          new InstancedBufferAttribute(new Float32Array(PLACES * 4), 4),
+        );
+        const material = ceramic(u, { many: true });
+        material.envMap = this.scene.environment;
+        const mesh = new InstancedMesh(geometry, material, PLACES);
         mesh.frustumCulled = false;
         mesh.receiveShadow = true;
         this.scene.add(mesh);
-        this.guests.push({ mesh, u, kind: form.id, height: path.height, belly: path.belly });
+        this.guests.push({
+          mesh,
+          material,
+          u,
+          kind: form.id,
+          height: path.height,
+          belly: path.belly,
+        });
       }
     }
     this.seats.length = 0;
@@ -249,10 +326,22 @@ export class Kiln {
       f.load.forEach((who, id) => {
         if (!who || who.kind !== guest.kind || id === mine) return;
         const k = fit(guest.belly, guest.height) * (0.93 + 0.07 * Math.sin(id * 7.7));
-        const at = placeAt(id).add(new Vector3(Math.sin(id * 3.1) * 0.006, 0.0005, Math.cos(id * 5.3) * 0.014));
-        m.compose(at, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), id * 2.1), new Vector3(k, k, k));
+        const at = placeAt(id).add(
+          new Vector3(Math.sin(id * 3.1) * 0.006, 0.0005, Math.cos(id * 5.3) * 0.009 - 0.004),
+        );
+        m.compose(
+          at,
+          new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), id * 2.1),
+          new Vector3(k, k, k),
+        );
         guest.mesh.setMatrixAt(n, m);
-        look.setXYZW(n, GLAZES.indexOf(who.glaze), who.seed, id >= 28 ? 0.8 : 0.25, columnOf(id) % 6 === 0 ? 0.7 : 0.25);
+        look.setXYZW(
+          n,
+          GLAZES.indexOf(who.glaze),
+          who.seed,
+          id >= 28 ? 0.8 : 0.25,
+          columnOf(id) % 6 === 0 ? 0.7 : 0.25,
+        );
         this.seats.push({ mesh: guest.mesh, slot: n, matrix: m.clone(), id });
         n++;
       });
@@ -295,7 +384,12 @@ export class Kiln {
     this.hidden = key;
     const m = new Matrix4();
     for (const s of this.seats) {
-      if (isBack(s.id) || shelfOf(s.id) !== shelfOf(mine) || Math.abs(columnOf(s.id) - columnOf(mine)) > 2) continue;
+      if (
+        isBack(s.id) ||
+        shelfOf(s.id) !== shelfOf(mine) ||
+        Math.abs(columnOf(s.id) - columnOf(mine)) > 2
+      )
+        continue;
       m.copy(s.matrix);
       const side = Math.sign(columnOf(s.id) - columnOf(mine)) || (columnOf(mine) > 3 ? -1 : 1);
       m.elements[12] += side * (key / 100) * 0.34;
@@ -304,16 +398,31 @@ export class Kiln {
     }
   }
 
-  update(o: { heat: number; day: number; open: number; plug: number; fired: number; glazed: number; time: number }): void {
+  /** Compiles everything off the clock, so the first look into the kiln does not stall the scroll. */
+  warm(renderer: WebGLRenderer): Promise<unknown> {
+    return renderer.compileAsync(this.scene, this.camera);
+  }
+
+  update(o: {
+    heat: number;
+    day: number;
+    open: number;
+    plug: number;
+    fired: number;
+    glazed: number;
+    time: number;
+  }): void {
     this.heat.value = o.heat;
     this.time.value = o.time;
-    this.sun.intensity = 3.1 * o.day;
-    this.scene.environmentIntensity = 0.55 * o.day;
+    this.sun.intensity = 3.4 * o.day;
+    this.scene.environmentIntensity = 1.05 * o.day;
     this.door.rotation.y = -o.open * 1.92;
-    if (this.plug) this.plug.position.z = o.plug * 0.19;
+    this.shut.value = 1 - Math.min(1, o.open * 5);
+    if (this.plug) this.plug.visible = o.plug < 0.5;
+    for (const g of this.guests) g.material.envMapIntensity = this.indoors;
     const u = this.guests[0]?.u;
     if (u) {
-      u.uHeat.value = o.heat - 30;
+      u.uHeat.value = o.heat;
       u.uFired.value = o.fired;
       u.uGlazed.value = o.glazed;
       u.uWet.value = 0.12 * (1 - Math.min(1, o.fired));
@@ -329,6 +438,10 @@ export class Kiln {
 
   /** Cones remember the hottest moment; they never stand up again. `after` is set by the journey. */
   after = false;
+  /** Daylight that reaches the shelves. */
+  get indoors(): number {
+    return this.scene.environmentIntensity * (1 - this.shut.value);
+  }
   private peak(t: number): number {
     return this.after ? 1287 : t;
   }

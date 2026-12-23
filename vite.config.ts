@@ -8,10 +8,7 @@ import { type PageName, PATHS } from './src/pages/parts';
 
 const files = (Object.keys(PATHS) as PageName[]).flatMap((page) => {
   const file = PATHS[page].endsWith('.html') ? PATHS[page] : `${PATHS[page]}index.html`;
-  return [
-    { page, t: en, file },
-    ...(page === 'lost' ? [] : [{ page, t: ru, file: `ru/${file}` }]),
-  ];
+  return [{ page, t: en, file }, ...(page === 'lost' ? [] : [{ page, t: ru, file: `ru/${file}` }])];
 });
 
 /** Every page is a real HTML file with its whole text inside; the files are written from src/content. */

@@ -5,7 +5,16 @@ import { type Ctx, footer, link, melt } from './parts';
 
 const img = (c: Ctx, name: string, alt: string, w: number, h: number, eager = false) =>
   `<img src="${c.root}stills/${name}.webp" width="${w}" height="${h}" alt="${alt}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
-const DRESS = { cup: 'celadon', tea: 'shino', bowl: 'tenmoku', plate: 'ash', vase: 'celadon', bottle: 'iron', jar: 'shino', jug: 'tenmoku' } as const;
+const DRESS = {
+  cup: 'celadon',
+  tea: 'shino',
+  bowl: 'tenmoku',
+  plate: 'ash',
+  vase: 'celadon',
+  bottle: 'iron',
+  jar: 'shino',
+  jug: 'tenmoku',
+} as const;
 
 export function formsPage(c: Ctx): string {
   const { t } = c;

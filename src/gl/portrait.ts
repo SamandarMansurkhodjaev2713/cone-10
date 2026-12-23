@@ -31,7 +31,12 @@ export class Portrait {
   }
 
   piece(): void {
-    this.draw({ clay: piece.clay, jug: piece.kind === 'jug', glaze: piece.glaze, ...luck(piece.place) });
+    this.draw({
+      clay: piece.clay,
+      jug: piece.kind === 'jug',
+      glaze: piece.glaze,
+      ...luck(piece.place),
+    });
   }
 
   form(kind: Kind, glaze: Glaze, seed: number, run: number, rust: number, turn = 0.9): void {
@@ -62,7 +67,14 @@ export class Portrait {
     cam.lookAt(at);
     cam.updateProjectionMatrix();
     this.stage.render(
-      { scene: this.room.scene, camera: cam, back: new Color().setRGB(0.749, 0.839, 0.776), shimmer: 0, glow: 0, exposure: 1 },
+      {
+        scene: this.room.scene,
+        camera: cam,
+        back: new Color().setRGB(0.749, 0.839, 0.776),
+        shimmer: 0,
+        glow: 0,
+        exposure: 1,
+      },
       null,
       0,
       1,

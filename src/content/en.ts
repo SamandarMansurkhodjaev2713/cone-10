@@ -1,6 +1,11 @@
 import type { Glaze, Kind } from '../state/forms';
 
-const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+const day = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
 const short = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' });
 
 const forms: Record<Kind, { name: string; note: string }> = {
@@ -11,28 +16,51 @@ const forms: Record<Kind, { name: string; note: string }> = {
   vase: { name: 'Vase', note: 'Narrow in the middle, so three stems stand up by themselves.' },
   bottle: { name: 'Bottle', note: 'Pours sake, oil or nothing at all.' },
   jar: { name: 'Jar', note: 'Wide enough for a wooden spoon and the hand holding it.' },
-  jug: { name: 'Jug', note: '1.2 litres. The handle is pulled, not moulded, so no two feel alike.' },
+  jug: {
+    name: 'Jug',
+    note: '1.2 litres. The handle is pulled, not moulded, so no two feel alike.',
+  },
 };
 const glazes: Record<Glaze, { name: string; outcomes: [string, string, string] }> = {
   celadon: {
     name: 'Celadon',
-    outcomes: ['Clear green, evenly pooled at the foot', 'Crackled, bluer where it’s thick', 'Pinholes, and a brown edge at the lip'],
+    outcomes: [
+      'Clear green, evenly pooled at the foot',
+      'Crackled, bluer where it’s thick',
+      'Pinholes, and a brown edge at the lip',
+    ],
   },
   tenmoku: {
     name: 'Tenmoku',
-    outcomes: ['Black, with rust along every ring', 'More rust at the rim, less below it', 'Oil spots, if it sat in a cool corner'],
+    outcomes: [
+      'Black, with rust along every ring',
+      'More rust at the rim, less below it',
+      'Oil spots, if it sat in a cool corner',
+    ],
   },
   ash: {
     name: 'Ash',
-    outcomes: ['Dry and yellow, like the end of August', 'Green rivulets that ran further than we planned', 'Bare clay on the side that faced the flame'],
+    outcomes: [
+      'Dry and yellow, like the end of August',
+      'Green rivulets that ran further than we planned',
+      'Bare clay on the side that faced the flame',
+    ],
   },
   shino: {
     name: 'Shino',
-    outcomes: ['White and soft, orange where it’s thin', 'More orange than white', 'Grey smoke caught under the surface'],
+    outcomes: [
+      'White and soft, orange where it’s thin',
+      'More orange than white',
+      'Grey smoke caught under the surface',
+    ],
   },
   iron: {
     name: 'Iron red',
-    outcomes: ['Brick red, darker in the rings', 'Almost brown, with a red lip', 'Gold flecks on one shoulder'],
+    outcomes: [
+      'Brick red, darker in the rings',
+      'Almost brown, with a red lip',
+      'Gold flecks on one shoulder',
+    ],
   },
 };
 
@@ -76,7 +104,15 @@ export const en = {
     soundOn: 'Sound on',
     soundOff: 'Sound off',
   },
-  stops: { clay: 'Clay', place: 'Loaded', quartz: 'Quartz', glaze: 'Glaze', cone: 'Cone 10', cooling: 'Cooling', open: 'Open' },
+  stops: {
+    clay: 'Clay',
+    place: 'Loaded',
+    quartz: 'Quartz',
+    glaze: 'Glaze',
+    cone: 'Cone 10',
+    cooling: 'Cooling',
+    open: 'Open',
+  },
   hero: {
     title: 'Nothing is finished until it’s fired.',
     lead: 'Stoneware made to order by two potters. You don’t buy it off a shelf. You reserve one of 42 places in the next firing.',
@@ -107,7 +143,8 @@ export const en = {
     yours: 'yours',
     shelf: (n: number) => `Shelf ${n}`,
     name: place,
-    state: (s: 'free' | 'yours' | string) => (s === 'free' ? 'free' : s === 'yours' ? 'yours' : `taken by ${s}`),
+    state: (s: 'free' | 'yours' | string) =>
+      s === 'free' ? 'free' : s === 'yours' ? 'yours' : `taken by ${s}`,
     none: 'Near the burner you get more rust. On the top shelf the glaze runs.',
     left: (date: string, free: number) => `${date}, ${free} of 42 places left`,
     why: {
@@ -167,7 +204,8 @@ export const en = {
     title: 'Forms',
     lead: 'Eight shapes we can throw in our sleep. Take one to the wheel and change it with your hand.',
     use: 'Put it on the wheel',
-    alt: (kind: string, glaze: string) => `${kind} in ${glaze.toLowerCase()} on a pale green table.`,
+    alt: (kind: string, glaze: string) =>
+      `${kind} in ${glaze.toLowerCase()} on a pale green table.`,
   },
   glazesPage: {
     title: 'Glazes',
@@ -185,7 +223,8 @@ export const en = {
     why: 'Why cone 10?',
     whyText:
       'It’s a little pyramid of clay that slumps at 1285 °C. It feels what the pots feel, so we trust it more than the thermometer.',
-    conesAlt: 'Three small clay cones on a shelf: the first lies flat, the second is bowing, the third stands.',
+    conesAlt:
+      'Three small clay cones on a shelf: the first lies flat, the second is bowing, the third stands.',
     table: 'The next four firings',
     friday: 'Friday',
     opens: 'Opens',
@@ -197,14 +236,54 @@ export const en = {
     title: 'Unloaded',
     lead: 'From the last few loads, with what happened to each.',
     items: [
-      { kind: 'bowl', glaze: 'tenmoku', name: 'Bowl, tenmoku', text: 'Shelf 1, place 1. The burner side went to rust. The owner sent us a photo of it full of lemons.' },
-      { kind: 'jar', glaze: 'shino', name: 'Jar, shino', text: 'Shelf 2, place 9. We hoped for white. It’s better like this.' },
-      { kind: 'bottle', glaze: 'iron', name: 'Bottle, iron red', text: 'Shelf 3, place 4. Hot and fast on the top shelf, and very shiny.' },
-      { kind: 'jug', glaze: 'celadon', name: 'Jug, celadon', text: 'Shelf 1, place 11. Boring, in the best way.' },
-      { kind: 'plate', glaze: 'ash', name: 'Plate, ash', text: 'Shelf 3, place 7. The glaze ran to the middle and stopped there.' },
-      { kind: 'tea', glaze: 'shino', name: 'Tea bowl, shino', text: 'Shelf 2, place 13. Orange lip, exactly where the flame came round.' },
-      { kind: 'vase', glaze: 'celadon', name: 'Vase, celadon', text: 'Shelf 1, place 6. The second one. The first cracked at 573.' },
-      { kind: 'cup', glaze: 'tenmoku', name: 'Cup, tenmoku', text: 'Shelf 2, place 2. One of a set of six. Five look alike.' },
+      {
+        kind: 'bowl',
+        glaze: 'tenmoku',
+        name: 'Bowl, tenmoku',
+        text: 'Shelf 1, place 1. The burner side went to rust. The owner sent us a photo of it full of lemons.',
+      },
+      {
+        kind: 'jar',
+        glaze: 'shino',
+        name: 'Jar, shino',
+        text: 'Shelf 2, place 9. We hoped for white. It’s better like this.',
+      },
+      {
+        kind: 'bottle',
+        glaze: 'iron',
+        name: 'Bottle, iron red',
+        text: 'Shelf 3, place 4. Hot and fast on the top shelf, and very shiny.',
+      },
+      {
+        kind: 'jug',
+        glaze: 'celadon',
+        name: 'Jug, celadon',
+        text: 'Shelf 1, place 11. Boring, in the best way.',
+      },
+      {
+        kind: 'plate',
+        glaze: 'ash',
+        name: 'Plate, ash',
+        text: 'Shelf 3, place 7. The glaze ran to the middle and stopped there.',
+      },
+      {
+        kind: 'tea',
+        glaze: 'shino',
+        name: 'Tea bowl, shino',
+        text: 'Shelf 2, place 13. Orange lip, exactly where the flame came round.',
+      },
+      {
+        kind: 'vase',
+        glaze: 'celadon',
+        name: 'Vase, celadon',
+        text: 'Shelf 1, place 6. The second one. The first cracked at 573.',
+      },
+      {
+        kind: 'cup',
+        glaze: 'tenmoku',
+        name: 'Cup, tenmoku',
+        text: 'Shelf 2, place 2. One of a set of six. Five look alike.',
+      },
     ] as { kind: Kind; glaze: Glaze; name: string; text: string }[],
   },
   order: {
@@ -227,7 +306,8 @@ export const en = {
     controls: 'Demo controls',
     race: 'Someone takes my place first',
     full: 'The load is full',
-    size: (h: number, w: number) => `About ${h} cm tall and ${w} across. The kiln decides the rest.`,
+    size: (h: number, w: number) =>
+      `About ${h} cm tall and ${w} across. The kiln decides the rest.`,
     reshape: 'Back to the wheel',
     errPlace: 'Choose a place in the kiln first.',
     errName: 'We need a name to write on the shelf card.',
@@ -236,7 +316,8 @@ export const en = {
     fullText: (date: string) => `This load is full. Join the firing of ${date}.`,
     fullMove: 'Move me to that one',
     done: (kind: string, shelf: number) => `Your ${kind.toLowerCase()} is on shelf ${shelf}`,
-    doneText: (date: string) => `The kiln opens on ${date} at 18:00. We’ll send a photo. This was a demo, so no money moved.`,
+    doneText: (date: string) =>
+      `The kiln opens on ${date} at 18:00. We’ll send a photo. This was a demo, so no money moved.`,
     doneNote: 'In the real thing the deposit receipt would be in your inbox now.',
     change: 'Change it',
     another: 'Make another',

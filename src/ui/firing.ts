@@ -34,7 +34,8 @@ export function firingPage(): void {
       const s = tops[i];
       const next = tops[i + 1];
       if (!s) break;
-      if (y <= s.end || !next) return { at: i, hold: Math.min(1, Math.max(0, (y - s.top) / Math.max(1, s.end - s.top))) };
+      if (y <= s.end || !next)
+        return { at: i, hold: Math.min(1, Math.max(0, (y - s.top) / Math.max(1, s.end - s.top))) };
       if (y < next.top) return { at: i + (y - s.end) / (next.top - s.end), hold: 1 };
     }
     return { at: 0, hold: 0 };
@@ -44,7 +45,8 @@ export function firingPage(): void {
     const w = read();
     const f = w.at - Math.floor(w.at);
     const live = f < 0.13 ? Math.floor(w.at) : f > 0.86 ? Math.ceil(w.at) : -1;
-    if (root.classList.contains('gl')) scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
+    if (root.classList.contains('gl'))
+      scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
     const id = scenes[Math.round(w.at)]?.id ?? 'clay';
     const stop = id === 'form' ? 'clay' : id;
     if (stop !== current) {
@@ -75,7 +77,10 @@ export function firingPage(): void {
     const i = scenes.findIndex((s) => s.id === id);
     const s = tops[i];
     if (!s) return;
-    scrollTo({ top: i === 0 ? 0 : s.top + (s.end - s.top) * 0.3, behavior: smooth && !still.matches ? 'smooth' : 'instant' });
+    scrollTo({
+      top: i === 0 ? 0 : s.top + (s.end - s.top) * 0.3,
+      behavior: smooth && !still.matches ? 'smooth' : 'instant',
+    });
   };
   document.addEventListener('click', (e) => {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
@@ -103,7 +108,8 @@ export function firingPage(): void {
     for (const r of ranges) {
       const key = r.dataset['size'] as keyof Sizes;
       const [a, b] = RANGE[key];
-      if (document.activeElement !== r) r.value = String(Math.round(((s[key] - a) / (b - a)) * 100));
+      if (document.activeElement !== r)
+        r.value = String(Math.round(((s[key] - a) / (b - a)) * 100));
       const text = t.cm(s[key]);
       const out = r.previousElementSibling;
       if (out && out.textContent !== text) out.textContent = text;
@@ -159,6 +165,7 @@ export function firingPage(): void {
   };
   const hands = (j: Journey) => {
     const wall = $('.wall');
+    const mine = $('.mine');
     const captions = $$('.outcomes li');
     let shown = '';
     j.onFrame = () => {
@@ -175,6 +182,10 @@ export function firingPage(): void {
         if (wall.textContent !== says) wall.textContent = says;
         wall.classList.toggle('thin', weak);
       }
+      if (mine && Math.abs(j.walk.at - 2) < 0.15) {
+        const p = j.tip();
+        mine.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 100% - 12px))`;
+      }
       if (Math.abs(j.walk.at - 4) < 0.2 && !phone.matches)
         j.captions().forEach((p, i) => {
           const li = captions[i];
@@ -185,7 +196,9 @@ export function firingPage(): void {
         });
     };
     const free = (e: PointerEvent) =>
-      !(e.target as Element).closest('a, button, input, label, summary, .sheet, .top, .scale, .menu');
+      !(e.target as Element).closest(
+        'a, button, input, label, summary, .sheet, .top, .scale, .menu',
+      );
     let active = -1;
     addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !free(e)) return;
@@ -223,7 +236,11 @@ export function firingPage(): void {
     addEventListener('pointercancel', drop);
     // Taps on the shelves of the kiln itself, for fingers.
     addEventListener('click', (e) => {
-      if ((e as PointerEvent).pointerType !== 'touch' || (e.target as Element).closest('.copy, .top')) return;
+      if (
+        (e as PointerEvent).pointerType !== 'touch' ||
+        (e.target as Element).closest('.copy, .top')
+      )
+        return;
       const id = j.pick(e.clientX, e.clientY);
       if (id >= 0) choose(id);
     });

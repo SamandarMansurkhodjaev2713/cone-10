@@ -1,23 +1,34 @@
 import { nearest, freeIn, dateOf, PLACES, shelfOf } from '../state/calendar';
 import { isGlaze, isKind } from '../state/forms';
-import { calendar, deposit, firing, onPiece, piece, price, setFiring, setGlaze, setKind, setPlace } from '../state/piece';
+import {
+  calendar,
+  deposit,
+  firing,
+  onPiece,
+  piece,
+  price,
+  setFiring,
+  setGlaze,
+  setKind,
+  setPlace,
+} from '../state/piece';
 import { sizes } from '../gl/clay';
-import { $, $$, put, root, still, t } from './copy';
+import { $, $$, need, put, root, still, t } from './copy';
 import { placeName } from './facts';
 
 export function orderPage(): void {
   const form = $<HTMLFormElement>('form.order');
   const done = $('.done');
   if (!form || !done) return;
-  const kind = $<HTMLSelectElement>('#o-kind')!;
-  const glaze = $<HTMLSelectElement>('#o-glaze')!;
-  const load = $<HTMLSelectElement>('#o-firing')!;
-  const place = $<HTMLSelectElement>('#o-place')!;
-  const name = $<HTMLInputElement>('#o-name')!;
-  const email = $<HTMLInputElement>('#o-email')!;
-  const submit = $<HTMLButtonElement>('button[type="submit"]', form)!;
-  const near = $('.near')!;
-  const full = $('.full')!;
+  const kind = need<HTMLSelectElement>('#o-kind');
+  const glaze = need<HTMLSelectElement>('#o-glaze');
+  const load = need<HTMLSelectElement>('#o-firing');
+  const place = need<HTMLSelectElement>('#o-place');
+  const name = need<HTMLInputElement>('#o-name');
+  const email = need<HTMLInputElement>('#o-email');
+  const submit = need<HTMLButtonElement>('button[type="submit"]');
+  const near = need('.near');
+  const full = need('.full');
 
   const fill = () => {
     root.dataset['glaze'] = piece.glaze;
@@ -30,11 +41,16 @@ export function orderPage(): void {
     const f = firing();
     place.replaceChildren(
       new Option(t.order.choose, ''),
-      ...[...Array(PLACES).keys()].filter((i) => !f.load[i]).map((i) => new Option(placeName(i), String(i))),
+      ...[...Array(PLACES).keys()]
+        .filter((i) => !f.load[i])
+        .map((i) => new Option(placeName(i), String(i))),
     );
     place.value = piece.place === null ? '' : String(piece.place);
     const rows: [string, string][] = [
-      [`${t.forms[piece.kind].name}, ${t.glazes[piece.glaze].name.toLowerCase()}`, t.money(price())],
+      [
+        `${t.forms[piece.kind].name}, ${t.glazes[piece.glaze].name.toLowerCase()}`,
+        t.money(price()),
+      ],
       [t.order.now, t.money(deposit())],
       [t.order.later, t.order.rest(t.money(price() - deposit()))],
     ];
@@ -46,7 +62,8 @@ export function orderPage(): void {
         return tr;
       }),
     );
-    if (!submit.disabled) put('form.order button[type="submit"] span', t.order.pay(t.money(deposit())));
+    if (!submit.disabled)
+      put('form.order button[type="submit"] span', t.order.pay(t.money(deposit())));
     const s = sizes(piece.clay);
     put('[data-size]', t.order.size(Math.round(s.height * 100), Math.round(s.belly * 100)));
   };
@@ -71,7 +88,11 @@ export function orderPage(): void {
   };
   for (const f of [name, email]) f.addEventListener('input', () => say(f, ''));
   const lineButton = (text: string, act: () => void) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'line', textContent: text });
+    const b = Object.assign(document.createElement('button'), {
+      type: 'button',
+      className: 'line',
+      textContent: text,
+    });
     b.addEventListener('click', act);
     return b;
   };
@@ -96,8 +117,8 @@ export function orderPage(): void {
   const answer = () => {
     submit.removeAttribute('aria-busy');
     put('form.order button[type="submit"] span', t.order.pay(t.money(deposit())));
-    const race = $<HTMLInputElement>('#d-race')!;
-    const noRoom = $<HTMLInputElement>('#d-full')!;
+    const race = need<HTMLInputElement>('#d-race');
+    const noRoom = need<HTMLInputElement>('#d-full');
     const f = firing();
     const guest = { who: 'JK', kind: 'vase', glaze: 'celadon', seed: 1 } as const;
     if (noRoom.checked) {
@@ -106,7 +127,7 @@ export function orderPage(): void {
       const next = Math.min(calendar.length - 1, piece.firing + 1);
       setPlace(null);
       const p = document.createElement('p');
-      p.textContent = t.order.fullText(t.dateShort(dateOf(calendar[next]!)));
+      p.textContent = t.order.fullText(t.dateShort(dateOf(calendar[next] ?? firing())));
       const move = lineButton(t.order.fullMove, () => {
         full.replaceChildren();
         setFiring(next);

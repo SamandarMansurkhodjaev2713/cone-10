@@ -1,8 +1,18 @@
-import { dateOf, freeIn, PLACES, untilOpen, numberOf, shelfOf, byBurner, onTop } from '../state/calendar';
+import {
+  dateOf,
+  freeIn,
+  PLACES,
+  untilOpen,
+  numberOf,
+  shelfOf,
+  byBurner,
+  onTop,
+} from '../state/calendar';
 import { calendar, deposit, firing, onPiece, piece, price, setPlace, why } from '../state/piece';
 import { $, $$, put, root, t } from './copy';
 
-export const placeName = (id: number) => t.place.name(shelfOf(id), numberOf(id), byBurner(id), onTop(id));
+export const placeName = (id: number) =>
+  t.place.name(shelfOf(id), numberOf(id), byBurner(id), onTop(id));
 
 /** Every number that depends on today or on the piece. The build wrote the same ones for its own day. */
 export function facts(): void {
@@ -27,16 +37,25 @@ export function facts(): void {
     );
     t.glazes[piece.glaze].outcomes.forEach((o, i) => put(`[data-out="${i}"]`, o));
     for (const r of $$<HTMLInputElement>('input[name="kind"]')) r.checked = r.value === piece.kind;
-    for (const r of $$<HTMLInputElement>('input[name="glaze"]')) r.checked = r.value === piece.glaze;
+    for (const r of $$<HTMLInputElement>('input[name="glaze"]'))
+      r.checked = r.value === piece.glaze;
   };
   const dates = $('[data-dates]');
   dates?.replaceChildren(
-    ...calendar.slice(0, 3).map((f) => Object.assign(document.createElement('li'), { textContent: t.dateShort(dateOf(f)) })),
+    ...calendar
+      .slice(0, 3)
+      .map((f) =>
+        Object.assign(document.createElement('li'), { textContent: t.dateShort(dateOf(f)) }),
+      ),
   );
   $$('[data-table] tbody tr').forEach((tr, i) => {
     const f = calendar[i];
     if (!f) return;
-    const cells = [t.dateShort(dateOf(f)), `${t.dateShort(dateOf(f, 2))}, 18:00`, t.kilnPage.of(freeIn(f))];
+    const cells = [
+      t.dateShort(dateOf(f)),
+      `${t.dateShort(dateOf(f, 2))}, 18:00`,
+      t.kilnPage.of(freeIn(f)),
+    ];
     [...tr.children].forEach((c, k) => (c.textContent = cells[k] ?? ''));
   });
   all();
@@ -108,7 +127,9 @@ export function plan(point: (id: number) => void): void {
   });
   box.addEventListener('keydown', (e) => {
     const id = idOf(e);
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[
+      e.key
+    ];
     if (id === null || !step) return;
     e.preventDefault();
     const row = Math.floor(id / 7) + (step[1] ?? 0);

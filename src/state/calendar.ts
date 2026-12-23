@@ -19,7 +19,13 @@ const parts = new Intl.DateTimeFormat('en-GB', {
 /** What the clock on the workshop wall says, written as if it were UTC. */
 function wallClock(t: number): number {
   const v = Object.fromEntries(parts.formatToParts(t).map((p) => [p.type, Number(p.value)]));
-  return Date.UTC(v['year'] ?? 1970, (v['month'] ?? 1) - 1, v['day'] ?? 1, v['hour'] ?? 0, v['minute'] ?? 0);
+  return Date.UTC(
+    v['year'] ?? 1970,
+    (v['month'] ?? 1) - 1,
+    v['day'] ?? 1,
+    v['hour'] ?? 0,
+    v['minute'] ?? 0,
+  );
 }
 
 function workshopTime(day: number, hour: number): number {
@@ -74,7 +80,7 @@ function loadOf(day: number, booked: number): (Guest | null)[] {
   for (const id of ids.slice(0, booked))
     load[id] = {
       who: letter() + letter(),
-      kind: (FORMS[Math.floor(roll() * FORMS.length)] ?? FORMS[0]!).id,
+      kind: FORMS[Math.floor(roll() * FORMS.length)]?.id ?? 'cup',
       glaze: GLAZES[Math.floor(roll() * GLAZES.length)] ?? 'celadon',
       seed: Math.floor(roll() * 3),
     };

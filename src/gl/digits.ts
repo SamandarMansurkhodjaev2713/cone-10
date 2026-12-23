@@ -50,7 +50,9 @@ export class Digits {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(MAX * 12), 3));
     geometry.setAttribute('uv', new BufferAttribute(new Float32Array(MAX * 8), 2));
-    geometry.setIndex([...Array(MAX).keys()].flatMap((i) => [0, 1, 2, 2, 1, 3].map((k) => k + i * 4)));
+    geometry.setIndex(
+      [...Array(MAX).keys()].flatMap((i) => [0, 2, 1, 1, 2, 3].map((k) => k + i * 4)),
+    );
     this.mesh = new Mesh(
       geometry,
       new ShaderMaterial({
@@ -95,7 +97,11 @@ export class Digits {
     this.mesh.visible = show > 0.004;
     if (!this.mesh.visible) return;
     this.mesh.position.copy(at);
-    this.mesh.rotation.set(0, Math.atan2(camera.position.x - at.x, camera.position.z - at.z) * 0.5, 0);
+    this.mesh.rotation.set(
+      0,
+      Math.atan2(camera.position.x - at.x, camera.position.z - at.z) * 0.5,
+      0,
+    );
     this.mesh.scale.setScalar(height);
     const u = this.mesh.material.uniforms;
     (u['uColour']?.value as Color).copy(colour);

@@ -10,7 +10,13 @@ import {
 } from 'three';
 import type { Clay } from './clay';
 import { ROWS } from './clay';
-import { ceramic, ceramicDepth, type CeramicUniforms, ceramicUniforms, latheGeometry } from './ceramic';
+import {
+  ceramic,
+  ceramicDepth,
+  type CeramicUniforms,
+  ceramicUniforms,
+  latheGeometry,
+} from './ceramic';
 import { makePath, type PathTextures, writePath } from './path';
 
 /** One vessel: the visitor's clay, or a copy of it standing beside. */
@@ -18,6 +24,7 @@ export class Pot {
   readonly root = new Group();
   readonly u: CeramicUniforms;
   private handle: Mesh<BufferGeometry, MeshPhysicalMaterial> | null = null;
+  readonly material: MeshPhysicalMaterial;
   foot = 0.04;
 
   constructor(
@@ -25,7 +32,8 @@ export class Pot {
     readonly path: PathTextures = makePath(),
   ) {
     this.u = ceramicUniforms(path);
-    const body = new Mesh(geometry, ceramic(this.u));
+    this.material = ceramic(this.u);
+    const body = new Mesh(geometry, this.material);
     body.customDepthMaterial = ceramicDepth(this.u);
     body.castShadow = body.receiveShadow = true;
     body.frustumCulled = false;

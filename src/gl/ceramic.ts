@@ -145,7 +145,7 @@ float blotch = fbm(vObj * vec3(26., 18., 26.) + SEED * 3.1);
 float grog = smoothstep(.80, .90, vnoise(vObj * 900.));
 
 /* the bare body, from wet grey clay to toasted stoneware */
-vec3 wetClay = vec3(.335, .258, .188), dryClay = vec3(.58, .52, .435), bisque = vec3(.62, .335, .205), stone = vec3(.36, .225, .135);
+vec3 wetClay = vec3(.30, .225, .16), dryClay = vec3(.44, .375, .295), bisque = vec3(.62, .335, .205), stone = vec3(.36, .225, .135);
 float smear = mix(1., .12, uBlur);
 float film = smoothstep(.28, .72, fbm(vec3(cos(vAround * 6.2832) * 2.2 * smear, sin(vAround * 6.2832) * 2.2 * smear, vObj.y * 95.)) + sk.y * .3 + .12);
 /* the wet hollow right under the finger */
@@ -162,16 +162,16 @@ Skin s;
 s.colour = body; s.thick = 0.;
 s.rough = mix(.86, .42, uWet);
 /* water stands in the hollows, clings to the drag lines, and is thin where the fingers just wiped */
-s.coat = uWet * clamp(.42 + film * .55 + sk.y * .3, 0., 1.);
-s.coatRough = mix(.30, .085, film) + .10 * dragged;
+s.coat = uWet * clamp(.62 + film * .5 + sk.y * .3, 0., 1.);
+s.coatRough = mix(.20, .05, film) + .06 * dragged;
 
 float foot = .0055 + .0035 * vnoise(vec3(vAround * 9., SEED, 1.)) + .002 * vnoise(vec3(vAround * 31., SEED, 5.));
 float glazeOn = uGlazed;
 if (glazeOn > .001) {
   /* tongues of glaze: columns that run faster than their neighbours */
   float col = fbm(vec3(cos(vAround * 6.2832) * 5.5, sin(vAround * 6.2832) * 5.5, SEED * 7. + vObj.y * 5.));
-  float fine = vnoise(vec3(cos(vAround * 6.2832) * 21., sin(vAround * 6.2832) * 21., SEED * 3. + vObj.y * 14.));
-  float tongue = smoothstep(.42, .78, col) * .7 + smoothstep(.5, .9, fine) * .3;
+  float fine = vnoise(vec3(cos(vAround * 6.2832) * 13., sin(vAround * 6.2832) * 13., SEED * 3. + vObj.y * 6.));
+  float tongue = smoothstep(.42, .78, col) * .82 + smoothstep(.5, .9, fine) * .18;
   float level = outside > .5 ? vObj.y : 1.;
   float line_ = foot + (1. - RUN) * .006 - tongue * RUN * .004;
   /* the pour: while the glaze is still going on, its front climbs down the pot */
@@ -184,7 +184,7 @@ if (glazeOn > .001) {
   vec3 g; float gr = .1, gc = 1.;
   int kind = int(GLAZE + .5);
   if (kind == 0) {                                   /* celadon: a green window, darker with depth */
-    vec3 through = exp(-t * vec3(2.05, .86, 1.28));
+    vec3 through = exp(-t * vec3(1.62, .84, 1.22));
     g = mix(vec3(.60, .565, .47), vec3(.52, .60, .53), .7) * through * 1.42 + vec3(.004, .012, .010);
     g = mix(g, vec3(.52, .40, .27), edge * .55);
     float cr = cell(vObj * 105. + SEED * 11.); float cr2 = cell(vObj * 47. + SEED * 5.);
@@ -278,7 +278,10 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vAlong, vAcross;`)
+      .replace(
+        '#include <common>',
+        `#include <common>\n${VERTEX_HEAD}\nvarying vec3 vAlong, vAcross;`,
+      )
       .replace(
         '#include <beginnormal_vertex>',
         /* glsl */ `
@@ -317,7 +320,10 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = place;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}\nvarying vec3 vAlong, vAcross;`)
+      .replace(
+        '#include <common>',
+        `#include <common>\n${FRAGMENT_HEAD}\nvarying vec3 vAlong, vAcross;`,
+      )
       .replace('#include <color_fragment>', COLOUR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = s.rough;')
       .replace('#include <normal_fragment_maps>', `vec3 coatN;\n${NORMAL}`)
@@ -327,8 +333,9 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
         '#include <emissivemap_fragment>',
         /* glsl */ `
         {
-          float cooler = (1. - outside) * 34. + sk.y * 22. - lip * 46. + (blotch - .5) * 46. - smoothstep(.05, .0, vObj.y) * 40.;
-          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler) * (.90 + .22 * outside * (dragged - .5));
+          float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
+          float cooler = (1. - outside) * 42. + sk.y * 30. - lip * 40. + (blotch - .5) * 40. - smoothstep(.05, .0, vObj.y) * 40. - 46. - inverseTransformDirection(normal, viewMatrix).z * 52.;
+          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.90 + .22 * outside * (dragged - .5));
         }`,
       )
       .replace(

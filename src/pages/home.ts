@@ -10,7 +10,9 @@ export const outline = (id: string) => {
   const w = Math.max(...f.outline.map((p) => p[0]));
   const k = 30 / Math.max(w * 1.05, h * 0.62);
   const right = f.outline.map(([r, z]) => `${(40 + r * k).toFixed(1)} ${(58 - z * k).toFixed(1)}`);
-  const left = f.outline.map(([r, z]) => `${(40 - r * k).toFixed(1)} ${(58 - z * k).toFixed(1)}`).reverse();
+  const left = f.outline
+    .map(([r, z]) => `${(40 - r * k).toFixed(1)} ${(58 - z * k).toFixed(1)}`)
+    .reverse();
   return `M${right.join('L')}L${left.join('L')}Z`;
 };
 
@@ -33,7 +35,7 @@ export function home(c: Ctx): string {
 <p class="picked"><b data-kind></b> <span data-price></span></p>
 <fieldset class="kinds"><legend>${t.form.pick}</legend>${FORMS.map((f) => `<label><input type="radio" name="kind" value="${f.id}"${f.id === 'jar' ? ' checked' : ''}><svg viewBox="4 2 72 60" aria-hidden="true"><path d="${outline(f.id)}"/></svg><span>${t.forms[f.id].name}</span></label>`).join('')}</fieldset>
 <details class="sizes"><summary>${t.form.sizes}</summary>${size('height')}${size('belly')}${size('rim')}</details><button type="button" class="line reset">${t.form.reset}</button></div></div></section>
-<section class="scene" id="place" data-hold=".9"><div class="stage">${still('place')}<div class="copy sheet dark placing">
+<section class="scene" id="place" data-hold=".9"><div class="stage">${still('place')}<p class="tag mine" aria-hidden="true">${t.place.yours}</p><div class="copy sheet dark placing">
 <h2>${t.place.title}</h2><p class="lead">${t.place.lead}</p><p class="left" data-left>${first ? t.place.left(t.date(dateOf(first)), freeIn(first)) : ''}</p>
 <div class="plan" data-plan></div><p class="says" role="status" data-says>${t.place.none}</p><p class="key"><span><i class="k-free"></i>${t.place.free}</span><span><i class="k-taken"></i>${t.place.taken}</span><span><i class="k-yours"></i>${t.place.yours}</span></p></div></div></section>
 <section class="scene" id="quartz" data-hold=".7"><div class="stage">${still('quartz')}<div class="copy plate dark"><h2>${t.quartz.title}</h2><p>${t.quartz.lead}</p></div></div></section>
