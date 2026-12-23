@@ -14,3 +14,18 @@ Colour targets are half float, 8 bytes a pixel; depth is counted as 4 bytes a sa
 | Multisampled colour and depth, not textures  | 87 MB            | 26 MB           |
 
 The kiln, the pots and the wheel use no image textures: occlusion is stored in vertices, surfaces are computed. When frames take longer than 21 ms the resolution drops in steps, down to 38 % of the pixels.
+
+## Measured on 23 December 2026
+
+Production build served from the same computer, an Apple laptop, Chromium window in front. Phone means a 390 × 844 window at three pixels per point, 4G speed (1.6 Mbit/s, 150 ms) and a processor slowed four times. The graphics chip is not slowed, so the frame rate of a real phone is not known from this.
+
+|                                               | Desktop, 1440 × 900 at 2x         | Phone, emulated                  |
+| --------------------------------------------- | --------------------------------- | -------------------------------- |
+| Largest paint                                 | 0.52 s                            | 0.74 s                           |
+| Layout shift                                  | 0.0001                            | 0                                |
+| Longest answer to a key                       | 48 ms                             | 48 ms                            |
+| Before the page is loaded                     | 69 KB                             | 94 KB                            |
+| Everything, 3D included                       | 729 KB                            | 751 KB                           |
+| Frames while scrolling the whole page in 12 s | 106 a second, 95 % within 16.7 ms | 121 a second, 95 % within 9.2 ms |
+
+Not measured: real phones, Safari's frame rate, video memory by a profiler.

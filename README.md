@@ -35,9 +35,18 @@ More: [direction](docs/DIRECTION.md), [motion](docs/MOTION.md), [critique](docs/
 
 ## Measured
 
-Sizes from the production build, gzip: start script 17 KB, 3D code 170 KB. The kiln model is 305 KB gzip.
+|                          | Desktop             | Phone, emulated: 4G, processor slowed 4 times |
+| ------------------------ | ------------------- | --------------------------------------------- |
+| Largest paint            | 0.52 s              | 0.74 s                                        |
+| Layout shift             | 0.0001              | 0                                             |
+| Weight, 3D included      | 729 KB              | 751 KB                                        |
+| Scrolling the whole page | 106 frames a second | 121 frames a second                           |
 
-Loading time, frame rate, memory, accessibility and the test suite have not been measured yet.
+The start script is 17 KB gzip. Real phones have not been tested, and the emulated one has the graphics chip of a laptop. Conditions and the memory budget are in [performance](docs/PERFORMANCE.md).
+
+![The whole firing on a computer](docs/media/desktop.jpg)
+
+![The same on a phone](docs/media/phone.jpg)
 
 ## Licence of the fonts
 
