@@ -282,7 +282,7 @@ export class Kiln {
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
           t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + (1. - vTone.a) * 62. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
           totalEmissiveRadiance += heat(t) * (.86 + .30 * (1. - vTone.a)) * smoothstep(.0, .25, inside + .02);
-          ${where === 'door' ? 'vec2 q = (vL.xy - vec2(.88, 1.02)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15));' : ''}
+          ${where === 'door' ? 'vec2 q = (vL.xy - vec2(.887, .989)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15));' : ''}
           }`,
         );
     };

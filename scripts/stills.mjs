@@ -73,6 +73,11 @@ if (only !== 'scenes') {
   ];
   for (const [i, [kind, glaze, seed]] of items.entries())
     await shoot(`out-${i}`, kind, glaze, seed, 2.4 + i);
+  const table = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  await table.goto(`${site}stills.html#shard`);
+  await table.waitForTimeout(2500);
+  await save(table, 'shard');
+  await table.close();
   await page.setViewportSize({ width: 640, height: 640 });
   for (const glaze of ['celadon', 'tenmoku', 'ash', 'shino', 'iron'])
     for (const seed of [0, 1, 2]) await shoot(`glaze-${glaze}-${seed}`, 'jar', glaze, seed);
@@ -80,9 +85,16 @@ if (only !== 'scenes') {
 }
 
 if (only !== 'ware') {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await page.goto(site);
   await page.waitForTimeout(6000);
+  await page.screenshot({
+    path: new URL('../public/cover.jpg', import.meta.url).pathname,
+    type: 'jpeg',
+    quality: 84,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(800);
   await page.addStyleTag({
     content: '.copy,.tag,.top,.scale,.outcomes,.foot,.wall{visibility:hidden!important}',
   });
@@ -97,11 +109,33 @@ if (only !== 'ware') {
     );
     await page.waitForTimeout(1500);
   };
+  /** A frame from between two scenes: `f` of the way from one to the next. */
+  const between = async (scene, f) => {
+    await page.evaluate(
+      ([i, k]) => {
+        const high = document.querySelector('.stage').offsetHeight;
+        const [a, b] = [...document.querySelectorAll('.scene')].slice(i, i + 2);
+        const end = a.offsetTop + a.offsetHeight - high;
+        scrollTo({ top: end + (b.offsetTop - end) * k, behavior: 'instant' });
+      },
+      [scene, f],
+    );
+    await page.waitForTimeout(1500);
+  };
   const names = ['clay', 'form', 'place', 'quartz', 'glaze', 'cone', 'cooling', 'open'];
   for (const [i, name] of names.entries()) {
     await at(i, i === 5 ? 0.62 : 0.5);
     await save(page, name, 0.76);
   }
-  await browser.close();
+  // Frames for the inner pages: the loaded kiln red-hot, the cones, the bricks of the door.
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await between(4, 0.5);
+  await save(page, 'kiln-hot');
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await at(5, 0.6);
+  await save(page, 'cones', 0.8);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await at(6, 0.5);
+  await save(page, 'door', 0.6);
 }
 await browser.close();

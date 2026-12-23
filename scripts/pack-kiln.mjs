@@ -64,6 +64,33 @@ function occlusion(map, uv, index, count) {
   });
 }
 
+/**
+ * In the Blender file the two bricks beside the spyhole sit half a course too high and leave a gap.
+ * Here the left one is laid into its course and widened, and the right one, which only doubled its
+ * neighbour, is folded away.
+ */
+function seatSpyhole(name, p) {
+  const hole = [0.88, 1.02];
+  const drop = 1.02 - 14.5 * (1.5 / 22);
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i] - hole[0];
+    const y = p[i + 1] - hole[1];
+    if (name === 'plug') {
+      p[i] += 0.007;
+      p[i + 1] -= drop;
+    } else if (Math.abs(y) < 0.0325 && Math.abs(x) > 0.036 && Math.abs(x) < 0.1175) {
+      if (x > 0) {
+        p[i] = hole[0] + 0.15;
+        p[i + 1] = hole[1] - drop;
+        p[i + 2] = 0;
+      } else {
+        p[i] = hole[0] - 0.178 + ((x + 0.1155) / 0.075) * 0.144;
+        p[i + 1] -= drop;
+      }
+    }
+  }
+}
+
 const RANGE = 2.4;
 const chunks = [];
 let offset = 0;
@@ -80,6 +107,7 @@ for (const node of gltf.nodes) {
   if (node.mesh === undefined) continue;
   const prim = gltf.meshes[node.mesh].primitives[0];
   const pos = accessor(prim.attributes.POSITION);
+  if (node.name === 'door' || node.name === 'plug') seatSpyhole(node.name, pos.data);
   const nor = accessor(prim.attributes.NORMAL).data;
   const col = accessor(prim.attributes.COLOR_0).data;
   const uv = prim.attributes.TEXCOORD_0 === undefined ? null : accessor(prim.attributes.TEXCOORD_0);

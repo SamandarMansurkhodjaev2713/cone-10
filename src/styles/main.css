@@ -475,8 +475,9 @@ html:not(.gl) main {
 }
 .touch {
   position: absolute;
-  right: calc(var(--edge) + 46px);
-  top: 37svh;
+  left: 72%;
+  translate: -50% 0;
+  top: 19svh;
   background: var(--cream);
   color: var(--ink);
   font-weight: 900;
@@ -487,11 +488,10 @@ html:not(.gl) main {
 .touch::after {
   content: '';
   position: absolute;
-  left: -46px;
-  top: 50%;
-  width: 46px;
-  height: 3px;
-  background: var(--cream);
+  left: calc(50% - 8px);
+  top: 100%;
+  border: 8px solid transparent;
+  border-top-color: var(--cream);
 }
 
 .sheet {
@@ -809,6 +809,7 @@ input[type='range']::-moz-range-thumb {
   max-width: 25vw;
   translate: -50% 0;
   text-align: center;
+  text-wrap: balance;
   line-height: 1.25;
   left: calc(22% + 28% * var(--i, 0));
   bottom: 5svh;

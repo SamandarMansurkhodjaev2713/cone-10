@@ -582,8 +582,8 @@ export class Journey {
     const shut = (): Frame => {
       const frame = ph ? 0.36 / aspect : 0.5;
       return {
-        p: new Vector3(0.035, 1.05, 0.2 + frame / (2 * TAN)),
-        t: new Vector3(0, 1.0, 0.2),
+        p: new Vector3(0.05, 1.03, 0.2 + frame / (2 * TAN)),
+        t: new Vector3(0.007, 0.975, 0.2),
         sx: ph ? 0 : -0.36,
         sy: ph ? 0.36 : 0.05,
       };

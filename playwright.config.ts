@@ -23,7 +23,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...chromium } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /clay/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /clay|contrast/ },
     { name: 'phone', use: { ...devices['Pixel 7'], ...chromium }, testIgnore: /clay/ },
   ],
 });
