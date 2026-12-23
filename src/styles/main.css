@@ -679,7 +679,7 @@ input[type='range']::-moz-range-thumb {
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .plan button[data-taken] {
   background: #3a2c24;
