@@ -25,7 +25,13 @@ function pages(): Plugin {
       order: 'pre',
       handler(_html, ctx) {
         const f = files.find((x) => resolve(x.file) === resolve(ctx.filename));
-        return f ? render(f.page, f.t) : undefined;
+        // Links and pictures already point at finished public files; only the script is bundled.
+        return f
+          ? render(f.page, f.t).replace(
+              /<(link|img|source|image|meta property="og:image")(?=[ >])(?![^>]*\/src\/)/g,
+              '<$1 vite-ignore',
+            )
+          : undefined;
       },
     },
   };
