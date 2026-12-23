@@ -35,7 +35,9 @@ More: [direction](docs/DIRECTION.md), [motion](docs/MOTION.md), [critique](docs/
 
 ## Measured
 
-MEASURED
+Sizes from the production build, gzip: start script 17 KB, 3D code 170 KB. The kiln model is 305 KB gzip.
+
+Loading time, frame rate, memory, accessibility and the test suite have not been measured yet.
 
 ## Licence of the fonts
 

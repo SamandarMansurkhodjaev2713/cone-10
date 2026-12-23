@@ -21,9 +21,9 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 ## Round 3: the visitor's piece
 
 - Loading scene: nothing on the shelf said which pot is yours. A label follows it to whichever place is picked. Frame before and after picking a place.
-- First screen: the hint lay across the pot and its line stopped in the air. It now sits above the rim and points down. Frame.
+- First screen: the hint lay across the pot and its line stopped in the air. It now sits above the rim and points down. Not looked at yet.
 - Glaze scene: the three outcomes had no words. Captions stand under each pot, on a phone one pot and three buttons. Frame, 390 × 844.
-- Door shut: two bricks beside the spyhole hung half a course too high. Laid into their course when the model is packed. Frame.
+- Door shut: two bricks beside the spyhole hung half a course too high. Laid into their course when the model is packed. Not looked at yet.
 
 ## Round 4: page not found
 
