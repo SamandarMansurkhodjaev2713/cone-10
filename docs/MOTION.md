@@ -42,6 +42,6 @@ A sponge wipes the words off in two strokes, from below upwards, and leaves a we
 
 The camera follows the scroll by `1 − exp(−dt / 75 ms)`, the finger's groove by 70 ms, the wheel by 0.3 s up and 1.1 s down. The scroll itself is never touched. `dt` is capped at 50 ms.
 
-Interruptions: any input ends the intro. Reduced motion: same order, same words, cuts instead of travel, the wheel stands still and can still be shaped.
+Interruptions: any input makes the first pot rise 2.2 times faster, it never jumps; a hand on the clay keeps it when it is whole. Jumping to a later scene takes a finished pot along. Reduced motion: same order, same words, cuts instead of travel, the wheel stands still and can still be shaped.
 
 The clock sleeps in cold scenes 14 s after the last touch, and whenever the tab is hidden. Above 300° the air moves, so it runs.

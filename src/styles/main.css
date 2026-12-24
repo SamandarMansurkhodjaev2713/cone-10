@@ -64,7 +64,7 @@ html {
 }
 body {
   margin: 0;
-  font: 400 clamp(17px, 0.42vw + 13px, 22px) / 1.42 var(--face);
+  font: 400 clamp(17px, 0.42vw + 14px, 23px) / 1.42 var(--face);
   overflow-x: clip;
 }
 /* Bitter is lighter than Coustard at the same size. */
@@ -746,9 +746,11 @@ html[data-page='home'] main {
   min-height: 100svh;
 }
 .gl .scene {
-  height: calc(100svh * (1 + var(--hold, 0.5)));
-  /* A longer way to the next scene, where the picture between them is worth it. */
-  margin-bottom: calc(100svh * var(--pass, 0));
+  /* The words stay put a fifth of a screen longer than the scene, so they burn off in place and
+     never slide under the header. --pass is a longer way to the next scene, where the picture
+     between them is worth it. */
+  height: calc(100svh * (1.2 + var(--hold, 0.5)));
+  margin-bottom: calc(100svh * (var(--pass, 0) - 0.2));
 }
 .gl #open {
   height: calc(100svh * (1 + var(--hold, 0.5)) + var(--foot, 0px));
@@ -932,6 +934,28 @@ html:not(.gl) .aside {
   border: 6px solid transparent;
   border-top-color: var(--straw);
 }
+/* In the opened kiln, among everybody else's. */
+.mine.here {
+  position: fixed;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.4);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  transition:
+    transform 0.3s var(--heat),
+    opacity 0.15s,
+    visibility 0s 0.3s;
+}
+.mine.here.on {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+  transform: none;
+}
+html:not(.gl) .mine.here {
+  display: none;
+}
 .kinds {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1005,6 +1029,9 @@ label:has(:focus-visible) {
   align-items: center;
   text-decoration: underline;
   text-underline-offset: 5px;
+}
+.sizes:not([open]) .size {
+  display: none;
 }
 .size {
   display: grid;
@@ -1087,7 +1114,7 @@ input[type='range']::-moz-range-thumb {
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: clamp(14px, 0.8em, 18px);
+  font-size: clamp(14px, 0.86em, 20px);
   transition:
     transform 0.3s var(--heat),
     background-color 0.3s;
@@ -1177,6 +1204,7 @@ input[type='range']::-moz-range-thumb {
 }
 .swatches {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
@@ -1190,6 +1218,9 @@ input[type='range']::-moz-range-thumb {
 .sw {
   position: relative;
   display: grid;
+  /* The tile is never wider than its share of the row. */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 11px;
   font-size: 0.97em;
   line-height: 1.15;
@@ -1217,7 +1248,7 @@ input[type='range']::-moz-range-thumb {
 .sw::after {
   content: '';
   position: absolute;
-  inset: auto 0 -7px;
+  inset: auto 0 -10px;
   height: 4px;
   background: currentColor;
   transform: scaleX(0);
@@ -1291,6 +1322,13 @@ dt {
   margin-bottom: 0.1em;
   font-family: Cou, serif;
 }
+/* The footer is on its way up: what it is about to cut across has already gone. */
+.final :is(.lead, .act, .more) {
+  transition: opacity 0.25s;
+}
+.under .final :is(.lead, .act, .more) {
+  opacity: 0;
+}
 .more {
   display: flex;
   flex-wrap: wrap;
@@ -1357,6 +1395,8 @@ dt {
   position: relative;
   z-index: 2;
   background: var(--ink);
+  /* The page ends on a fraction of a pixel. */
+  box-shadow: 0 3px 0 var(--ink);
   color: var(--cream);
   padding: clamp(40px, 7vw, 100px) var(--edge) max(32px, env(safe-area-inset-bottom));
   display: grid;

@@ -66,6 +66,8 @@ function dice(seed: number): () => number {
 }
 
 const BOOKED = [31, 17, 8, 2];
+/** The two places behind the spy hole: the best view, so the potters let them go last. */
+const LAST = [38, 31];
 const LETTERS = 'ABCDEFGHIJKLMNOPRSTVWYZ';
 
 function loadOf(day: number, booked: number): (Guest | null)[] {
@@ -75,6 +77,7 @@ function loadOf(day: number, booked: number): (Guest | null)[] {
     const j = Math.floor(roll() * (k + 1));
     [ids[k], ids[j]] = [ids[j] as number, ids[k] as number];
   }
+  ids.sort((a, b) => LAST.indexOf(a) - LAST.indexOf(b));
   const load: (Guest | null)[] = Array.from({ length: PLACES }, () => null);
   const letter = () => LETTERS[Math.floor(roll() * LETTERS.length)] ?? 'A';
   for (const id of ids.slice(0, booked))
@@ -116,9 +119,10 @@ export function nearest(f: Firing, id: number): number[] {
     .slice(0, 2);
 }
 
-/** Where a new piece is set down when the visitor has not chosen: the most visible free place. */
+/** Where a new piece is set down when the visitor has not chosen: the most visible free place,
+ * the one behind the spy hole if it can be had. */
 export function suggested(f: Firing): number {
-  const order = [17, 16, 18, 15, 3, 2, 4, 19, 1, 5, 31, 30, 32, 14, 20];
+  const order = [31, 30, 32, 17, 16, 18, 15, 3, 2, 4, 19, 1, 5, 14, 20];
   return order.find((i) => !f.load[i]) ?? f.load.findIndex((g) => !g);
 }
 

@@ -25,13 +25,20 @@ export function firingPage(): void {
   const marks = $$<HTMLAnchorElement>('.scale a');
 
   // ---- where we are ------------------------------------------------------------------------
-  let tops: { top: number; end: number }[] = [];
+  /** Where a scene begins, where the way to the next one starts, and where its words let go. */
+  let tops: { top: number; end: number; free: number }[] = [];
   const foot = $('.foot');
+  let footHigh = 0;
   const survey = () => {
     // The last scene stays where it is while the footer comes up over it.
-    root.style.setProperty('--foot', `${foot?.offsetHeight ?? 0}px`);
+    footHigh = foot?.getBoundingClientRect().height ?? 0;
+    root.style.setProperty('--foot', `${footHigh}px`);
     const high = $('.stage')?.offsetHeight ?? innerHeight;
-    tops = scenes.map((s) => ({ top: s.offsetTop, end: s.offsetTop + s.offsetHeight - high }));
+    const linger = root.classList.contains('gl') ? high * 0.2 : 0;
+    tops = scenes.map((s, i) => {
+      const free = s.offsetTop + s.offsetHeight - high;
+      return { top: s.offsetTop, end: i < scenes.length - 1 ? free - linger : free, free };
+    });
   };
   const read = (): Walk => {
     const y = scrollY;
@@ -55,9 +62,20 @@ export function firingPage(): void {
   const follow = () => {
     const w = read();
     const f = w.at - Math.floor(w.at);
-    const live = f < 0.13 ? Math.floor(w.at) : f > 0.86 ? Math.ceil(w.at) : -1;
+    // Words leave after a seventh of a screen, however long the way to the next scene is, and come
+    // when the scene is all but there: any earlier and they would still be travelling over the pot.
+    const a = tops[Math.floor(w.at)];
+    const b = tops[Math.floor(w.at) + 1];
+    const share = a && b ? innerHeight / Math.max(innerHeight, b.top - a.end) : 1;
+    const live =
+      f < 0.135 * share ? Math.floor(w.at) : f > 1 - 0.045 * share ? Math.ceil(w.at) : -1;
     if (root.classList.contains('gl'))
       scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
+    const end = tops[tops.length - 1]?.end ?? 0;
+    scenes[scenes.length - 1]?.classList.toggle(
+      'under',
+      scrollY > end - footHigh + 0.08 * innerHeight,
+    );
     for (const a of asides) a.e.classList.toggle('on', w.at > a.from && w.at < a.to);
     const id = scenes[Math.round(w.at)]?.id ?? 'clay';
     const stop = id === 'form' ? 'clay' : id;
@@ -197,7 +215,8 @@ export function firingPage(): void {
   };
   const hands = (j: Journey) => {
     const wall = $('.wall');
-    const mine = $('.mine');
+    const mine = $('.placing')?.parentElement?.querySelector<HTMLElement>('.mine');
+    const here = $('.mine.here');
     const captions = $$('.outcomes li');
     let shown = '';
     onLang(() => {
@@ -222,18 +241,25 @@ export function firingPage(): void {
         if (wall.textContent !== says) wall.textContent = says;
         wall.classList.toggle('thin', weak);
       }
-      if (mine && Math.abs(j.walk.at - 2) < 0.15) {
+      const found = j.walk.at > 6.44 && j.walk.at < 6.95;
+      here?.classList.toggle('on', found && j.walk.at > 6.5 && j.walk.at < 6.88);
+      const label = found ? here : Math.abs(j.walk.at - 2) < 0.15 ? mine : null;
+      if (label) {
         const p = j.tip();
-        mine.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 100% - 12px))`;
+        label.style.translate = `calc(${p.x.toFixed(1)}px - 50%) calc(${p.y.toFixed(1)}px - 100% - 12px)`;
       }
-      if (Math.abs(j.walk.at - 4) < 0.2 && !phone.matches)
+      if (Math.abs(j.walk.at - 4) < 0.2 && !phone.matches) {
+        // The board with the words has left with the page; the captions stay with their pots.
+        const s = tops[4];
+        const gone = s ? Math.min(0, s.free - scrollY) + Math.max(0, s.top - scrollY) : 0;
         j.captions().forEach((p, i) => {
           const li = captions[i];
           if (!li) return;
           li.style.left = `${p.x.toFixed(1)}px`;
-          li.style.top = `${Math.min(p.y + 42, innerHeight - 62).toFixed(1)}px`;
+          li.style.top = `${(Math.min(p.y + 42, innerHeight - 62) - gone).toFixed(1)}px`;
           li.style.bottom = 'auto';
         });
+      }
     };
     const free = (e: PointerEvent) =>
       !(e.target as Element).closest(
@@ -307,7 +333,7 @@ export function firingPage(): void {
       if (id >= 0) choose(id);
     });
     for (const kind of ['wheel', 'keydown', 'touchstart'] as const)
-      addEventListener(kind, () => j.finishIntro(), { passive: true, once: true });
+      addEventListener(kind, () => j.hasten(), { passive: true, once: true });
     addEventListener('sound', () => j.wake());
   };
   // Two frames: the words are painted before a single byte of 3D is asked for.

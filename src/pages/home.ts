@@ -35,7 +35,8 @@ ${aside(2.15, 2.66, t.place.night)}
 <section class="scene" id="cone" data-hold="1.5"><div class="stage">${still('cone')}<div class="copy plate dark"><h2>${t.cone.title}</h2><p>${t.cone.lead}</p><p class="wide-only">${t.cone.note}</p></div></div></section>
 <section class="scene" id="cooling" data-hold=".7" style="--pass: 2.2"><div class="stage">${still('cooling')}<div class="copy sheet dark cool"><h2>${t.cooling.title}</h2><p class="lead">${t.cooling.lead}</p>
 <dl><div><dt>${t.cooling.facts.price}</dt><dd data-fact="price">${t.cooling.price(t.forms.jar.name, t.money(150))}</dd></div><div><dt>${t.cooling.facts.deposit}</dt><dd data-fact="deposit">${t.cooling.deposit(t.money(45))}</dd></div><div><dt>${t.cooling.facts.delivery}</dt><dd>${t.cooling.delivery}</dd></div><div><dt>${t.cooling.facts.oven}</dt><dd>${t.cooling.oven}</dd></div><div><dt>${t.cooling.facts.cracks}</dt><dd>${t.cooling.cracks}</dd></div></dl></div></div></section>
-${aside(6.16, 6.72, t.cooling.morning)}
+${aside(6.1, 6.72, t.cooling.morning)}
+<p class="tag mine here" aria-hidden="true">${t.place.yours}</p>
 <section class="scene" id="open" data-hold=".5"><div class="stage">${still('open')}<div class="copy sheet pale final"><h2 data-count><b data-days>${left.days}</b> <span data-until>${t.open.until(left.days, left.hours)}</span></h2>
 <p class="lead" data-yours>${t.open.yours(t.forms.jar.name, t.glazes.tenmoku.name)} ${t.open.pick}</p><p class="act">${cta(c)}</p><p class="more"><a class="line" href="${link(c, 'unloaded')}">${t.open.last}</a><button type="button" class="line sound listen" aria-pressed="false">${t.open.listen}</button></p></div></div></section>
 </main>${footer(c)}`;

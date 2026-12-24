@@ -109,3 +109,23 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Molten pots were flat orange shapes. The glaze moves on them in strings and waits in the rings. Frame at 1212 degrees.
 - Phone, last scene: the headline slid under the header. The scene stays, the footer comes up over it.
 - QA: whoever jumped ahead during the first throw never got a kiln: it waited for the throw to end, and the throw only ran while the wheel was on screen.
+
+## Round 15: the morning the kiln is opened
+
+- Director of photography: the first brick left in a wide shot and nobody saw it. The lens is now at the crown of the arch; one brick goes, and for a moment there is only the gap.
+- Set builder: bare mortar where the arch meets the shoulders of the kiln. Cut bricks fill it, course by course, with a joint along the arch.
+- Light: noon came through the first gap. The sun is low and yellow now and turns to plain day while the wall goes. The window on the pots was a hard star of light; it is softer.
+- A prop in front of the visitor's pot faded when it did not have to. It goes only for the places it really hides.
+
+## Round 16: the visitor's own pot comes first
+
+- Creative director: with half the wall down there were six pots on show and none was yours. The potters now take a notch straight down from the crown to your shelf, and the first thing behind the bricks is your piece, in the middle of the frame. Then the rest of the wall goes.
+- Suggested place: the middle of the top shelf, right behind the spy hole, so the pot can be seen through it while the kiln is still shut. The places behind are kept free, or another rim looks like a lid on your pot.
+- At white heat the frame was full of shelves or full of nothing. Between the glazes and the cones, and again on the way out, the pot glows in the middle.
+- Type designer: headlines slid under the header before they were gone. Every scene is a fifth of a screen longer than its words need, so they burn off where they stand.
+- The footer cut the last paragraph in half while it was coming up. What it is about to cover fades first.
+- Phone, first seconds: a small lump at the bottom and nothing above it. The lens is down at the wheel, the lump is half the width of the screen, and a finger on it makes it rise faster instead of ending the scene.
+- Desktop text is a pixel larger, the plan of the shelves 17 px at 1440.
+- The kiln opened on twenty pots and yours was one of them. The first sun is for your piece, the others wait in half shade until the wall is down, and a small label says which one is yours.
+- QA: in the middle of the way out the lens stood in the wall, on a phone in the brick itself. It stays inside now and opens up instead of stepping back.
+- Performance engineer: the first frame was drawn before the driver had finished its programs, and the page stood still for it. Nobody asks for a frame until they are built. Pictures of the brick are unpacked off the main thread.

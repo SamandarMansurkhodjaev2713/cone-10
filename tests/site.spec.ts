@@ -26,15 +26,21 @@ test.afterEach(({ page }) => {
   expect(errors.get(page)).toEqual([]);
 });
 
-/** Scrolls so that a scene is held on screen. */
-const hold = (page: Page, id: string) =>
-  page.evaluate((id) => {
+/** Scrolls so that a scene is held on screen, and waits for its words. */
+const hold = async (page: Page, id: string) => {
+  await page.evaluate((id) => {
     const s = document.getElementById(id);
     const high = document.querySelector<HTMLElement>('.stage')?.offsetHeight ?? innerHeight;
     // The footer comes up over the last scene, so that one is held at its beginning.
     const deep = id === 'open' ? 0.02 : 0.5;
     if (s) scrollTo({ top: s.offsetTop + (s.offsetHeight - high) * deep, behavior: 'instant' });
   }, id);
+  await expect(page.locator(`#${id}`)).not.toHaveClass(/away/);
+  // Words arrive under a wipe, and what is not wiped in yet cannot be pressed.
+  await page
+    .locator(`#${id} .copy`)
+    .evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
+};
 
 test('from the clay to a reserved place, by mouse', async ({ page }) => {
   await page.goto('./');
@@ -118,7 +124,6 @@ test('menu: can be turned back halfway, from where it is', async ({ page }) => {
     await new Promise((r) => setTimeout(r, 300));
     const was = wide();
     press('.plug');
-    await new Promise((r) => requestAnimationFrame(r));
     return [was, wide()];
   });
   // Neither end of the way: it turns round where it was.
@@ -255,16 +260,18 @@ test('the footer comes up over the last scene, and nothing runs under the header
     });
   const p = await at();
   expect(p.head).toBeGreaterThan(p.top - 24);
-  expect(p.foot).toBeCloseTo(await page.evaluate(() => innerHeight), 0);
+  // Its last pixels are a shadow: heights of text are fractions.
+  expect(Math.abs((p.foot ?? 0) - (await page.evaluate(() => innerHeight)))).toBeLessThan(2.5);
   // Coming back with the keyboard uncovers what has the focus.
   await page.locator('#open .glazed').focus();
   await expect(page.locator('#open .glazed')).toBeInViewport({ ratio: 1 });
-  const free = await page.evaluate(() => {
-    const e = document.querySelector('#open .glazed') as HTMLElement;
-    const r = e.getBoundingClientRect();
-    return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-  });
-  expect(free).toBe(true);
+  const free = () =>
+    page.evaluate(() => {
+      const e = document.querySelector('#open .glazed') as HTMLElement;
+      const r = e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+  await expect.poll(free).toBe(true);
 });
 
 test('reduced motion keeps the order of things', async ({ page }) => {

@@ -26,9 +26,9 @@
 | 5   | 573°       | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                       |
 | 6   | 1060°      | The number turns from straw to soot as the wall outshines it                                                            |
 | 7   | Glaze      | Cold table, three outcomes of one bucket, glaze climbs down from the lip                                                |
-| 8   | 1285°      | White-orange chamber, then the cones at 6 cm                                                                            |
-| 9   | Shut       | Up from the cones and backwards out of the spy hole in the bricked-up door; the hole glows                              |
-| 9½  | Unbricking | Third morning, the whole front. Bars out, first brick, first light, then brick after brick onto two piles               |
+| 8   | 1285°      | Your pot melting in the middle of the glow, then the cones at 6 cm                                                      |
+| 9   | Shut       | From the cones to your pot, then backwards out of the spy hole; the hole glows                                          |
+| 9½  | Unbricking | Third morning. First brick at the crown, a notch down to your pot, then the whole wall onto two piles                   |
 | 10  | Open       | Through the gap to the visitor's piece; it turns under a finger, days left beside it                                    |
 
 ## Shots, phone

@@ -11,8 +11,11 @@ const CORNERS = 72;
 /** Share of the whole job that one brick takes. */
 const EACH = 0.1;
 /** The first brick comes out alone, and for a moment there is only that gap. */
-const FIRST = 0.12;
-const REST = 0.25;
+const FIRST = 0.03;
+const REST = 0.17;
+/** By now the visitor's piece can be seen, and the rest of the wall follows. */
+const SEEN = 0.42;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
  * A kiln is not opened, it is taken down. The two bars that hold the door are drawn out sideways, then
@@ -54,47 +57,90 @@ export function doorDepth(out: IUniform<number>, bars: boolean): MeshDepthMateri
   return m;
 }
 
-/** Gives every brick its turn and its place in the pile. Returns the turns, in order. */
-export function masonry(g: BufferGeometry, range: number, x0: number, z0: number): number[] {
-  const p = g.getAttribute('position');
-  const count = Math.floor(p.count / CORNERS);
-  const bricks = Array.from({ length: count }, (_, id) => {
-    const lo = [Infinity, Infinity, Infinity];
-    const hi = [-Infinity, -Infinity, -Infinity];
-    for (let i = id * CORNERS; i < (id + 1) * CORNERS; i++)
-      [p.getX(i), p.getY(i), p.getZ(i)].forEach((v, k) => {
-        lo[k] = Math.min(lo[k] ?? v, v);
-        hi[k] = Math.max(hi[k] ?? v, v);
-      });
-    const [x, y, z] = lo.map((v, k) => (v + (hi[k] ?? v)) / 2) as [number, number, number];
-    // Never one from under another: a brick waits for those above it.
-    const wait = -y * range + 0.3 * Math.abs(x * range + x0) + 0.02 * Math.sin(id * 12.9);
-    return { id, x, y, z, wait };
-  }).sort((a, b) => a.wait - b.wait);
-  const home = new Float32Array(p.count * 4);
-  const pile = new Float32Array(p.count * 4);
-  const turns: number[] = [];
-  const laid = [0, 0];
-  bricks.forEach((b, n) => {
-    const turn = n ? REST + (1 - EACH - REST) * (n / (count - 1)) ** 0.8 : FIRST;
-    turns[n] = turn;
-    const right = b.x * range + x0 > 0 ? 1 : 0;
-    const at = laid[right] ?? 0;
-    laid[right] = at + 1;
-    const layer = Math.floor(at / 8);
-    const across = ((at % 2) - 0.5) * 0.236;
-    const along = (Math.floor((at % 8) / 2) - 1.5) * 0.119;
-    const odd = layer % 2 === 1;
-    const x = (right ? 1.36 : -1.36) + (odd ? along : across) - x0;
-    const z = 0.66 + (odd ? across : along) - z0;
-    const y = -0.167 + layer * 0.067;
-    const lie = (odd ? Math.PI / 2 : 0) + 0.05 * Math.sin(at * 7.3);
-    for (let i = b.id * CORNERS; i < (b.id + 1) * CORNERS; i++) {
-      home.set([b.x, b.y, b.z, turn], i * 4);
-      pile.set([x / range, y / range, z / range, lie], i * 4);
-    }
-  });
-  g.setAttribute('aHome', new BufferAttribute(home, 4));
-  g.setAttribute('aPile', new BufferAttribute(pile, 4));
-  return turns;
+interface Brick {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** The bricks of the door, and the order in which they come out. */
+export class Masonry {
+  /** When each brick starts, in order. */
+  turns: number[] = [];
+  private readonly bricks: Brick[];
+  private readonly home: BufferAttribute;
+  private readonly pile: BufferAttribute;
+
+  constructor(
+    g: BufferGeometry,
+    private readonly range: number,
+    private readonly at: readonly [number, number, number],
+  ) {
+    const p = g.getAttribute('position');
+    this.bricks = Array.from({ length: Math.floor(p.count / CORNERS) }, (_, id) => {
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (let i = id * CORNERS; i < (id + 1) * CORNERS; i++)
+        [p.getX(i), p.getY(i), p.getZ(i)].forEach((v, k) => {
+          lo[k] = Math.min(lo[k] ?? v, v);
+          hi[k] = Math.max(hi[k] ?? v, v);
+        });
+      const [x, y, z] = lo.map((v, k) => (v + (hi[k] ?? v)) / 2) as [number, number, number];
+      return { id, x, y, z };
+    });
+    this.home = new BufferAttribute(new Float32Array(p.count * 4), 4);
+    this.pile = new BufferAttribute(new Float32Array(p.count * 4), 4);
+    g.setAttribute('aHome', this.home);
+    g.setAttribute('aPile', this.pile);
+  }
+
+  /**
+   * First a notch, straight down from the crown to the shelf where the visitor's piece stands, so that
+   * it is the first thing behind the wall. Then the rest, course by course. Never one from under another.
+   */
+  notch(px: number, py: number): void {
+    const { range, at } = this;
+    const order = this.bricks
+      .map((b) => {
+        const x = b.x * range + at[0];
+        const y = b.y * range + at[1];
+        const first = Math.abs(x - px) < 0.25 && y > py - 0.04;
+        const wait = (first ? 0 : 9) - y + 0.3 * Math.abs(first ? x - px : x);
+        return { ...b, first, wait: wait + 0.02 * Math.sin(b.id * 12.9) };
+      })
+      .sort((a, b) => a.wait - b.wait);
+    const early = order.filter((b) => b.first).length;
+    const home = this.home.array as Float32Array;
+    const pile = this.pile.array as Float32Array;
+    const laid = [0, 0];
+    this.turns = [];
+    order.forEach((b, n) => {
+      const turn =
+        n === 0
+          ? FIRST
+          : n < early
+            ? lerp(REST, SEEN, n / early)
+            : lerp(SEEN, 1 - EACH, ((n - early) / (order.length - 1 - early)) ** 0.8);
+      this.turns.push(turn);
+      const lean = (laid[1] ?? 0) - (laid[0] ?? 0);
+      const right =
+        Math.abs(lean) > 8 ? Number(lean < 0) : Number(b.x * range + at[0] > (b.first ? px : 0));
+      const k = laid[right] ?? 0;
+      laid[right] = k + 1;
+      const layer = Math.floor(k / 8);
+      const across = ((k % 2) - 0.5) * 0.236;
+      const along = (Math.floor((k % 8) / 2) - 1.5) * 0.119;
+      const odd = layer % 2 === 1;
+      const x = (right ? 1.36 : -1.36) + (odd ? along : across) - at[0];
+      const z = 0.66 + (odd ? across : along) - at[2];
+      const y = -0.167 + layer * 0.067;
+      const lie = (odd ? Math.PI / 2 : 0) + 0.05 * Math.sin(k * 7.3);
+      for (let i = b.id * CORNERS; i < (b.id + 1) * CORNERS; i++) {
+        home.set([b.x, b.y, b.z, turn], i * 4);
+        pile.set([x / range, y / range, z / range, lie], i * 4);
+      }
+    });
+    this.home.needsUpdate = this.pile.needsUpdate = true;
+  }
 }

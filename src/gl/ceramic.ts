@@ -43,6 +43,7 @@ export interface CeramicUniforms {
   /** The four burners of the kiln, each with its own flicker. */
   uBurn: IUniform<Vector4>;
   /** 0 while nothing but its own glow lights the pot: then its colour is not worked out. */
+  /** 0 when only the glow is left, so daylight need not be worked out; else how much of the day it gets. */
   uLit: IUniform<number>;
 }
 
@@ -282,7 +283,7 @@ if (glazeOn > .001 && uLit > .5) {
   s.rough = mix(s.rough, gr, cover); s.coat = mix(s.coat, gc, cover); s.coatRough = mix(s.coatRough, .035 + .06 * (1. - gc), cover);
   s.thick = t * cover;
 }
-diffuseColor.rgb = s.colour;
+diffuseColor.rgb = s.colour * (uLit > .5 ? uLit : 1.);
 `;
 
 /** Slope of the surface along and around the pot, turned into a new normal. */
@@ -424,10 +425,16 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
         }`,
       )
       .replace(
+        '#include <lights_fragment_maps>',
+        'material.clearcoatRoughness = max(.02, s.coatRough);\n#include <lights_fragment_maps>',
+      )
+      .replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>
         /* in the glow every wall is as bright as the glass, so its edge has nothing dark to mirror */
-        material.clearcoat = s.coat * (1. - smoothstep(420., 800., uHeat)); material.clearcoatRoughness = max(.02, s.coatRough);
+        material.clearcoat = s.coat * (1. - smoothstep(420., 800., uHeat)); 
+        /* the sun is a wide soft patch in uneven glass; the window keeps its sharp edges */
+        material.clearcoatRoughness = max(.115, s.coatRough);
         /* glass has one surface: under it there is colour, and no second, blurred window */
         float under_ = 1. - s.coat * mix(.55, 1., step(.01, s.thick)); material.specularColor *= under_; material.specularColorBlended *= under_; material.specularF90 *= under_;`,
       );

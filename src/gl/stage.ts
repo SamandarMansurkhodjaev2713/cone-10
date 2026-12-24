@@ -15,6 +15,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { breath } from './breath';
 import { NOISE, noise } from './glsl';
 
 export interface View {
@@ -227,6 +228,18 @@ export class Stage {
     const done = this.renderer.compileAsync(v.scene, v.camera);
     this.renderer.setRenderTarget(null);
     return done;
+  }
+
+  /** The same, one object a frame: writing out twenty programs at once stops the wheel. */
+  async compileGently(v: View): Promise<void> {
+    for (const child of [...v.scene.children]) {
+      if ('isLight' in child) continue;
+      this.renderer.setRenderTarget(this.a);
+      this.renderer.compile(child, v.camera, v.scene);
+      this.renderer.setRenderTarget(null);
+      await breath();
+    }
+    await this.compile(v);
   }
 
   /** The second scene's target is made before anyone scrolls: made on demand it would cost a frame. */

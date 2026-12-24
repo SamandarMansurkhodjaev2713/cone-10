@@ -106,7 +106,10 @@ if (only !== 'ware') {
       ([i, h]) => {
         const s = document.querySelectorAll('.scene')[i];
         const high = document.querySelector('.stage').offsetHeight;
-        scrollTo({ top: s.offsetTop + (s.offsetHeight - high) * h, behavior: 'instant' });
+        // Words stay a fifth of a screen longer than their scene; over the last one comes the footer.
+        const last = !s.nextElementSibling?.matches('.scene, .aside');
+        const top = s.offsetTop + (last ? 4 : (s.offsetHeight - high * 1.2) * h);
+        scrollTo({ top, behavior: 'instant' });
       },
       [scene, hold],
     );
@@ -118,7 +121,7 @@ if (only !== 'ware') {
       ([i, k]) => {
         const high = document.querySelector('.stage').offsetHeight;
         const [a, b] = [...document.querySelectorAll('.scene')].slice(i, i + 2);
-        const end = a.offsetTop + a.offsetHeight - high;
+        const end = a.offsetTop + a.offsetHeight - high * 1.2;
         scrollTo({ top: end + (b.offsetTop - end) * k, behavior: 'instant' });
       },
       [scene, f],
@@ -132,7 +135,7 @@ if (only !== 'ware') {
   }
   // Frames for the inner pages: the loaded kiln red-hot, the cones, the bricks of the door.
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await between(4, 0.66);
+  await between(4, 0.55);
   await save(page, 'kiln-hot');
   await page.setViewportSize({ width: 1200, height: 900 });
   await at(5, 0.85);

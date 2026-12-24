@@ -6,18 +6,20 @@ import {
   CylinderGeometry,
   DirectionalLight,
   Group,
+  ImageBitmapLoader,
   InstancedBufferAttribute,
   InstancedMesh,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
+  RingGeometry,
   Scene,
   SRGBColorSpace,
-  type Texture,
-  TextureLoader,
+  Texture,
   Vector3,
   Vector4,
   type IUniform,
@@ -28,9 +30,10 @@ import { columnOf, type Firing, isBack, PLACES, shelfOf } from '../state/calenda
 import { FORMS, GLAZES, type Kind } from '../state/forms';
 import { ceramic, type CeramicUniforms, ceramicUniforms, latheGeometry } from './ceramic';
 import { throwForm } from './clay';
-import { BARS, doorDepth, masonry, TAKE } from './door';
+import { BARS, doorDepth, Masonry, TAKE } from './door';
 import { breathe, BURNERS, flames } from './flames';
 import { HEAT, NOISE, noise } from './glsl';
+import { infill } from './infill';
 import skinUrl from '../assets/brick-skin.webp';
 import skinSmallUrl from '../assets/brick-skin-s.webp';
 import highUrl from '../assets/brick-high.webp';
@@ -124,6 +127,8 @@ void leanOver(inout vec3 p, inout vec3 n){
   n = vec3(n.x * cos(d) - n.y * sin(d), n.x * sin(d) + n.y * cos(d), n.z);
 }`;
 
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
 export const placeAt = (id: number): Vector3 =>
   new Vector3(
     (columnOf(id) - 3) * 0.152,
@@ -162,7 +167,10 @@ export class Kiln {
   private readonly shut: IUniform<number> = { value: 0 };
   /** 0 while the door stands, 1 when its last brick lies in the pile. */
   private readonly out: IUniform<number> = { value: 1 };
-  private turns: number[] = [];
+  /** The light on everybody else's pieces. */
+  private readonly others: IUniform<number> = { value: 1 };
+  private masonry: Masonry | null = null;
+  private notched = -1;
   /** The white wash on the shelves lights every pot from below. */
   readonly floor = new Vector3();
   private nearProp = 0;
@@ -201,16 +209,25 @@ export class Kiln {
   }
 
   async load(download: Promise<ArrayBuffer>): Promise<void> {
-    const pictures = new TextureLoader();
-    const [file, skin, high] = await Promise.all([
+    // Decoded off the main thread: a picture of this size unpacked at first use is a dropped frame.
+    const pictures = new ImageBitmapLoader().setOptions({
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    });
+    const [file, paint, height] = await Promise.all([
       download,
       pictures.loadAsync(this.phone ? skinSmallUrl : skinUrl),
       pictures.loadAsync(this.phone ? highSmallUrl : highUrl),
       MeshoptDecoder.ready,
     ]);
+    const skin = new Texture(paint);
+    const high = new Texture(height);
     skin.colorSpace = SRGBColorSpace;
     for (const t of [skin, high]) {
       t.flipY = false;
+      t.generateMipmaps = true;
+      t.minFilter = LinearMipmapLinearFilter;
+      t.needsUpdate = true;
       t.anisotropy = this.phone ? 2 : 8;
     }
     this.skin.value = skin;
@@ -240,6 +257,24 @@ export class Kiln {
       lump.setAttribute('aTone', new BufferAttribute(new Float32Array(96).fill(0.7), 4));
       const m = new Mesh(lump, this.paint('mortar', 'face'));
       m.position.set(x, 1.285, 0.005);
+      this.scene.add(m);
+    }
+    // The joint round the arch, over the ends of the cut bricks.
+    const across = 0.6935;
+    const collar = new RingGeometry(1.52, 1.541, 64, 1, Math.PI / 2 - across, across * 2);
+    const n = collar.getAttribute('position').count;
+    collar.setAttribute('aTone', new BufferAttribute(new Float32Array(n * 4).fill(0.86), 4));
+    const joint = new Mesh(collar, this.paint('mortar', 'face'));
+    joint.position.set(0, 0.1618, 0.1115);
+    joint.receiveShadow = true;
+    this.scene.add(joint);
+    for (const side of [-1, 1]) {
+      const bed = new PlaneGeometry(0.235, 0.012);
+      bed.setAttribute('aTone', new BufferAttribute(new Float32Array(16).fill(0.86), 4));
+      const m = new Mesh(bed, joint.material);
+      m.position.set(side * 0.909, 1.243, 0.1115);
+      m.rotation.z = side * 0.878;
+      m.receiveShadow = true;
       this.scene.add(m);
     }
     // Mortar under the floor's edges: through the open joints one could see out of the kiln.
@@ -274,11 +309,12 @@ export class Kiln {
     );
     const short = new Int16Array(raw.buffer);
     const small = new Int8Array(raw.buffer);
-    const pos = new Int16Array(part.vertices * 4);
-    const nor = new Int8Array(part.vertices * 4);
-    const tone = new Uint8Array(part.vertices * 4);
+    let pos = new Int16Array(part.vertices * 4);
+    let nor = new Int8Array(part.vertices * 4);
+    let tone = new Uint8Array(part.vertices * 4);
     const cone = part.material === 'cone';
-    const skin = part.stride === 20 ? new Uint16Array(part.vertices * 2) : null;
+    let faces = new Uint32Array(index.buffer);
+    let skin = part.stride === 20 ? new Uint16Array(part.vertices * 2) : null;
     const word = new Uint16Array(raw.buffer);
     for (let i = 0; i < part.vertices; i++) {
       const b = i * part.stride;
@@ -289,12 +325,20 @@ export class Kiln {
       tone.set(raw.subarray(b + 12, b + 16), i * 4);
       if (skin) skin.set(word.subarray(b / 2 + 8, b / 2 + 10), i * 2);
     }
+    if (part.name === 'face' && skin) {
+      const more = infill({ position: pos, normal: nor, tone, skin, index: faces }, range);
+      pos = more.position;
+      nor = more.normal;
+      tone = more.tone;
+      skin = more.skin;
+      faces = more.index;
+    }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 4, true));
     g.setAttribute('normal', new BufferAttribute(nor, 4, true));
     g.setAttribute('aTone', new BufferAttribute(tone, 4, true));
     if (skin) g.setAttribute('aSkin', new BufferAttribute(skin, 2, true));
-    g.setIndex(new BufferAttribute(new Uint32Array(index.buffer), 1));
+    g.setIndex(new BufferAttribute(faces, 1));
     const bend: IUniform<number> = { value: 0 };
     const where =
       part.name.startsWith('door') || part.name === 'plug'
@@ -316,7 +360,7 @@ export class Kiln {
       else mesh.position.set(...part.at);
       // Nobody closes the spy hole while the cones are watched, so the plug is never in it.
       if (part.name === 'plug') return;
-      if (part.name === 'door') this.turns = masonry(g, range, part.at[0], part.at[2]);
+      if (part.name === 'door') this.masonry = new Masonry(g, range, part.at);
       if (part.name !== 'plug')
         mesh.customDepthMaterial = doorDepth(this.out, part.name === 'door_frame');
       this.door.add(mesh);
@@ -525,7 +569,7 @@ export class Kiln {
       const shared = {
         ...ceramicUniforms(makePath()),
         uFloor: { value: this.floor },
-        uLit: this.lit,
+        uLit: this.others,
         uBurn: this.burn,
       };
       for (const form of FORMS) {
@@ -565,6 +609,8 @@ export class Kiln {
         const at = placeAt(id).add(
           new Vector3(Math.sin(id * 3.1) * 0.006, 0.0005, Math.cos(id * 5.3) * 0.009 - 0.004),
         );
+        // Nothing stands right behind the visitor's piece: its outline has to be its own.
+        if (id === mine + 7 && isBack(id)) at.x += columnOf(id) > 2 ? -0.076 : 0.076;
         m.compose(
           at,
           new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), id * 2.1),
@@ -612,9 +658,12 @@ export class Kiln {
     this.tiles.visible = k > 0.01;
   }
 
-  /** Steps aside whatever stands between the lens and a piece on the back row. */
-  clear(mine: number, amount: number): void {
-    this.nearProp = Math.abs(columnOf(mine) - 3) < 2 ? amount * 1.01 : 0;
+  /**
+   * Steps aside whatever stands between the lens and a piece on the back row. The middle prop goes for
+   * the place behind it, and with `prop` for the two beside that as well.
+   */
+  clear(mine: number, amount: number, prop: 0 | 1): void {
+    this.nearProp = Math.abs(columnOf(mine) - 3) < 1 + prop ? amount * 1.01 : 0;
     const key = isBack(mine) ? Math.round(amount * 100) : 0;
     if (key === this.hidden) return;
     this.hidden = key;
@@ -637,6 +686,10 @@ export class Kiln {
   update(o: {
     heat: number;
     day: number;
+    /** 1 when the daylight is the first of the morning. */
+    dawn: number;
+    /** What the other pieces get of it, 0.51…1: the first sun through the wall is for the visitor's. */
+    shade: number;
     /** Share of the door that has been taken down, 0…1. Beyond 1 it is not there at all. */
     out: number;
     /** 1 while the lens is at the door: the prop in front of it is not drawn. */
@@ -650,11 +703,14 @@ export class Kiln {
     this.time.value = o.time;
     breathe(this.burn.value, o.burn, o.time);
     this.lit.value = o.day > 0.001 || o.burn > 0.001 ? 1 : 0;
+    this.others.value = this.lit.value * o.shade;
     this.sun.intensity = 3.4 * o.day;
+    // Morning comes in low and yellow, and turns to plain day while the wall comes down.
+    this.sun.color.setRGB(lerp(0.9, 1, o.dawn), lerp(0.93, 0.62, o.dawn), lerp(1, 0.32, o.dawn));
     this.scene.environmentIntensity = 1.05 * o.day;
     this.door.visible = o.out < 1;
     this.out.value = o.out;
-    const gap = Math.min(1, Math.max(0, (o.out - 0.14) / 0.72));
+    const gap = Math.min(1, Math.max(0, (o.out - 0.08) / 0.5));
     this.shut.value = 1 - gap * gap * (3 - 2 * gap);
     this.prop.value = o.plug > 0.5 ? 1.01 : this.nearProp;
     for (const g of this.guests) g.material.envMapIntensity = this.indoors;
@@ -676,10 +732,23 @@ export class Kiln {
     this.cones.forEach((c, i) => (c.bend.value = bends[i] ?? 0));
   }
 
+  /** The two pictures of the brick, to be handed to the graphics chip one at a time. */
+  get pictures(): (Texture | null)[] {
+    return [this.skin.value, this.high.value];
+  }
+
+  /** Plans the taking down for the piece that has to be seen first. */
+  notch(place: number): void {
+    if (!this.masonry || place === this.notched) return;
+    this.notched = place;
+    const spot = placeAt(place);
+    this.masonry.notch(spot.x, spot.y);
+  }
   /** How many bricks have been touched so far: each one can be heard. */
   get taken(): number {
+    const turns = this.masonry?.turns ?? [];
     let n = 0;
-    while (n < this.turns.length && (this.turns[n] ?? 1) < this.out.value) n++;
+    while (n < turns.length && (turns[n] ?? 1) < this.out.value) n++;
     return n;
   }
 

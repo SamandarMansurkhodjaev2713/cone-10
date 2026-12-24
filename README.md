@@ -37,12 +37,12 @@ More: [direction](docs/DIRECTION.md), [motion](docs/MOTION.md), [critique](docs/
 
 |                          | Desktop             | Phone, emulated: 4G, processor slowed 4 times |
 | ------------------------ | ------------------- | --------------------------------------------- |
-| Largest paint            | 0.52 s              | 0.74 s                                        |
-| Layout shift             | 0.0001              | 0                                             |
-| Weight, 3D included      | 729 KB              | 751 KB                                        |
-| Scrolling the whole page | 106 frames a second | 121 frames a second                           |
+| Largest paint            | 0.12 s              | 1.07 s                                        |
+| Layout shift             | 0.005               | 0.003                                         |
+| Weight, 3D included      | 2.45 MB             | 1.73 MB                                       |
+| Scrolling the whole page | 115 frames a second | 120 frames a second                           |
 
-The start script is 17 KB gzip. Real phones have not been tested, and the emulated one has the graphics chip of a laptop. Conditions and the memory budget are in [performance](docs/PERFORMANCE.md).
+The start script is 20 KB gzip. Real phones have not been tested, and the emulated one has the graphics chip of a laptop. Conditions and the memory budget are in [performance](docs/PERFORMANCE.md).
 
 ![The whole firing on a computer](docs/media/desktop.jpg)
 
