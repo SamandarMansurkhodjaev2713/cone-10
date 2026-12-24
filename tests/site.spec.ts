@@ -38,6 +38,16 @@ const lit = async (page: Page) => {
   return real;
 };
 
+/** The front between two pages has gone over: closing the page under it would count as an error. */
+const arrived = async (page: Page) => {
+  await expect(page.locator('h1')).toBeVisible();
+  const burning = () =>
+    page.evaluate(() =>
+      document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'climb'),
+    );
+  await expect.poll(burning).toBe(false);
+};
+
 /** Scrolls so that a scene is held on screen, and waits for its words. */
 const hold = async (page: Page, id: string) => {
   await page.evaluate((id) => {
@@ -124,6 +134,7 @@ test('a wrong address inside /ru/ is lost in Russian', async ({ page, request })
     .toBeGreaterThan(0);
   await page.locator('main .glazed').click();
   await expect(page).toHaveURL(/\/ru\/$/);
+  await arrived(page);
 });
 
 test('the same way with the keyboard alone', async ({ page, browserName }) => {
@@ -432,6 +443,7 @@ test('the page ends with the piece and a way to buy it', async ({ page }) => {
   }
   await page.locator('#open .glazed').click();
   await expect(page).toHaveURL(/order\/$/);
+  await arrived(page);
 });
 
 test('the footer comes up over the last scene, and nothing runs under the header', async ({
