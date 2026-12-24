@@ -159,12 +159,14 @@ export const en = {
       top: 'Top shelf, so the glaze will travel.',
       calm: 'A calm spot. The glaze should stay where we put it.',
     },
+    load: 'Loading day. Nothing may touch its neighbour: glaze is also glue.',
     night: 'One night on a low flame, until the last water has left the clay.',
     chosen: (p: string) => `Yours: ${p.charAt(0).toLowerCase()}${p.slice(1)}.`,
   },
   quartz: {
     title: 'The quartz turns over',
     lead: 'Every grain of quartz in the clay grows by about two per cent, all at once. Go too fast and the pot cracks. We take 40 minutes over 50 degrees.',
+    red: 'From here the kiln needs no lamp. The pots light it themselves.',
     melt: 'Past 1,100° the dust melts. Now it’s glass, and it runs.',
   },
   glaze: {
@@ -183,6 +185,7 @@ export const en = {
     title: '48 hours with the door shut',
     lead: 'Open it early and the glaze crazes. We sit on our hands.',
     morning: 'Third morning. The door comes down, brick by brick.',
+    warm: 'Still warm. An hour before anybody touches one.',
     facts: {
       price: 'Price',
       deposit: 'Deposit',

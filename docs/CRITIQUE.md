@@ -175,6 +175,20 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Editor: "Shelf 3, place 4, top shelf. Top shelf, so the glaze will travel." The place is named once. In Russian the two links of the last screen are short enough to stand side by side.
 - The pot on the shelf card was a grey ghost: a shorthand in the styles threw its glaze away.
 
+## Round 21: an impatient guest, on somebody else's screen
+
+- The guest: "For two seconds there is nothing under the headline, and a tag points at the air." The wheel with the pot on it is in the first paint now, a picture cut out of its wall and laid exactly where the camera will look. The scene takes over at the same spot. The tag waits for the clay.
+- Motion designer: with a pot already standing there, a lump falling from above made no sense. The pot is slapped down and drawn up again. It says the headline better than the old throw did. A wheel, a key or a finger ends it within 0.4 seconds.
+- The guest: "I press Back and land in the middle of the page." The page returns to the pixel from every link, in both languages, and there is a test for each way. A press on the last button no longer moves the page by the height of the footer first: only the keyboard needs that.
+- The guest: "833 degrees, and not a word. What am I looking at?" There is a line of words on every stretch between two scenes now: loading day, the red heat, the hour nobody touches anything. A test walks the page in a hundred steps and counts the silent ones.
+- Art director: at 1,227 degrees, the very moment the glaze turns to glass, the camera was looking at an empty wall. The glaze melts in front of the lens; then one step back, two shelves glowing, and in to the cones.
+- The number 1285 stood half behind the words when the lens moved on. It is gone before the lens leaves.
+- Shader lead: hot air never stops, so a page at rest was drawn with the few pixels meant for scrolling. At rest it is sharp within a fifth of a second.
+- Red heat was one dark red. The eye opens up to it, and the edges can be seen.
+- The menu took 0.72 seconds. It takes 0.44, and its links answer from the first frame.
+- After a change of language in place the browser looked for the icon in a folder that does not exist. Paths are made whole before the address changes.
+- Until the canvas is ready, and wherever it never comes, every scene has its still, with one of its own for upright screens: on a phone they used to be cut through the pot.
+
 ## What each of us asked, and what changed
 
 | Who                | The question                                       | What changed                                                                                           |

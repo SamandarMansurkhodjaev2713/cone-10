@@ -154,6 +154,16 @@ export const placeAt = (id: number): Vector3 =>
 /** How much a piece shrinks to share a shelf with six others. */
 export const fit = (belly: number, height: number) => Math.min(1, 0.071 / belly, 0.235 / height);
 
+/**
+ * While it gets hotter the ware is behind the walls by some fifty degrees. At one and the same heat
+ * everything in a kiln glows alike, and a pot before its wall cannot be seen.
+ */
+export const behind = (heat: number): number => {
+  const up = Math.min(1, Math.max(0, (heat - 600) / 160));
+  const even = Math.min(1, Math.max(0, (1190 - heat) / 130));
+  return 52 * up * even;
+};
+
 export class Kiln {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(30, 1, 0.02, 9);
@@ -737,7 +747,7 @@ export class Kiln {
     this.floor.setScalar(0.24 * this.indoors);
     const u = this.guests[0]?.u;
     if (u) {
-      u.uHeat.value = o.heat;
+      u.uHeat.value = o.heat - (this.after ? 0 : behind(o.heat));
       u.uFired.value = o.fired;
       u.uGlazed.value = 1;
       u.uRaw.value = o.raw;

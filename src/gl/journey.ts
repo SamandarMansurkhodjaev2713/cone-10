@@ -7,7 +7,7 @@ import { firing, keep, luck, onPiece, piece, tell } from '../state/piece';
 import { daysAt } from '../state/week';
 import { type Clay, clone, lump, mix as mixClay, pull, rowAt, ROWS, settle, wallOut } from './clay';
 import { Digits } from './digits';
-import { fit, Kiln, placeAt } from './kiln';
+import { behind, fit, Kiln, placeAt } from './kiln';
 import { workshopLight } from './light';
 import { Pot, potGeometry } from './pot';
 import { Room } from './room';
@@ -38,8 +38,11 @@ const near = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 
 /** Seconds for the air to boil once over the frame when the page goes somewhere far. */
 const LEAP = 0.72;
-/** The first throw, in seconds: the lump is in the air, then it runs off centre, then it is opened. */
-const THROW = { fall: 0.3, centred: 1.05, whole: 2.3 };
+/**
+ * The first throw, in seconds. The page opens with a finished pot on the wheel, and nothing is finished
+ * until it is fired: it is slapped down into a lump, runs off centre, and is drawn up again.
+ */
+const THROW = { fall: 0.4, centred: 1.12, whole: 2.4 };
 
 interface Frame {
   p: Vector3;
@@ -127,7 +130,9 @@ export class Journey {
   private slow = 0;
   private calm = 0;
   /** Share of the pixels each scene can afford while something moves, learnt on this very machine. */
-  private readonly share = [1, 1, 0.9, 0.76, 0.9, 0.9, 0.9, 0.76];
+  private readonly share = [1, 1, 0.9, 0.74, 0.7, 0.72, 0.72, 0.74];
+  /** The same for hot air over a page that stands still. */
+  private resting = 0.88;
   /** The beat of the display, ms. */
   private beat = 16.7;
   private width = 1;
@@ -233,16 +238,11 @@ export class Journey {
     this.shown = clone(piece.clay);
     if (o.intro && !o.quiet) {
       this.start = lump(piece.clay);
-      this.shown = clone(this.start);
       this.intro = 0;
       this.hurry = o.intro;
       this.fresh = true;
-      this.close = 1;
       this.speed = 7;
-    } else {
-      this.opened();
-      if (!o.quiet) this.close = 0.35;
-    }
+    } else this.opened();
     this.reshape();
     const view = (scene: View['scene'], camera: PerspectiveCamera): View => ({
       scene,
@@ -345,9 +345,9 @@ export class Journey {
     this.wake();
   }
 
-  /** An impatient hand never makes the pot jump: it only goes up quicker. */
+  /** An impatient hand never makes the pot jump, and never waits: what is left takes 0.4 s. */
   hasten(): void {
-    this.hurry = Math.max(this.hurry, 2.2);
+    this.hurry = Math.max(this.hurry, ((1 - this.intro) * THROW.whole) / 0.4);
   }
   finishIntro(): void {
     if (this.intro < 1) {
@@ -582,13 +582,18 @@ export class Journey {
     const dt = Math.min(0.05, gap / 1000);
     this.time += dt;
     const more = this.step(dt);
-    this.watch(gap);
+    this.watch(gap, this.along === this.goal && !this.hand && this.temperature > 300);
     // The last frame before the clock stops is the one people look at longest: it is always sharp.
-    const goal = more ? (this.share[Math.round(this.walk.at)] ?? 1) : 1;
+    // Hot air keeps the clock running over a page that stands still, and there people look too.
+    const rests = this.along === this.goal && this.leap === 0 && !this.hand && this.intro >= 1;
+    const spare = this.share[Math.round(this.walk.at)] ?? 1;
+    const goal = !more ? 1 : rests ? Math.max(this.resting, spare) : spare;
     const gone = goal - this.stage.quality;
     const sharpening = Math.abs(gone) > 0.004 && this.leap === 0;
     if (this.leap === 0)
-      this.stage.quality = sharpening ? this.stage.quality + gone * near(dt, 0.35) : goal;
+      this.stage.quality = sharpening
+        ? this.stage.quality + gone * near(dt, rests ? 0.16 : 0.35)
+        : goal;
     this.draw();
     this.lastDraw = true;
     this.onFrame?.();
@@ -600,19 +605,27 @@ export class Journey {
    * Spends fewer pixels where frames miss the beat of the display. The change is eased over a third of a
    * second and only lives while things move: a picture at rest is always drawn in full.
    */
-  private watch(gap: number): void {
+  private watch(gap: number, rests: boolean): void {
     // Seconds of this mean that a processor is drawing; a single long frame is only somebody else's.
     this.crawl = gap > 250 ? this.crawl + 1 : Math.max(0, this.crawl - 2);
     if (this.crawl > 8) this.leave();
     if (gap > 200) return;
     this.beat = clamp(gap < this.beat ? lerp(this.beat, gap, 0.2) : this.beat * 1.0006, 6.5, 17);
     this.calm += gap;
-    this.slow = clamp(this.slow + (gap > this.beat * 1.45 ? 1 : -0.15), 0, 20);
-    const i = Math.round(this.walk.at);
-    const now = this.share[i] ?? 1;
-    if (this.slow > 6 && this.calm > 500 && now > 0.42) {
-      this.share[i] = Math.max(0.42, now * 0.82);
-      this.slow = this.calm = 0;
+    // Standing still, only frames that can be seen one by one are too long.
+    const long = rests ? 30 : this.beat * 1.45;
+    this.slow = clamp(this.slow + (gap > long ? 1 : -0.15), 0, 20);
+    if (this.slow <= 5 || this.calm < 400) return;
+    this.slow = this.calm = 0;
+    if (rests) this.resting = Math.max(0.55, this.resting * 0.84);
+    else {
+      // What was learnt in one scene holds for its neighbours: they are the same room.
+      const i = Math.round(this.walk.at);
+      const kiln = i > 2;
+      const to = (this.share[i] ?? 1) * 0.8;
+      this.share.forEach((s, k) => {
+        if (k > 2 === kiln) this.share[k] = Math.max(0.42, k === i ? to : Math.min(s, to * 1.12));
+      });
     }
   }
 
@@ -679,7 +692,8 @@ export class Journey {
         this.intro = Math.min(1, this.intro + dt / (this.fresh ? THROW.whole / this.hurry : 1.1));
         const t = this.intro * THROW.whole;
         if (this.fresh) {
-          this.close = 1 - ease(THROW.fall, THROW.whole, t);
+          this.close =
+            t < THROW.fall ? (t / THROW.fall) ** 3 : 1 - ease(THROW.fall, THROW.whole, t);
           if (!this.hit && t >= THROW.fall) {
             this.hit = true;
             this.room.drops.burst(this.start?.r[0] ?? 0.04);
@@ -687,7 +701,11 @@ export class Journey {
           }
         }
         const from = this.fresh ? THROW.centred / THROW.whole : 0.14;
-        if (this.start) mixClay(this.start, piece.clay, ease(from, 1, this.intro), this.shown);
+        if (this.fresh && t < THROW.fall && this.start) {
+          // The hand gathers speed: for the first tenth of a second nothing seems to happen.
+          mixClay(piece.clay, this.start, (t / THROW.fall) ** 3, this.shown);
+        } else if (this.start)
+          mixClay(this.start, piece.clay, ease(from, 1, this.intro), this.shown);
         if (this.intro >= 1) {
           this.fresh = false;
           this.opened();
@@ -1016,6 +1034,15 @@ export class Journey {
         ph ? 0.0 : -0.2,
       );
     };
+    /** Between your piece and the cones: two shelves of melting glass. */
+    const hearth = (): Frame => {
+      const frame = ph ? Math.max(0.42 / aspect, 0.7) : 0.66;
+      const f = this.lend(0, ph ? 0.1 : 0.04);
+      const x = lerp(spot.x, 0.294, 0.5);
+      f.p.set(x + 0.1, 0.8, -0.2 + frame / (2 * TAN));
+      f.t.set(x, 0.72, -0.2);
+      return f;
+    };
     const shut = (): Frame => {
       const frame = ph ? 0.36 / aspect : 0.5;
       const f = this.lend(ph ? 0 : -0.36, ph ? this.free.cooling.y : 0.05);
@@ -1070,13 +1097,17 @@ export class Journey {
     if (at < 3) return this.blend(kept(0), wide(), ease(0.5, 1, at - 2));
     if (at <= 4) return this.blend(wide(), kept(0), ease(ph ? 0.4 : 0.05, 0.95, at - 3));
     if (at <= 5) {
-      const back = this.blend(kept(ease(0, 0.5, at - 4)), mine(0), ease(0.34, 0.7, at - 4));
-      return at < 4.74 ? back : this.blend(back, cones(), ease(0.74, 1, at - 4));
+      // The glaze melts right before the lens; then a step back to see all of it glow, and in to the cones.
+      const f = at - 4;
+      const back = this.blend(kept(ease(0, 0.5, f)), mine(0), ease(0.3, 0.6, f));
+      if (f < 0.64) return back;
+      const whole = this.blend(back, hearth(), ease(0.64, 0.86, f));
+      return f < 0.8 ? whole : this.blend(whole, cones(), ease(0.8, 1, f));
     }
     // From the cones to your own piece, then out the way the potter looks in: through the door.
     if (at <= 6) {
       const f = at - 5;
-      const home = this.blend(cones(), inner(), ease(0, 0.24, f));
+      const home = this.blend(cones(), inner(), ease(0.05, 0.26, f));
       const inside = f < 0.22 ? home : this.blend(home, spy(0.05), ease(0.22, 0.46, f));
       if (f < 0.4) return inside;
       const out = this.blend(spy(0.05), shut(), ease(0.4, 0.96, f));
@@ -1103,7 +1134,7 @@ export class Journey {
       case 3:
         return f === 0 ? 60 : lerp(60, 565, e);
       case 4:
-        return f === 0 ? lerp(565, 581, hold) : lerp(581, 1236, ease(0, 0.92, f));
+        return f === 0 ? lerp(565, 581, hold) : lerp(581, 1236, ease(0, 0.76, f));
       case 5:
         return f === 0 ? lerp(1236, 1287, ease(0.05, 0.85, hold)) : lerp(1287, 985, e);
       case 6:
@@ -1185,9 +1216,7 @@ export class Journey {
     this.room.set(table ? 'table' : 'wheel', p);
     const night = this.room.day(table && !this.quiet ? this.days : 0);
     this.room.spin(this.turn, clamp((this.speed - 1) / 4), 1);
-    // While the lump is in the air nothing stands on the wheel.
-    const lands = p.root.position.y > 0.001 ? -1 : (this.shown.r[0] ?? 0.04);
-    this.room.foot(lands * p.root.scale.x);
+    this.room.foot((this.shown.r[0] ?? 0.04) * p.root.scale.x);
     this.aim(this.room.camera, this.roomFrame(at));
     const view = table ? this.tableView : this.roomView;
     view.glow = table ? flash : 0;
@@ -1214,23 +1243,20 @@ export class Journey {
     return !same;
   }
 
-  /** The lump falls, flattens, runs off centre like every lump does, is coned up and pressed true. */
+  /** The lump gives under the hand, runs off centre like every lump does, is coned up and pressed true. */
   private land(p: Pot): void {
     if (!this.fresh) {
-      p.root.position.y = p.root.rotation.z = p.root.rotation.x = 0;
+      p.root.position.set(0, 0, 0);
+      p.root.rotation.x = p.root.rotation.z = 0;
       p.root.scale.setScalar(1);
       return;
     }
     const t = this.intro * THROW.whole;
     const since = Math.max(0, t - THROW.fall);
-    const flat = since > 0 ? 0.34 * Math.exp(-since * 11) : -0.06;
+    const flat = since > 0 ? 0.34 * Math.exp(-since * 11) : 0.34 * (t / THROW.fall) ** 6;
     const cone = 0.2 * ease(0.62, 0.86, t) * (1 - ease(0.86, 1.12, t));
     const off = since > 0 ? 0.0095 * (1 - ease(0.45, THROW.centred, t)) : 0;
-    p.root.position.set(
-      Math.cos(this.turn) * off,
-      since > 0 ? 0 : 4.9 * (THROW.fall ** 2 - t ** 2),
-      -Math.sin(this.turn) * off,
-    );
+    p.root.position.set(Math.cos(this.turn) * off, 0, -Math.sin(this.turn) * off);
     p.root.rotation.set(-Math.sin(this.turn) * off * 7, 0, -Math.cos(this.turn) * off * 7);
     p.root.scale.set(1 + (flat - cone) * 0.55, 1 - flat + cone, 1 + (flat - cone) * 0.55);
   }
@@ -1249,7 +1275,7 @@ export class Journey {
     u.uFired.value = past ? 2 : 2 * ease(500, 1150, heat);
     u.uGlazed.value = 1;
     u.uRaw.value = raw;
-    u.uHeat.value = heat + 8;
+    u.uHeat.value = heat + 8 - (past ? 0 : behind(heat));
     const gas = at < 5 ? 1 : 1 - ease(5.04, 5.16, at);
     u.uGas.value = gas;
     u.uCrackle.value = ease(6.3, 7, at);
@@ -1309,7 +1335,9 @@ export class Journey {
     this.aim(cam, this.kilnFrame(at));
     this.kilnView.shimmer = this.quiet ? 0 : ease(350, 900, heat) * (at > 5.6 ? 0.35 : 1);
     this.kilnView.glow = ease(420, 900, heat) * (at > 5.7 ? 0.5 : 1);
-    this.kilnView.exposure = lerp(1.0, 0.92, ease(900, 1285, heat));
+    // Red heat is dim, and the eye opens up to it: the edges and the glaze have to be seen in it.
+    const dim = ease(620, 780, heat) * (1 - ease(830, 960, heat));
+    this.kilnView.exposure = lerp(1.0, 0.92, ease(900, 1285, heat)) * (1 + 0.8 * dim);
     this.kilnView.glow *= 1 - 0.55 * ease(1050, 1285, heat);
     // Behind the kiln it is night while it cools; on the third morning the workshop is light.
     const morning = ease(6.02, 6.2, at);
@@ -1359,7 +1387,8 @@ export class Journey {
       );
       return;
     }
-    const show = ease(4.84, 4.97, at) * (1 - ease(5.03, 5.18, at));
+    // Gone before the lens moves on: half a number behind the words says nothing.
+    const show = ease(4.92, 4.985, at) * (1 - ease(5.015, 5.07, at));
     const z = -0.2385;
     const d = cam.position.z - z;
     const frame = d * 2 * TAN;

@@ -1,5 +1,6 @@
 import { type Copy, en } from '../content/en';
 import { ru } from '../content/ru';
+import { UPRIGHT } from '../state/first';
 
 /** The words of the language the page is in now. The language can change without a reload. */
 export let t: Copy = document.documentElement.lang === 'ru' ? ru : en;
@@ -28,7 +29,4 @@ export const put = (s: string, text: string): void => {
   for (const e of $$(s)) if (e.textContent !== text) e.textContent = text;
 };
 export const still = matchMedia('(prefers-reduced-motion: reduce)');
-/** A phone, or a tablet held like one: the pot stands over the words. The same line is in the styles. */
-export const upright = matchMedia(
-  '(max-width: 720px) and (max-aspect-ratio: 1/1), (max-width: 1100px) and (max-aspect-ratio: 4/5)',
-);
+export const upright = matchMedia(UPRIGHT);

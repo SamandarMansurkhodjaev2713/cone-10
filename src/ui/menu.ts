@@ -6,7 +6,8 @@ import ware from '../assets/ware.webp';
 import { sound } from './sound';
 import { $, $$, onLang, root, still, t } from './copy';
 
-const OPEN = 720;
+/** From the press to the last shelf in the open, ms. Every link can be pressed from the first frame. */
+const OPEN = 440;
 
 /**
  * The spyhole. The eye goes up to the kiln door until the hole fills the view, and on the way the
@@ -48,33 +49,31 @@ export function menu(): void {
     const timing = (duration: number, delay = 0, easing = 'linear') =>
       ({ duration, delay, easing, fill: 'both' }) as const;
     moves = [
-      door.animate(walk, timing(OPEN * 0.86)),
+      door.animate(walk, timing(OPEN * 0.84)),
       // Drawn towards us, turned in the hand, and let go.
       lid.animate(
         [
           { transform: 'none', easing: 'cubic-bezier(.5, 0, .6, 1)' },
           {
             transform: 'translateY(3%) scale(1.13) rotate(-1.2deg)',
-            offset: 0.45,
+            offset: 0.34,
             easing: 'cubic-bezier(.5, 0, 1, .8)',
           },
           { transform: 'translateY(190%) scale(1.3) rotate(-9deg)' },
         ],
-        timing(OPEN * 0.8, OPEN * 0.2),
+        timing(OPEN * 0.94, OPEN * 0.06),
       ),
       // Eyes need a moment for the fire.
-      glare.animate([{ opacity: 1 }, { opacity: 0 }], timing(OPEN * 0.55, OPEN * 0.45, 'ease-out')),
+      glare.animate([{ opacity: 1 }, { opacity: 0 }], timing(OPEN * 0.6, OPEN * 0.4, 'ease-out')),
     ];
-    const last = moves[2];
-    if (last)
-      last.onfinish = () => {
-        if (open) cover(true);
-        else {
-          box.hidden = true;
-          for (const m of moves) m.cancel();
-          moves = [];
-        }
-      };
+  };
+  /** Runs a moment after the animations by the clock: an event that never comes would leave the door shut. */
+  let clock = 0;
+  const rest = () => {
+    if (open) return cover(true);
+    box.hidden = true;
+    for (const m of moves) m.cancel();
+    moves = [];
   };
 
   const set = (to: boolean) => {
@@ -88,10 +87,13 @@ export function menu(): void {
       build();
     }
     cover(false);
+    const gone = Number(moves[2]?.currentTime ?? 0);
     for (const m of moves) {
-      m.updatePlaybackRate(still.matches ? (open ? 1000 : -1000) : open ? 1 : -1.6);
+      m.updatePlaybackRate(still.matches ? (open ? 1000 : -1000) : open ? 1 : -1.2);
       m.play();
     }
+    clearTimeout(clock);
+    clock = window.setTimeout(rest, (still.matches ? 0 : open ? OPEN - gone : gone / 1.2) + 40);
     sound.door(open);
     if (open) ($('nav a[aria-current]', box) ?? $('nav a', box))?.focus({ preventScroll: true });
     else spy.focus({ preventScroll: true });

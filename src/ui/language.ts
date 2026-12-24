@@ -16,6 +16,7 @@ const clean = (href: string) => {
   const u = new URL(href, location.href);
   return u.origin + u.pathname;
 };
+const whole = (path: string) => new URL(path, location.href).href;
 const asked = new Map<string, Promise<Document | null>>();
 
 /** The same page in the other language, asked for once, as soon as someone looks at the switch. */
@@ -75,6 +76,8 @@ export function language(): void {
   document.body.append(live);
 
   let busy = false;
+  let again = false;
+  let pressed = 0;
   const swap = (page: Document, url: string, push: boolean) => {
     // What the reader is looking at stays where it is, even if the text above it grows.
     const mark =
@@ -84,8 +87,11 @@ export function language(): void {
             .find((e) => e.closest('main') && e.matches('section, article, li, p, h1, h2, img'))
         : undefined;
     const before = mark?.getBoundingClientRect().top ?? 0;
-    // Pictures not loaded yet would look for their files from the new address.
+    // Files are asked for by paths written for this address; from the next one they lead elsewhere.
+    // The icon too: the browser looks for it again after every change of address.
     for (const i of $$<HTMLImageElement>('img')) if (!i.complete) i.setAttribute('src', i.src);
+    for (const s of $$<HTMLSourceElement>('source[srcset]')) s.srcset = whole(s.srcset);
+    for (const l of $$<HTMLLinkElement>('link[rel="icon"]')) l.setAttribute('href', l.href);
     if (push) history.pushState(null, '', url + location.hash);
     root.lang = page.documentElement.lang;
     root.dataset['root'] = page.documentElement.dataset['root'] ?? './';
@@ -123,9 +129,18 @@ export function language(): void {
     a.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       e.preventDefault();
-      if (busy) return;
+      // A double click is one wish. A press that comes later, under the sponge, is another one.
+      if (busy) {
+        again = e.timeStamp - pressed > 400 ? !again : again;
+        return;
+      }
       busy = true;
-      void turn(clean(a.href), true).finally(() => (busy = false));
+      pressed = e.timeStamp;
+      void turn(clean(a.href), true).finally(() => {
+        busy = false;
+        if (again) a.click();
+        again = false;
+      });
     });
   }
   addEventListener('popstate', () => {

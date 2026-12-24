@@ -11,7 +11,7 @@
 | Sway of a thin rim    | from 3.6 mm, grows in 0.45 s, dies in 0.7 s                                                          | Two-lobed wobble of a thrown rim                       |
 | Groove                | hollow 1.1 mm, ridge 0.35 mm, climbs 5.5 mm per turn                                                 | One finger, one spiral                                 |
 | Wheel                 | 6.6 rad/s under a hand, 2.1 idle, stops after a minute without a hand                                | Foot off the pedal                                     |
-| Lump, first visit     | falls 0.3 s, flattens by a third, centred at 1.05 s, whole at 2.3 s                                  | Two kilos of clay, thrown and coned                    |
+| Lump, first visit     | the pot is slapped flat in 0.4 s, centred at 1.12 s, whole at 2.4 s                                  | Two kilos of clay, thrown and coned                    |
 | Slip                  | 110 drops leave at 0.6 to 2 m/s and fall at 9.8 m/s²                                                 | The slap; the wheel drinks what lands on it            |
 | Glow                  | nothing below 470 °C, dull red 580, cherry 740, orange 920, straw 1290                               | Hue of a black body, brightness compressed             |
 | Burners               | light up in a fifth of a screen, each with its own three-beat flicker                                | Gas on a low flame, four ports                         |
@@ -34,7 +34,7 @@
 
 ## The intro
 
-One thought: a lump of clay is slapped on the wheel, runs off centre, is pressed true and grows into the pot you are about to touch. 2.3 seconds, once per visit; on a return within the visit the camera only settles, in under half a second. The words are there from the first paint and feel the slap for a third of a second. The wheel is compiled and drawn once out of sight before anything moves; the kiln is unpacked, one object a frame, only when the throw is over.
+One thought: nothing is finished until it is fired. The page opens with a finished pot on the wheel, as a picture in the first paint; the scene takes over at the same spot, the pot is slapped down into a lump, runs off centre, is pressed true and grows into the one you are about to touch. 2.4 seconds, once per visit; on a return within the visit the pot simply stands there. Any wheel, key or finger finishes what is left of it in 0.4 seconds. The words feel the slap for a third of a second, and the tag that says "pull it" comes when there is something to pull. The wheel is compiled and drawn once out of sight before anything moves; the kiln is unpacked, one object a frame, only when the throw is over.
 
 ## The button
 
@@ -42,7 +42,7 @@ A tile of bare clay under a coat of glaze, in the glaze the visitor has chosen. 
 
 ## The menu
 
-The button is a loose brick with fire in its seam. Pressing it walks us up to the kiln door, evenly in log scale the way walking does; the brick is drawn out, turned and let go; eyes get used to the fire, and the pages are pots on the shelves. 0.72 s in, 0.45 s out. One set of animations plays in both directions, so turning back halfway starts from where it is. The pots stand molten on the shelves; the one that is pointed at is out of the kiln: its glaze sets from the rim down, in three quarters of a second, and turns out to be tenmoku, celadon, shino, iron, ash. Over the empty place, marked with a green tile, the pot is still in the air, and is put down. While the door covers the screen nothing behind it is drawn. Escape, the brick, a press beside the hole and a thumb pulled down all put the brick back, and the focus returns to the button.
+The button is a loose brick with fire in its seam. Pressing it walks us up to the kiln door, evenly in log scale the way walking does; the brick is drawn out, turned and let go; eyes get used to the fire, and the pages are pots on the shelves. 0.44 s in, 0.37 s out, and every link can be pressed from the first frame. One set of animations plays in both directions, so turning back halfway starts from where it is. The pots stand molten on the shelves; the one that is pointed at is out of the kiln: its glaze sets from the rim down, in three quarters of a second, and turns out to be tenmoku, celadon, shino, iron, ash. Over the empty place, marked with a green tile, the pot is still in the air, and is put down. While the door covers the screen nothing behind it is drawn. Escape, the brick, a press beside the hole and a thumb pulled down all put the brick back, and the focus returns to the button.
 
 ## The other language
 

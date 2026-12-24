@@ -855,7 +855,6 @@ form .glazed {
   height: 100lvh;
   z-index: 0;
   opacity: 0;
-  transition: opacity 0.35s;
   display: none;
 }
 .gl .world {
@@ -866,7 +865,7 @@ form .glazed {
 .gl .world {
   touch-action: pan-y pinch-zoom;
 }
-.gl .world.lit {
+.gl.lit .world {
   opacity: 1;
 }
 html[data-page='home'] main {
@@ -908,15 +907,57 @@ html[data-page='home'] main {
   top: 0;
   height: 100svh;
 }
+/*
+ * What a scene looks like, for as long as the canvas cannot show it: before it has started, on a slow
+ * line, and for good where there is no graphics chip.
+ */
 .still {
-  display: none;
-}
-html:not(.gl) .still {
-  display: block;
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--celadon) center / cover;
+  overflow: hidden;
+  background: var(--celadon);
+}
+.still img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gl:not(.late) .still:not(.still-clay),
+.gl.fired .still {
+  display: none;
+}
+.gl.lit .still:is(.still-clay, .still-form, .still-glaze),
+.gl.fired .still {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.16s linear,
+    visibility 0s 0.16s;
+}
+/* The wall of the workshop, lit from the upper left exactly as the canvas lights it. */
+.still-clay {
+  height: 100vh;
+  height: 100lvh;
+  background: radial-gradient(
+    100% 111.8% at 36% 28%,
+    #c6ddcd,
+    #c2d9c9 35%,
+    #bbd1c1 60%,
+    #b2c8b9 80%,
+    #a7bbad 100%,
+    #9aac9f 120%
+  );
+}
+.still-clay img {
+  left: var(--x, 72%);
+  top: var(--y, 57%);
+  width: auto;
+  max-width: none;
+  height: calc(120% * var(--s, 1));
+  object-fit: fill;
+  transform: translate(-62.86%, -50%);
 }
 html:not(.gl) main {
   isolation: isolate;
@@ -1931,6 +1972,9 @@ tbody th {
 .field {
   margin-bottom: 14px;
 }
+.field :is(label, select) {
+  cursor: pointer;
+}
 .field label {
   display: block;
   margin-bottom: 5px;
@@ -2060,30 +2104,6 @@ html:not(.gl) .preview .still {
   width: 100%;
 }
 
-.still-clay {
-  background-image: url('/stills/clay.webp') !important;
-}
-.still-form {
-  background-image: url('/stills/form.webp') !important;
-}
-.still-place {
-  background-image: url('/stills/place.webp') !important;
-}
-.still-quartz {
-  background-image: url('/stills/quartz.webp') !important;
-}
-.still-glaze {
-  background-image: url('/stills/glaze.webp') !important;
-}
-.still-cone {
-  background-image: url('/stills/cone.webp') !important;
-}
-.still-cooling {
-  background-image: url('/stills/cooling.webp') !important;
-}
-.still-open {
-  background-image: url('/stills/open.webp') !important;
-}
 .still-order {
   background-image: url('/stills/form-jar.webp') !important;
 }
@@ -2435,6 +2455,12 @@ html:not(.gl) .preview .still {
 /* ---- upright: a phone, or a tablet held like one. One screen, one thought, the pot over the words ---- */
 @media (max-width: 720px) and (max-aspect-ratio: 1/1),
   (max-width: 1100px) and (max-aspect-ratio: 4/5) {
+  .still-clay img {
+    left: var(--x, 50%);
+    top: var(--y, 64%);
+    height: calc(165% * var(--s, 1));
+    transform: translate(-50%, -42.42%);
+  }
   .phone-only {
     display: block;
   }

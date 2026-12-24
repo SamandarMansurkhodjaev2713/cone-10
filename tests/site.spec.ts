@@ -34,7 +34,7 @@ test.afterEach(({ page }) => {
 /** Waits for the scene. A machine without a graphics chip shows the stills, as it does to its visitors. */
 const lit = async (page: Page) => {
   const real = await page.evaluate(() => document.documentElement.classList.contains('gl'));
-  if (real) await page.locator('.world.lit').waitFor();
+  if (real) await page.locator('.lit .world').waitFor();
   return real;
 };
 
@@ -193,7 +193,7 @@ test('menu: can be turned back halfway, from where it is', async ({ page }) => {
     const wide = () => document.querySelector('.eye')?.getBoundingClientRect().width ?? 0;
     const press = (s: string) => document.querySelector<HTMLElement>(s)?.click();
     press('.spy');
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 170));
     const was = wide();
     press('.plug');
     return [was, wide()];
@@ -331,6 +331,105 @@ test.describe('a Russian browser', () => {
     await page.goto('./');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
+});
+
+for (const lang of ['', 'ru/'])
+  test(`Back from the order returns to the same place: /${lang}`, async ({ page }) => {
+    const y = () => page.evaluate(() => Math.round(scrollY));
+    const ways: [string, 'top' | 'middle' | 'end'][] = [
+      ['#clay .glazed', 'top'],
+      ['.menu .to-order', 'top'],
+      ['.menu .to-forms', 'middle'],
+      ['#open .glazed', 'end'],
+      ['#open .more a', 'end'],
+    ];
+    if ((page.viewportSize()?.width ?? 0) > 720) ways.push(['.top .go', 'top']);
+    for (const [link, from] of ways) {
+      await page.goto(lang || './?lang=en');
+      await page.evaluate((from) => {
+        const far = document.documentElement.scrollHeight - innerHeight;
+        scrollTo({ top: { top: 0, middle: far * 0.55, end: far }[from], behavior: 'instant' });
+      }, from);
+      // The page goes on growing for a moment: its fonts come in.
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
+      const before = await y();
+      if (link.startsWith('.menu')) await page.locator('[data-menu]').click();
+      await page.locator(link).click();
+      await expect(page).toHaveURL(/(order|unloaded|forms)\/$/);
+      await arrived(page);
+      await page.goBack();
+      await expect(page.locator('#clay h1')).toBeAttached();
+      await arrived(page);
+      expect(Math.abs((await y()) - before), `${link} from the ${from}`).toBeLessThan(60);
+    }
+  });
+
+test('after a change of language in place every file is still found', async ({ page }) => {
+  const lost: string[] = [];
+  page.on('response', (r) => r.status() >= 400 && lost.push(r.url()));
+  await page.goto('./?lang=en');
+  const icon = await page.locator('link[rel="icon"]').evaluate((l) => (l as HTMLLinkElement).href);
+  // The second press comes while the sponge is still on its way, and is not lost.
+  for (const to of ['ru', 'en']) {
+    await page.waitForTimeout(450);
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-lang]')?.click());
+    await expect(page.locator('html')).toHaveAttribute('lang', to);
+    const [now, stills] = await page.evaluate(() => [
+      document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href,
+      [...document.querySelectorAll('source')].map((s) => new URL(s.srcset, location.href).href),
+    ]);
+    expect(now).toBe(icon);
+    for (const url of stills as string[])
+      expect(url).toContain(icon.replace('icon.svg', 'stills/'));
+  }
+  await hold(page, 'glaze');
+  await page.locator('input[name="glaze"][value="ash"]').check({ force: true });
+  await hold(page, 'open');
+  expect(lost).toEqual([]);
+});
+
+test('the pot is on the wheel before the scene is, and its tag waits for the scene', async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route(/journey/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await page.goto('./?lang=en');
+  const pot = page.locator('.still-clay img');
+  await expect.poll(() => pot.evaluate((e) => (e as HTMLImageElement).naturalWidth)).not.toBe(0);
+  await expect(page.locator('.still-clay')).toBeVisible();
+  await expect(page.locator('.touch')).not.toHaveClass(/on/);
+  // Somebody who does not wait finds a picture in every scene.
+  await hold(page, 'cone');
+  await expect(page.locator('.still-cone img')).toBeVisible();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  release();
+  if (!(await lit(page))) return;
+  await expect(page.locator('.still-clay')).toBeHidden();
+  await expect(page.locator('.touch')).toHaveClass(/on/);
+});
+
+test('there is something to read all the way down', async ({ page }) => {
+  await page.goto('./?lang=en');
+  if (!(await lit(page))) return;
+  const mute = await page.evaluate(async () => {
+    const frame = () => new Promise((ok) => requestAnimationFrame(ok));
+    const far = document.documentElement.scrollHeight - innerHeight;
+    const list: number[] = [];
+    for (let i = 0; i <= 100; i++) {
+      scrollTo({ top: (far * i) / 100, behavior: 'instant' });
+      await frame();
+      await frame();
+      if (!document.querySelector('.scene:not(.away), .aside.on, .touch.on')) list.push(i);
+    }
+    return list;
+  });
+  // The camera may take two steps in silence, never three.
+  expect(mute.filter((i) => mute.includes(i + 1) && mute.includes(i + 2))).toEqual([]);
 });
 
 test('storage forbidden: the way to the order still works', async ({ page }) => {

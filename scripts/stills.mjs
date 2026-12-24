@@ -1,5 +1,5 @@
 // Photographs the site's own scenes: pictures for the inner pages and for browsers without WebGL.
-// Needs the dev server: npm run dev, then node scripts/stills.mjs [scenes|ware|menu]
+// Needs the dev server: npm run dev, then node scripts/stills.mjs [clay|scenes|ware|menu]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
@@ -36,13 +36,15 @@ async function save(page, name, quality = 0.8, clip, folder = out) {
   console.log(name, Math.round(bytes.length / 1024), 'KB');
 }
 
+const put = (folder, name, url) => {
+  const bytes = Buffer.from(url.split(',')[1], 'base64');
+  writeFileSync(`${folder}${name}.webp`, bytes);
+  console.log(name, Math.round(bytes.length / 1024), 'KB');
+};
+
 if (!only || only === 'menu') {
   const assets = new URL('../src/assets/', import.meta.url).pathname;
-  const keep = (name, url) => {
-    const bytes = Buffer.from(url.split(',')[1], 'base64');
-    writeFileSync(`${assets}${name}.webp`, bytes);
-    console.log(name, Math.round(bytes.length / 1024), 'KB');
-  };
+  const keep = (name, url) => put(assets, name, url);
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 600)));
   page.on('pageerror', (e) => console.log(e.message));
@@ -72,6 +74,18 @@ if (!only || only === 'menu') {
   keep('shelf', await page.evaluate(() => window.shelf()));
   await page.close();
 }
+
+if (!only || only === 'clay')
+  for (const way of ['land', 'tall'])
+    for (const kind of ['jar', 'cup', 'tea', 'bowl', 'plate', 'vase', 'bottle', 'jug']) {
+      const page = await browser.newPage({ viewport: { width: 1800, height: 1700 } });
+      page.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 600)));
+      page.on('pageerror', (e) => console.log(e.message));
+      await page.goto(`${site}stills.html#clay`);
+      await page.waitForFunction(() => window.first);
+      put(out, `first-${kind}-${way}`, await page.evaluate((a) => window.first(...a), [kind, way]));
+      await page.close();
+    }
 
 if (!only || only === 'ware') {
   const page = await browser.newPage({ viewport: { width: 800, height: 800 } });
@@ -122,23 +136,18 @@ if (!only || only === 'ware') {
 }
 
 if (!only || only === 'scenes') {
-  const page = await browser.newPage({
-    viewport: { width: 1200, height: 630 },
-    locale: 'en-US',
-  });
-  await page.goto(site);
-  await page.waitForTimeout(6000);
-  await page.screenshot({
-    path: new URL('../public/cover.jpg', import.meta.url).pathname,
-    type: 'jpeg',
-    quality: 84,
-  });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForTimeout(800);
-  await page.addStyleTag({
-    content: '.copy,.tag,.top,.scale,.outcomes,.foot,.wall{visibility:hidden!important}',
-  });
-  const at = async (scene, hold) => {
+  const shoot = async (options) => {
+    const page = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce', ...options });
+    await page.goto(site);
+    await page.locator('canvas[data-kiln]').waitFor();
+    await page.waitForTimeout(1500);
+    return page;
+  };
+  const bare = (page) =>
+    page.addStyleTag({
+      content: '.copy,.tag,.top,.scale,.outcomes,.foot,.wall{visibility:hidden!important}',
+    });
+  const at = async (page, scene, hold) => {
     await page.evaluate(
       ([i, h]) => {
         const s = document.querySelectorAll('.scene')[i];
@@ -153,7 +162,7 @@ if (!only || only === 'scenes') {
     await page.waitForTimeout(1500);
   };
   /** A frame from between two scenes: `f` of the way from one to the next. */
-  const between = async (scene, f) => {
+  const between = async (page, scene, f) => {
     await page.evaluate(
       ([i, k]) => {
         const high = document.querySelector('.stage').offsetHeight;
@@ -165,20 +174,38 @@ if (!only || only === 'scenes') {
     );
     await page.waitForTimeout(1500);
   };
-  const names = ['clay', 'form', 'glaze', 'place', 'quartz', 'cone', 'cooling', 'open'];
+  const page = await shoot({ viewport: { width: 1200, height: 630 } });
+  await page.screenshot({
+    path: new URL('../public/cover.jpg', import.meta.url).pathname,
+    type: 'jpeg',
+    quality: 84,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const phone = await shoot({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  await bare(page);
+  await bare(phone);
+  const names = ['form', 'glaze', 'place', 'quartz', 'cone', 'cooling', 'open'];
   for (const [i, name] of names.entries()) {
-    await at(i, i === 5 ? 0.62 : 0.5);
+    const hold = name === 'cone' ? 0.62 : 0.5;
+    await at(page, i + 1, hold);
     await save(page, name, 0.76);
+    await at(phone, i + 1, hold);
+    await save(phone, `${name}-tall`, 0.72);
   }
   // Frames for the inner pages: the loaded kiln red-hot, the cones, the bricks of the door.
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await between(4, 0.72);
+  await between(page, 4, 0.8);
   await save(page, 'kiln-hot');
   await page.setViewportSize({ width: 1200, height: 900 });
-  await at(5, 0.85);
+  await at(page, 5, 0.85);
   await save(page, 'cones', 0.8);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await at(6, 0.5);
+  await at(page, 6, 0.5);
   await save(page, 'door', 0.6);
 }
 await browser.close();

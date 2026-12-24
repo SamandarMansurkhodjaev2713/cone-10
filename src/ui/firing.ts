@@ -117,7 +117,7 @@ export function firingPage(): void {
   addEventListener('stills', () => {
     const here = scrollY > 40 ? scenes[Math.round(read().at)] : null;
     world = null;
-    root.classList.remove('gl');
+    root.classList.remove('gl', 'lit', 'fired');
     for (const s of scenes) s.classList.remove('away');
     for (const b of $$<HTMLButtonElement>('.again')) b.disabled = true;
     final?.style.removeProperty('--lift');
@@ -178,11 +178,9 @@ export function firingPage(): void {
     requestAnimationFrame(() => go(location.hash.slice(1), false));
   // Tabbing into a scene that is not on screen brings its temperature with it.
   document.addEventListener('focusin', (e) => {
-    const s = (e.target as Element).closest('.scene');
-    if (!s) return;
-    const last = tops[tops.length - 1];
-    const under = s.id === 'open' && last && scrollY > last.end - (foot?.offsetHeight ?? 0) + 40;
-    if (under || s.classList.contains('away')) go(s.id, false);
+    const s = (e.target as Element).closest('.scene.away');
+    // A pointer has what it presses before its eyes: only the keyboard needs the page moved.
+    if (s && (e.target as Element).matches(':focus-visible')) go(s.id, false);
   });
 
   // ---- controls that work with or without the canvas ---------------------------------------
@@ -250,12 +248,18 @@ export function firingPage(): void {
       onReady: (j) => {
         world = j;
         follow();
-        canvas.classList.add('lit');
         hands(j);
       },
     });
     canvas.dataset['kiln'] = 'here';
+    // The kiln comes up under its own still, and the still goes once it is there.
+    setTimeout(() => root.classList.add('fired'), 700);
   };
+  // Until the canvas can show a scene its still stands there. The others are asked for only when
+  // somebody is waiting for them: on a slow line, or already on the way down.
+  const late = () => root.classList.add('late');
+  setTimeout(late, 1500);
+  addEventListener('scroll', () => scrollY > innerHeight * 0.2 && late(), { passive: true });
   /** The lump lands hard enough for the words beside it to feel it. */
   const jolt = () => {
     for (const [i, e] of $$('.hero > *').entries())
@@ -310,6 +314,8 @@ export function firingPage(): void {
     };
     j.onHit = jolt;
     j.onFrame = () => {
+      // The first frame is there, and it is the same picture that has been standing here.
+      root.classList.add('lit');
       const text = `${Math.round(j.temperature)}°`;
       if (now && text !== shown) now.textContent = shown = text;
       if (j.holding) document.documentElement.classList.add('touched');
@@ -434,10 +440,15 @@ export function firingPage(): void {
       const id = j.pick(e.clientX, e.clientY);
       if (id >= 0) choose(id);
     });
-    for (const kind of ['wheel', 'keydown', 'touchstart'] as const)
+    for (const kind of ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const)
       addEventListener(kind, () => j.hasten(), { passive: true, once: true });
     addEventListener('sound', () => j.wake());
   };
   // Two frames: the words are painted before a single byte of 3D is asked for.
-  requestAnimationFrame(() => requestAnimationFrame(() => void start()));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // Whatever does not come, the page is whole without it: its stills are already there.
+      start().catch(() => world ?? dispatchEvent(new Event('stills')));
+    }),
+  );
 }

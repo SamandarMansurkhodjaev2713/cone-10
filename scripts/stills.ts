@@ -6,8 +6,12 @@ import { makePath, writePath } from '../src/gl/path';
 import { Portrait } from '../src/gl/portrait';
 import { Room } from '../src/gl/room';
 import { Pot, potGeometry } from '../src/gl/pot';
+import { Journey } from '../src/gl/journey';
 import { Stage, type View } from '../src/gl/stage';
 import { throwForm } from '../src/gl/clay';
+import { FIRST, span } from '../src/state/first';
+import { piece, setKind } from '../src/state/piece';
+import { sound } from '../src/ui/sound';
 import { formOf, GLAZES, type Glaze, type Kind } from '../src/state/forms';
 import { shards } from './shards';
 
@@ -25,6 +29,7 @@ declare global {
     wall: () => Promise<void>;
     shelf: () => Promise<string>;
     ware: (rows: [Kind, Glaze][], cell: number) => string;
+    first: (kind: Kind, way: 'land' | 'tall') => Promise<string>;
   }
 }
 const canvas = document.querySelector('canvas');
@@ -257,7 +262,54 @@ function ware(canvas: HTMLCanvasElement, rows: [Kind, Glaze][], cell: number): s
   return sheet.toDataURL('image/webp', 0.84);
 }
 
+/** The wheel with a raw pot on it, cut out: what stands on the first screen until the scene is there. */
+async function first(canvas: HTMLCanvasElement, kind: Kind, way: 'land' | 'tall'): Promise<string> {
+  const f = FIRST[way];
+  const [w, h] = [Math.round((f.left + f.right) * f.px), Math.round((f.up + f.down) * f.px)];
+  Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` });
+  setKind(kind);
+  const journey = await Journey.open(canvas, {
+    phone: false,
+    small: false,
+    quiet: true,
+    font: 'Cou',
+    models: '/models/',
+    intro: 0,
+    sound,
+    onReady: () => undefined,
+  });
+  // The same wheel as on the page, seen through a wider window: only the frame of the shot is replaced.
+  const j = journey as unknown as {
+    stopped: boolean;
+    speed: number;
+    stage: Stage;
+    room: Room;
+    pot: Pot;
+    look: (...a: unknown[]) => { sx: number; sy: number; lens: number };
+    roomFrame: (at: number) => unknown;
+    stageRoom: (at: number, table: boolean) => void;
+  };
+  j.stopped = true;
+  j.speed = 7;
+  const high = piece.clay.z[piece.clay.z.length - 1] ?? 0.1;
+  const tall = span(f, high, j.pot.path.belly * 2, f.aspect);
+  j.roomFrame = () => {
+    const sx = (2 * f.left) / (f.left + f.right) - 1;
+    const sy = 1 - (2 * f.up) / (f.up + f.down);
+    const shot = j.look([0, high * 0.45, 0], tall / (2 * Math.tan(Math.PI / 12)), 0.235, 0, sx, sy);
+    shot.lens = f.up + f.down;
+    return shot;
+  };
+  j.stageRoom(0, false);
+  const sheet = document.createElement('canvas');
+  [sheet.width, sheet.height] = [w, h];
+  const cut = new Scissors(j.stage, j.room.camera, w, h).cut(j.room.scene);
+  sheet.getContext('2d')?.putImageData(cut, 0, 0);
+  return sheet.toDataURL('image/webp', 0.82);
+}
+
 if (canvas && location.hash === '#shard') broken(canvas);
+else if (canvas && location.hash === '#clay') window.first = (...a) => first(canvas, ...a);
 else if (canvas && location.hash === '#menu') {
   window.wall = () => wall(canvas);
   window.shelf = () => shelf(canvas);
