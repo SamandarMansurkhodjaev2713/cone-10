@@ -28,6 +28,8 @@ export const link = (c: Ctx, to: PageName, hash = '') => `${c.up}${PATHS[to]}${h
  * and the crazing that shows only when the form was filled in wrong.
  */
 export const coat = `<i class="run"></i><i class="run late"></i><i class="coat"></i><svg class="craze" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 14c7 1 12 5 19 3s8-9 13-8 13 12 21 10 9-8 16-5 14 14 23 12 9-11 16-9 17 9 27 7 12-13 21-12 16 11 26 9 12-9 19-6 21 9 39 7M32 9c-1-4-5-5-6-9M53 19c-4 7-2 14-9 25M69 14c5-4 3-9 7-14M92 26c-1 7 5 9 4 18M108 17c1-6-4-9-3-17M135 24c-1 8-7 9-8 20M156 12c5-3 5-8 10-12M182 21c4 7 1 14 6 23M201 15c3-5 7-7 8-15M19 17c-6 8-3 15-9 27M48 33c13-3 22 5 45 2M96 37c12-1 20-5 33-3M186 34c9-2 17 5 25 1 7-2 9 6 29 5M216 17c0 8 4 11 2 18M0 31c5 2 7-1 14 0"/></svg>`;
+export const img = (c: Ctx, name: string, alt: string, w: number, h: number, eager = false) =>
+  `<img src="${c.root}stills/${name}.webp" width="${w}" height="${h}" alt="${alt}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 export const cta = (c: Ctx, text = c.t.cta, extra = '') =>
   `<a class="glazed ${extra}" href="${link(c, 'order')}"><span>${text}</span>${coat}</a>`;
 
@@ -92,7 +94,7 @@ ${(['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const).map((p) =>
 
 export function footer(c: Ctx): string {
   const { t } = c;
-  return `<footer class="foot"><p class="foot-name">${t.brand}</p><div><p>${t.footer.who}</p><p><a class="line" href="mailto:hello@cone10.example">hello@cone10.example</a></p></div>
+  return `<footer class="foot${c.page === 'home' ? ' slim' : ''}"><div class="foot-act"><p class="foot-name">${t.brand}</p>${c.page === 'home' || c.page === 'order' || c.page === 'lost' ? '' : `<p data-mine-now>${t.footer.mine(t.forms.jar.name, t.glazes.tenmoku.name, t.money(150))}</p>${cta(c)}`}</div><div><p>${t.footer.who}</p><p><a class="line" href="mailto:hello@cone10.example">hello@cone10.example</a></p></div>
 <div><p id="next-firings">${t.footer.next}</p><ol aria-labelledby="next-firings" data-dates>${calendar
     .slice(0, 3)
     .map((f) => `<li>${t.dateShort(dateOf(f))}</li>`)

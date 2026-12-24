@@ -53,7 +53,7 @@ export class Portrait {
     u.uGlazed.value = 1;
     u.uFired.value = 2;
     u.uTurn.value = s.turn ?? 0.9;
-    this.room.set('table', [this.pot]);
+    this.room.set('table', this.pot);
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     this.stage.resize(w, h);
@@ -76,6 +76,7 @@ export class Portrait {
         exposure: 1,
         steam: 0,
         shadows: true,
+        pose: null,
       },
       null,
       0,

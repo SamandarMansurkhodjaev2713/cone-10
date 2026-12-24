@@ -785,8 +785,7 @@ html:not(.gl) main {
   clip-path: inset(-20px -20px -40px -20px);
 }
 /* Words do not fade: half-transparent type on a glowing wall cannot be read. They burn off from below. */
-.gl .away .copy,
-.gl .away .outcomes {
+.gl .away .copy {
   clip-path: inset(-20px -20px 100% -20px);
   pointer-events: none;
   /* Once burnt off, not there to be found; still in the tab order, which brings it back. */
@@ -795,14 +794,8 @@ html:not(.gl) main {
     clip-path 0.42s var(--heat),
     opacity 0s 0.42s;
 }
-.gl .away .copy *,
-.gl .away .outcomes * {
+.gl .away .copy * {
   pointer-events: none;
-}
-.outcomes {
-  transition: clip-path 0.42s var(--heat);
-  opacity: 1;
-  clip-path: inset(-20px -20px -40px -20px);
 }
 .stage > .tag {
   transition: clip-path 0.3s var(--heat);
@@ -842,13 +835,23 @@ html:not(.gl) main {
   bottom: max(20px, env(safe-area-inset-bottom));
 }
 .touch {
-  position: absolute;
-  left: 72%;
-  translate: -50% 0;
-  top: 19svh;
+  position: fixed;
+  z-index: 3;
+  left: 0;
+  top: 0;
   background: var(--cream);
   color: var(--ink);
   font-weight: 900;
+  clip-path: inset(100% 0 0);
+  visibility: hidden;
+  transition:
+    clip-path 0.3s var(--heat),
+    visibility 0s 0.3s;
+}
+.touch.on {
+  clip-path: inset(0 0 -20px);
+  visibility: visible;
+  transition: clip-path 0.36s var(--heat);
 }
 .touched .touch {
   display: none;
@@ -1191,16 +1194,34 @@ input[type='range']::-moz-range-thumb {
   margin-top: 0.7em;
 }
 
+/* The pot stands between the words and the buckets. */
 .glazing {
   position: absolute;
-  inset: clamp(76px, 12svh, 130px) calc(var(--edge) + 40px) auto var(--edge);
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 0.9em clamp(24px, 5vw, 90px);
+  inset: clamp(80px, 13.5svh, 150px) calc(var(--edge) + 40px) auto var(--edge);
+  display: flex;
+  justify-content: space-between;
+}
+.glazing > div:first-child {
+  width: min(33vw, 640px);
 }
 .glazing h2 {
-  font-size: clamp(32px, min(4.3vw, 7.8svh), 78px);
-  grid-row: span 2;
+  font-size: clamp(30px, min(3.75vw, 7svh), 72px);
+}
+.glazing .lead {
+  max-width: 21em;
+  margin-top: 1.2em;
+}
+.bucket {
+  width: clamp(320px, 30vw, 600px);
+}
+.hint {
+  margin: 1.9em 0 0.7em;
+  font-weight: 900;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+html:not(.gl) .hint {
+  display: none;
 }
 .swatches {
   display: grid;
@@ -1258,9 +1279,6 @@ input[type='range']::-moz-range-thumb {
 .sw:has(:checked)::after {
   transform: none;
 }
-.sw:has(:checked) span {
-  font-weight: 900;
-}
 .sw-celadon i {
   background-image: url('../assets/tile-celadon.webp');
 }
@@ -1277,24 +1295,51 @@ input[type='range']::-moz-range-thumb {
   background-image: url('../assets/tile-iron.webp');
 }
 .outcomes {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.outcomes li {
-  position: absolute;
-  width: 15em;
-  max-width: 25vw;
-  translate: -50% 0;
-  text-align: center;
-  text-wrap: balance;
-  font-size: 1.1em;
-  line-height: 1.25;
-  left: calc(22% + 28% * var(--i, 0));
-  bottom: 5svh;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 .again {
-  display: none;
+  display: block;
+  width: 100%;
+  font-size: 0.9em;
+  line-height: 1.25;
+}
+.again:disabled {
+  cursor: default;
+}
+.again i {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  margin-bottom: 0.6em;
+  outline: 0 solid var(--ink);
+  transition:
+    outline-width 0.16s,
+    scale 0.45s var(--heat);
+}
+/* The photograph is taken from further off than a thumb can read. */
+.again img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scale: 1.42;
+  transform: translate(-1.5%, -1%);
+  transition: scale 0.6s var(--heat);
+}
+.again:enabled:hover img {
+  scale: 1.52;
+}
+.again:active i {
+  scale: 0.97;
+  transition-duration: 0.09s;
+}
+.again[aria-pressed='true'] i {
+  outline-width: 4px;
+}
+.again[aria-pressed='true'] {
+  font-weight: 900;
 }
 
 .cool dl {
@@ -1316,18 +1361,15 @@ dt {
 }
 .final [data-days] {
   display: block;
-  font-size: clamp(110px, min(19vw, 37svh), 330px);
+  font-size: clamp(90px, min(19vw, (100svh - var(--foot, 0px)) * 0.36), 330px);
   line-height: 0.8;
   letter-spacing: -0.05em;
   margin-bottom: 0.1em;
   font-family: Cou, serif;
 }
-/* The footer is on its way up: what it is about to cut across has already gone. */
-.final :is(.lead, .act, .more) {
-  transition: opacity 0.25s;
-}
-.under .final :is(.lead, .act, .more) {
-  opacity: 0;
+/* The footer comes up from below, and the words move to the middle of what it leaves. */
+.final > * {
+  transform: translateY(calc(var(--lift, 0px) * -0.5));
 }
 .more {
   display: flex;
@@ -1410,6 +1452,43 @@ dt {
   line-height: 0.8;
   letter-spacing: -0.045em;
   font-family: Cou, serif;
+}
+.foot-act p + p {
+  margin-top: 1.5em;
+  font-size: 1.12em;
+}
+/* On the black of the footer the button is under white shino, whatever glaze was chosen. */
+.foot .glazed {
+  --glaze: #e9dfcf;
+  --glaze-ink: #181412;
+  margin-top: 1em;
+}
+/* Under the last scene it is a colophon, one line high, so that the pot and the button stay in view. */
+.slim {
+  padding-block: 24px max(20px, env(safe-area-inset-bottom));
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 16px clamp(24px, 4vw, 70px);
+}
+.slim .foot-name {
+  font-size: 46px;
+}
+.slim > div:nth-child(2) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.slim > div:nth-child(3),
+.slim ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5em;
+}
+.slim li:not(:last-child)::after {
+  content: ',';
+}
+.slim .foot-note {
+  padding-top: 13px;
 }
 .foot-note {
   grid-column: 1 / -1;
@@ -1740,15 +1819,8 @@ html:not(.gl) .preview .still {
 }
 
 @media (max-width: 1100px) and (min-width: 721px) {
-  .glazing {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  }
   .sw {
     font-size: 14px;
-  }
-  .touch {
-    top: 30svh;
-    white-space: nowrap;
   }
   .sheet {
     width: 46vw;
@@ -1837,9 +1909,6 @@ html:not(.gl) .preview .still {
     right: var(--edge);
     font-size: 0.95em;
   }
-  .touch {
-    display: none;
-  }
   .sheet,
   .final {
     inset: auto 0 0;
@@ -1907,9 +1976,12 @@ html:not(.gl) .preview .still {
     padding: 18px;
   }
   .glazing {
-    display: flex;
     flex-direction: column;
-    inset: calc(76px + env(safe-area-inset-top)) var(--edge) max(18px, env(safe-area-inset-bottom));
+    inset: calc(76px + env(safe-area-inset-top)) var(--edge) max(16px, env(safe-area-inset-bottom));
+  }
+  .glazing > div:first-child,
+  .bucket {
+    width: auto;
   }
   .glazing h2 {
     font-size: clamp(27px, min(8.4vw, 5.6svh), 42px);
@@ -1917,59 +1989,51 @@ html:not(.gl) .preview .still {
   .glazing .lead {
     display: none;
   }
-  .glazing .swatches {
-    margin-top: auto;
+  .bucket {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    padding-top: 52px;
+  }
+  .bucket .swatches {
+    order: 1;
+    margin: 20px 0 8px;
   }
   .swatches {
     gap: 4px;
   }
   .sw {
-    font-size: 14px;
+    font-size: clamp(13px, 3.85vw, 17px);
     letter-spacing: -0.02em;
   }
-  /* A heavier name would run into its neighbour here. */
-  .sw:has(:checked) span {
-    font-weight: 400;
-  }
-  .outcomes {
-    inset: auto;
-    left: var(--edge);
-    right: var(--edge);
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 98px);
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0 6px;
-    min-height: 104px;
-    align-content: end;
-  }
-  .outcomes li {
-    position: static;
-    width: auto;
-    max-width: none;
-    translate: none;
-  }
-  .outcomes [data-out] {
-    display: none;
+  /* One line of words over the three pictures: what to do, then what was pressed. */
+  .hint,
+  .again span {
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    font-weight: 900;
-  }
-  .outcomes li:has([aria-pressed='true']) [data-out] {
-    display: block;
-  }
-  .again {
+    inset: 0 0 auto;
+    min-height: 46px;
+    margin: 0;
     display: grid;
-    place-items: center;
-    width: 100%;
-    min-height: 44px;
-    background: var(--pale);
+    align-content: end;
+    text-align: center;
+    justify-items: center;
+    font-size: 17px;
     font-weight: 900;
+    line-height: 1.25;
+    text-wrap: balance;
   }
-  .again[aria-pressed='true'] {
-    background: var(--ink);
-    color: var(--cream);
+  .again span {
+    clip-path: inset(50%);
+  }
+  .again[aria-pressed='true'] span {
+    clip-path: none;
+  }
+  .bucket:has([aria-pressed='true']) .hint {
+    visibility: hidden;
+  }
+  .again i {
+    aspect-ratio: 1.24;
+    margin: 0;
   }
   .cool .lead {
     display: none;
@@ -1980,14 +2044,45 @@ html:not(.gl) .preview .still {
     font-size: 0.95em;
     line-height: 1.3;
   }
+  .final {
+    transform: translateY(calc(var(--lift, 0px) * -1));
+  }
+  .final > * {
+    transform: none;
+  }
+  .final h2 {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: end;
+    gap: 14px;
+    font-size: clamp(22px, 6.3vw, 32px);
+  }
   .final [data-days] {
-    font-size: clamp(76px, 25vw, 130px);
+    font-size: clamp(76px, 25vw, 120px);
+    margin: 0;
   }
   .scale {
     display: none !important;
   }
   .foot {
     grid-template-columns: 1fr;
+  }
+  .slim {
+    grid-template-columns: auto 1fr;
+    gap: 12px 18px;
+    padding-block: 18px max(16px, env(safe-area-inset-bottom));
+  }
+  .slim .foot-name {
+    font-size: 30px;
+  }
+  .slim > div:nth-child(2) > p:first-child {
+    display: none;
+  }
+  .slim > div:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .slim .foot-note {
+    padding-top: 10px;
   }
   .page h1 {
     font-size: clamp(48px, 17vw, 96px);

@@ -31,6 +31,8 @@ export interface View {
   steam: number;
   /** Something that casts a shadow has moved since the last frame. */
   shadows: boolean;
+  /** Sets the scene up, when two views share one. */
+  pose: (() => void) | null;
 }
 
 /**
@@ -193,6 +195,7 @@ export class Stage {
     const w = Math.round(this.size.x * side);
     const h = Math.round(this.size.y * side);
     this.a.viewport.set(0, 0, w, h);
+    first.pose?.();
     this.renderer.setRenderTarget(this.a);
     this.renderer.clear();
     this.renderer.shadowMap.needsUpdate = first.shadows;
@@ -200,6 +203,7 @@ export class Stage {
     if (both && to) {
       this.b ??= this.target(0, true);
       this.b.viewport.set(0, 0, w, h);
+      to.pose?.();
       this.renderer.setRenderTarget(this.b);
       this.renderer.clear();
       this.renderer.shadowMap.needsUpdate = to.shadows;

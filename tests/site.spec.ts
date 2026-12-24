@@ -48,11 +48,12 @@ test('from the clay to a reserved place, by mouse', async ({ page }) => {
   await hold(page, 'form');
   await page.locator('input[name="kind"][value="bowl"]').check();
   await expect(page.locator('[data-price]')).toHaveText('€85');
+  await hold(page, 'glaze');
+  await page.locator('input[name="glaze"][value="shino"]').check();
+  await expect(page.locator('.outcomes img').first()).toHaveAttribute('src', /glaze-shino-0/);
   await hold(page, 'place');
   await page.locator('[data-plan] button:not([data-taken])').first().click();
   await expect(page.locator('[data-says]')).toContainText('yours');
-  await hold(page, 'glaze');
-  await page.locator('input[name="glaze"][value="shino"]').check();
   await hold(page, 'open');
   await page.locator('#open .glazed').click();
   await expect(page).toHaveURL(/order\/$/);
@@ -241,6 +242,48 @@ test('jumping ahead of the first throw still brings the kiln', async ({ page }) 
   await page.locator('.world.lit').waitFor();
   await hold(page, 'glaze');
   await expect(page.locator('.world')).toHaveAttribute('data-kiln', 'here', { timeout: 30_000 });
+});
+
+test('one look at the pot after the fire, and it is raw again', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('.world.lit').waitFor();
+  await hold(page, 'glaze');
+  const rusty = page.locator('.again').nth(1);
+  await rusty.click();
+  await expect(rusty).toHaveAttribute('aria-pressed', 'true');
+  await rusty.click();
+  await expect(rusty).toHaveAttribute('aria-pressed', 'false');
+  // Nobody takes the look ahead along into the kiln.
+  await rusty.click();
+  await hold(page, 'quartz');
+  await expect(rusty).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the page ends with the piece and a way to buy it', async ({ page }) => {
+  for (const [width, height] of [
+    [1440, 780],
+    [390, 844],
+    [360, 740],
+    [1200, 550],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./');
+    await page.locator('.world.lit').waitFor();
+    await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
+    const button = page.locator('#open .glazed');
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const clear = await button.evaluate((b) => {
+      const y = (e: Element | null) => e?.getBoundingClientRect() ?? new DOMRect();
+      const days = y(document.querySelector('#open [data-days]'));
+      return [
+        y(document.querySelector('.foot')).top - y(b).bottom,
+        days.top - y(document.querySelector('.top')).bottom,
+      ];
+    });
+    expect(Math.min(...clear)).toBeGreaterThan(-24);
+  }
+  await page.locator('#open .glazed').click();
+  await expect(page).toHaveURL(/order\/$/);
 });
 
 test('the footer comes up over the last scene, and nothing runs under the header', async ({

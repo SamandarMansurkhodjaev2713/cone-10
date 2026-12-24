@@ -15,6 +15,9 @@
 | Slip                  | 110 drops leave at 0.6 to 2 m/s and fall at 9.8 m/s²                                                 | The slap; the wheel drinks what lands on it            |
 | Glow                  | nothing below 470 °C, dull red 580, cherry 740, orange 920, straw 1290                               | Hue of a black body, brightness compressed             |
 | Burners               | light up in a fifth of a screen, each with its own three-beat flicker                                | Gas on a low flame, four ports                         |
+| Raw glaze             | runs down the pot in 1.1 s, darker for as long as it is wet                                          | A dip in the bucket; dust a minute later               |
+| Melting               | islands from 1070 to 1210 °C                                                                         | Glaze melts where it is thickest first                 |
+| A look ahead          | heat up in 0.2 s, down in 1.4 s, swapped at its brightest                                            | Nobody sees glaze change under the glow                |
 | Cones                 | 9: 1222–1262°, 10: 1256–1306°, 11: starts at 1280°                                                   | They fall past one another and never get up            |
 | Air                   | climbs at 0.9 frame heights per second, refracts up to 4 % at the front, steam in it when clay dries | Hot air rises, so scenes always change from the bottom |
 | Button                | drips run in 1.15 and 1.5 s, the tile gives under a thumb in 0.09 s                                  | Viscous going down                                     |

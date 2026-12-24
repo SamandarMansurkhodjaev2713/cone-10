@@ -2,7 +2,7 @@
 
 **Feeling.** You made something with your hands, gave it to a fire you do not control, and now you want it back.
 
-**Law.** Nothing is finished until it is fired. One object, the visitor's own, goes through the whole site: wet on the wheel, on its shelf among 42 others, red, glazed, white-hot, shut in for 48 hours, out in cold daylight. Scrolling only changes the temperature.
+**Law.** Nothing is finished until it is fired. One object, the visitor's own, goes through the whole site: wet on the wheel, dry and dusty with raw glaze, on its shelf among 41 others, red, white-hot, shut in for 48 hours, out in cold daylight. Scrolling only changes the temperature.
 
 **The scene people will send to a friend.** A pot on a turning wheel that gives way under the hand. The section is 96 rows of clay, each with its own fixed mass: pull up and the wall gets thinner, thin it below 3.6 mm and the rim starts to sway and sink. The same rows then decide where the glaze pools and where it breaks.
 
@@ -12,28 +12,28 @@
 
 **One pot, never cut away from.** At every change between the workshop and the kiln both worlds share one frame: the visitor's pot stands still to the pixel, and the place around it changes in steam or in heat.
 
-**Why the temperature falls in the middle.** Stoneware is fired twice. After 1060° the pot comes out, cools, and is glazed cold. Real, and it means the glazes are judged in daylight instead of being lost on orange.
+**Why the glaze comes before the fire.** An earlier version fired the pot twice, the way most potters do, and showed it glazed and cold between two firings. True, and it broke the story: a finished pot at 20°, then the kiln again. Raw glazing on dry clay and one firing is just as real, and now the number only climbs until the gas is shut. The glaze goes on as coloured dust, melts in the kiln in front of you, and is seen as glass for the first time when the door comes down. Whoever cannot wait presses one of three photographs, and a breath of heat shows their own pot the way that firing would leave it.
 
 ## Shots, desktop
 
-| #   | Scene      | Frame                                                                                                                   |
-| --- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 1   | 20° Clay   | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge |
-| 2   | Hands      | Same wheel, closer, pot left. A pale board on the right holds eight forms                                               |
-| 3   | Steam      | The lens settles on the pot, steam climbs past it, and the wheel has become a shelf. Then back, until all 42 are there  |
-| 4   | Loading    | Whole chamber, daylight from the open door. Free places carry a green tile                                              |
-| 4½  | Low fire   | The four burners are lit: blue at the port, orange above, light runs over the brick while the daylight goes             |
-| 5   | 573°       | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                       |
-| 6   | 1060°      | The number turns from straw to soot as the wall outshines it                                                            |
-| 7   | Glaze      | Cold table, three outcomes of one bucket, glaze climbs down from the lip                                                |
-| 8   | 1285°      | Your pot melting in the middle of the glow, then the cones at 6 cm                                                      |
-| 9   | Shut       | From the cones to your pot, then backwards out of the spy hole; the hole glows                                          |
-| 9½  | Unbricking | Third morning. First brick at the crown, a notch down to your pot, then the whole wall onto two piles                   |
-| 10  | Open       | Through the gap to the visitor's piece; it turns under a finger, days left beside it                                    |
+| #   | Scene         | Frame                                                                                                                                |
+| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | 20° Clay      | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge              |
+| 2   | Hands         | Same wheel, closer, pot left. A pale board on the right holds eight forms                                                            |
+| 2½  | Glaze         | The wheel goes in steam, the pot stays and is dry. Raw glaze climbs down it from the lip; three photographs of what it may turn into |
+| 3   | Into the kiln | The lens settles on the pot, and the table has become a shelf. Then back, until all 42 are there                                     |
+| 4   | Loading       | Whole chamber, daylight from the open door. Free places carry a green tile                                                           |
+| 4½  | Low fire      | The four burners are lit: blue at the port, orange above, light runs over the brick while the daylight goes                          |
+| 5   | 573°          | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                                    |
+| 6   | Melting       | The dust on your pot melts in islands past 1070°, the islands run together                                                           |
+| 7   | 1285°         | The cones at 6 cm                                                                                                                    |
+| 9   | Shut          | From the cones to your pot, then backwards out of the spy hole; the hole glows                                                       |
+| 9½  | Unbricking    | Third morning. First brick at the crown, a notch down to your pot, then the whole wall onto two piles                                |
+| 10  | Open          | Through the gap to the visitor's piece; it turns under a finger, days left beside it                                                 |
 
 ## Shots, phone
 
-One thought per screen, and the pot is four fifths of the width wherever it is the subject. 1: headline above, pot below. 2: the pot fills the upper half and is pulled with a finger; the page scrolls everywhere else. 3: shelves above, plan under the thumb. 4: number and pot. 5: one pot, turned by the finger, three buttons "fire it again" in place of three pots. 6: cones, full frame. 7: spyhole above, prices below. 7½: the unbricking, shot upright: the strip of the door your place is behind, floor to arch, and six words. 8: the pot and the days; the footer comes up over them.
+One thought per screen, and the pot is four fifths of the width wherever it is the subject. 1: headline above, pot below. 2: the pot fills the upper half and is pulled with a finger; the page scrolls everywhere else. 3: the pot under raw glaze, three pictures and five buckets under the thumb. 4: shelves above, plan under the thumb. 5: number and pot. 6: cones, full frame. 7: spyhole above, prices below. 7½: the unbricking, shot upright: the strip of the door your place is behind, floor to arch, and six words. 8: the pot and the days; the footer is a colophon a few lines high, and the days, the button and the pot move up to make room for it, so the page ends on something to press.
 
 ## Look
 

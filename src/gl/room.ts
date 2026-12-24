@@ -171,7 +171,7 @@ export class Room {
     uFoot: { value: 0.05 },
   };
   private readonly table: Mesh;
-  private readonly contact: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
+  private readonly contact: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly sun: DirectionalLight;
 
   constructor(env: Texture, phone: boolean) {
@@ -277,47 +277,37 @@ export class Room {
     this.table.receiveShadow = true;
     this.table.visible = false;
     this.scene.add(this.table);
-    for (let i = 0; i < 3; i++) {
-      const c = new Mesh(
-        new PlaneGeometry(1, 1),
-        new ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          uniforms: { uR: { value: 0.05 } },
-          vertexShader:
-            'varying vec2 vP; void main(){ vP = position.xy * .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * .5, 0., 1.); }',
-          fragmentShader:
-            'varying vec2 vP; uniform float uR; void main(){ float d = max(0., length(vP) - uR); gl_FragColor = vec4(.03, .05, .04, .62 * exp(-d / .010) + .26 * exp(-d / .045)); }',
-        }),
-      );
-      c.rotation.x = -Math.PI / 2;
-      c.position.y = 0.0004;
-      c.visible = false;
-      this.contact.push(c);
-      this.scene.add(c);
-    }
+    this.contact = new Mesh(
+      new PlaneGeometry(1, 1),
+      new ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uR: { value: 0.05 } },
+        vertexShader:
+          'varying vec2 vP; void main(){ vP = position.xy * .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * .5, 0., 1.); }',
+        fragmentShader:
+          'varying vec2 vP; uniform float uR; void main(){ float d = max(0., length(vP) - uR); gl_FragColor = vec4(.03, .05, .04, .62 * exp(-d / .010) + .26 * exp(-d / .045)); }',
+      }),
+    );
+    this.contact.rotation.x = -Math.PI / 2;
+    this.contact.position.y = 0.0004;
+    this.contact.visible = false;
+    this.scene.add(this.contact);
   }
 
   foot(r: number): void {
     this.slip.uFoot.value = r;
   }
 
-  /** The wheel, or the clean table with one or three pieces on it. */
-  set(mode: 'wheel' | 'table', pots: Pot[]): void {
-    for (const p of pots)
-      if (mode === 'table') p.u.uFloor.value.set(0.36, 0.46, 0.39);
-      else p.u.uFloor.value.set(0.2, 0.165, 0.13);
+  /** The wheel, or the clean table the pot is glazed on. */
+  set(mode: 'wheel' | 'table', pot: Pot): void {
+    const floor = pot.u.uFloor.value;
+    if (mode === 'table') floor.set(0.36, 0.46, 0.39);
+    else floor.set(0.2, 0.165, 0.13);
     this.wheel.visible = mode === 'wheel';
-    this.table.visible = mode === 'table';
-    this.contact.forEach((c, i) => {
-      const p = pots[i];
-      c.visible = mode === 'table' && !!p && p.root.visible;
-      if (!p) return;
-      c.position.x = p.root.position.x;
-      c.position.z = p.root.position.z;
-      const r = c.material.uniforms['uR'];
-      if (r) r.value = p.foot * p.root.scale.x;
-    });
+    this.contact.visible = this.table.visible = mode === 'table';
+    const r = this.contact.material.uniforms['uR'];
+    if (r) r.value = pot.foot;
   }
 
   spin(turn: number, blur: number, wet: number): void {

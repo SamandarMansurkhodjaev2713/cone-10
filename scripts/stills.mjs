@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const only = process.argv[2];
-const site = 'http://127.0.0.1:5103/';
+const site = process.env.SITE ?? 'http://127.0.0.1:5103/';
 const out = new URL('../public/stills/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
@@ -128,14 +128,14 @@ if (only !== 'ware') {
     );
     await page.waitForTimeout(1500);
   };
-  const names = ['clay', 'form', 'place', 'quartz', 'glaze', 'cone', 'cooling', 'open'];
+  const names = ['clay', 'form', 'glaze', 'place', 'quartz', 'cone', 'cooling', 'open'];
   for (const [i, name] of names.entries()) {
     await at(i, i === 5 ? 0.62 : 0.5);
     await save(page, name, 0.76);
   }
   // Frames for the inner pages: the loaded kiln red-hot, the cones, the bricks of the door.
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await between(4, 0.55);
+  await between(4, 0.72);
   await save(page, 'kiln-hot');
   await page.setViewportSize({ width: 1200, height: 900 });
   await at(5, 0.85);

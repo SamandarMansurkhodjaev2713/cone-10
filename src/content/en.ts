@@ -135,6 +135,7 @@ export const en = {
     rim: 'Rim',
     reset: 'Wedge it and start again',
     wall: (mm: string) => `Wall ${mm} mm`,
+    dip: 'It dries for a week. Then we dip it in glaze.',
     thin: 'Too thin. It’s starting to fold.',
     yours: (kind: string) => `${kind}, your way`,
   },
@@ -162,16 +163,19 @@ export const en = {
   quartz: {
     title: 'The quartz turns over',
     lead: 'Every grain of quartz in the clay grows by about two per cent, all at once. Go too fast and the pot cracks. We take 40 minutes over 50 degrees.',
+    melt: 'Past 1,100° the dust melts. Now it’s glass, and it runs.',
   },
   glaze: {
     title: 'You choose the glaze. The kiln chooses the outcome.',
-    lead: 'After the first firing the pot comes out, cools down and gets its glaze. These three all left the same bucket.',
+    lead: 'For now it’s only coloured dust. It turns to glass in the fire.',
+    hint: 'One bucket, three firings. Press one to see yours like that.',
     legend: 'Glaze',
   },
   cone: {
     title: 'Cone 10 goes down',
     lead: 'It’s a little pyramid of clay that slumps at 1285 °C. It feels what the pots feel, so we trust it more than the thermometer.',
     note: 'Nine goes first. When ten bows, Tomas shuts the gas. Eleven should stay standing.',
+    shut: 'Gas off, damper shut. From here the kiln decides.',
   },
   cooling: {
     title: '48 hours with the door shut',
@@ -203,6 +207,7 @@ export const en = {
   footer: {
     who: 'Ines Dahl throws and Tomas Reiter fires. They’ve shared one gas kiln since 2014.',
     next: 'Next firings',
+    mine: (kind: string, glaze: string, sum: string) => `${kind} in ${glaze.toLowerCase()}, ${sum}`,
     demo: 'This is a demo workshop. The pots are real geometry and invented clay: every picture is a render.',
   },
   formsPage: {

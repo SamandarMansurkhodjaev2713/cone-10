@@ -36,7 +36,13 @@ export function facts(): void {
       '[data-yours]',
       `${t.open.yours(piece.touched ? t.form.yours(kind) : kind, t.glazes[piece.glaze].name)} ${piece.place === null ? t.open.pick : t.place.chosen(placeName(piece.place)) + ' ' + t.place.why[why(piece.place)]}`,
     );
-    t.glazes[piece.glaze].outcomes.forEach((o, i) => put(`[data-out="${i}"]`, o));
+    put('[data-mine-now]', t.footer.mine(kind, t.glazes[piece.glaze].name, t.money(price())));
+    t.glazes[piece.glaze].outcomes.forEach((o, i) => {
+      put(`[data-out="${i}"]`, o);
+      const shot = $<HTMLImageElement>(`[data-outcome="${i}"] img`);
+      const src = shot?.src.replace(/glaze-\w+-/, `glaze-${piece.glaze}-`);
+      if (shot && src && shot.src !== src) shot.src = src;
+    });
     for (const r of $$<HTMLInputElement>('input[name="kind"]')) r.checked = r.value === piece.kind;
     for (const r of $$<HTMLInputElement>('input[name="glaze"]'))
       r.checked = r.value === piece.glaze;

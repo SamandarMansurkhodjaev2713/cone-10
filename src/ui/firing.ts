@@ -29,6 +29,7 @@ export function firingPage(): void {
   let tops: { top: number; end: number; free: number }[] = [];
   const foot = $('.foot');
   let footHigh = 0;
+  const final = $('.final');
   const survey = () => {
     // The last scene stays where it is while the footer comes up over it.
     footHigh = foot?.getBoundingClientRect().height ?? 0;
@@ -72,10 +73,9 @@ export function firingPage(): void {
     if (root.classList.contains('gl'))
       scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
     const end = tops[tops.length - 1]?.end ?? 0;
-    scenes[scenes.length - 1]?.classList.toggle(
-      'under',
-      scrollY > end - footHigh + 0.08 * innerHeight,
-    );
+    // The footer never covers what is being bought: the words and the pot make room for it.
+    const lift = Math.min(footHigh, Math.max(0, scrollY - (end - footHigh)));
+    if (root.classList.contains('gl')) final?.style.setProperty('--lift', `${lift.toFixed(1)}px`);
     for (const a of asides) a.e.classList.toggle('on', w.at > a.from && w.at < a.to);
     const id = scenes[Math.round(w.at)]?.id ?? 'clay';
     const stop = id === 'form' ? 'clay' : id;
@@ -86,7 +86,7 @@ export function firingPage(): void {
         else a.removeAttribute('aria-current');
     }
     if (!world) return;
-    world.follow(w);
+    world.follow(w, lift);
   };
   survey();
   follow();
@@ -166,10 +166,7 @@ export function firingPage(): void {
   showSizes();
   const outcomes = $$<HTMLButtonElement>('[data-outcome]');
   for (const b of outcomes)
-    b.addEventListener('click', () => {
-      for (const x of outcomes) x.setAttribute('aria-pressed', String(x === b));
-      world?.refire(Number(b.dataset['outcome']));
-    });
+    b.addEventListener('click', () => world?.foresee(Number(b.dataset['outcome'])));
   plan((id) => world?.point(id));
 
   // ---- the canvas arrives after the words ---------------------------------------------------
@@ -217,14 +214,20 @@ export function firingPage(): void {
     const wall = $('.wall');
     const mine = $('.placing')?.parentElement?.querySelector<HTMLElement>('.mine');
     const here = $('.mine.here');
-    const captions = $$('.outcomes li');
     let shown = '';
+    let shownPeek = -1;
+    const touch = $('.touch');
+    for (const b of outcomes) b.disabled = false;
     onLang(() => {
       shown = '';
       if (phone.matches) j.measure();
       j.wake();
     });
     addEventListener('covered', (e) => j.cover((e as CustomEvent<boolean>).detail));
+    /** A tag hangs over the lip of its pot. */
+    const follows = (tag: HTMLElement, p: { x: number; y: number }) => {
+      tag.style.translate = `calc(${p.x.toFixed(1)}px - 50%) calc(${p.y.toFixed(1)}px - 100% - 14px)`;
+    };
     j.onHit = jolt;
     j.onFrame = () => {
       const text = `${Math.round(j.temperature)}°`;
@@ -243,22 +246,13 @@ export function firingPage(): void {
       }
       const found = j.walk.at > 6.44 && j.walk.at < 6.95;
       here?.classList.toggle('on', found && j.walk.at > 6.5 && j.walk.at < 6.88);
-      const label = found ? here : Math.abs(j.walk.at - 2) < 0.15 ? mine : null;
-      if (label) {
-        const p = j.tip();
-        label.style.translate = `calc(${p.x.toFixed(1)}px - 50%) calc(${p.y.toFixed(1)}px - 100% - 12px)`;
-      }
-      if (Math.abs(j.walk.at - 4) < 0.2 && !phone.matches) {
-        // The board with the words has left with the page; the captions stay with their pots.
-        const s = tops[4];
-        const gone = s ? Math.min(0, s.free - scrollY) + Math.max(0, s.top - scrollY) : 0;
-        j.captions().forEach((p, i) => {
-          const li = captions[i];
-          if (!li) return;
-          li.style.left = `${p.x.toFixed(1)}px`;
-          li.style.top = `${(Math.min(p.y + 42, innerHeight - 62) - gone).toFixed(1)}px`;
-          li.style.bottom = 'auto';
-        });
+      touch?.classList.toggle('on', j.walk.at < 0.9 && !j.moving);
+      if (touch && j.walk.at < 1.1) follows(touch, j.tip('wheel'));
+      const label = found ? here : Math.abs(j.walk.at - 3) < 0.15 ? mine : null;
+      if (label) follows(label, j.tip('kiln'));
+      if (shownPeek !== j.peeking) {
+        shownPeek = j.peeking;
+        outcomes.forEach((b, i) => b.setAttribute('aria-pressed', String(i === shownPeek)));
       }
     };
     const free = (e: PointerEvent) =>

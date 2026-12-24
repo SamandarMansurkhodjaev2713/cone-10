@@ -129,3 +129,15 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - The kiln opened on twenty pots and yours was one of them. The first sun is for your piece, the others wait in half shade until the wall is down, and a small label says which one is yours.
 - QA: in the middle of the way out the lens stood in the wall, on a phone in the brick itself. It stays inside now and opens up instead of stepping back.
 - Performance engineer: the first frame was drawn before the driver had finished its programs, and the page stood still for it. Nobody asks for a frame until they are built. Pictures of the brick are unpacked off the main thread.
+
+## Round 17: one firing, one line
+
+- Creative director: 575°, then a finished pot at 20°, then the kiln again. The story ran backwards in the middle. The glaze goes on raw, before the kiln, and the temperature only climbs.
+- The three finished pots were the best selling point of the old order. They are photographs beside the raw pot now, and pressing one shows the visitor's own pot after that firing.
+- Two orange frames in a row had no words. The melting says what is melting; after the cones the gas is shut, and the page says so.
+- Phone: the cones stood in front of 1266°. The number hangs above them.
+- Phone: names of the glazes and of the outcomes were small. 15 and 17 px.
+- Product designer: the page ended on the visitor's pot with nothing to press. The footer used to cover the days and the button; it is a colophon now, and they move up with the pot to make room for it.
+- Between the first two scenes the pot stood alone on an empty wall. The tag that says it can be pulled stays with it, a finger's groove climbs the clay to show how, and the way is a quarter shorter.
+- A brick wall without a word at the start of the third morning. The words come with the light, and the first brick moves sooner.
+- QA: a class name of the last scene was also the name of a block on the order page, and the scene moved 26 px when the footer came up.

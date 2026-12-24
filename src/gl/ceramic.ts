@@ -23,10 +23,12 @@ export interface CeramicUniforms {
   uTime: IUniform<number>;
   /** 1 thrown a second ago … 0 bone dry */
   uWet: IUniform<number>;
-  /** 0 raw clay … 1 fired once */
+  /** 0 raw clay … 1 past red heat … 2 stoneware */
   uFired: IUniform<number>;
   /** 0 bare … 1 glazed down to the foot */
   uGlazed: IUniform<number>;
+  /** 1 while the glaze is dust from the bucket … 0 molten */
+  uRaw: IUniform<number>;
   uGlaze: IUniform<number>;
   uSeed: IUniform<number>;
   /** 0 calm … 1 stood on the hot shelf */
@@ -57,6 +59,7 @@ export function ceramicUniforms(path: PathTextures): CeramicUniforms {
     uWet: { value: 0 },
     uFired: { value: 0 },
     uGlazed: { value: 0 },
+    uRaw: { value: 0 },
     uGlaze: { value: 1 },
     uSeed: { value: 0 },
     uRun: { value: 0.2 },
@@ -113,7 +116,7 @@ vec3 around(float r, float y, float a){ return vec3(cos(a) * r, y, sin(a) * r); 
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
-uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit; uniform vec3 uFinger, uFloor;
+uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uRaw, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit; uniform vec3 uFinger, uFloor;
 varying vec3 vObj; varying float vPath, vAround, vStep, vTop, vPress;
 #ifdef MANY
 varying vec4 vLook;
@@ -279,6 +282,22 @@ if (glazeOn > .001 && uLit > .5) {
     float gold = dots(vObj * 420. + SEED, .22) * step(1.5, SEED) * smoothstep(.2, .7, blotch); g = mix(g, vec3(.62, .37, .10), gold);
     gr = .34; gc = .85;
   }
+  /* Straight from the bucket it is coloured mud: matt, chalky, thin over every ring, and it says nothing
+     of what it will be. Behind the front it is wet for a moment, and darker. */
+  if (uRaw > .001) {
+    vec3 dust = kind == 0 ? vec3(.66, .60, .54) : kind == 1 ? vec3(.285, .118, .062) : kind == 2 ? vec3(.50, .415, .285) : kind == 3 ? vec3(.74, .655, .585) : vec3(.215, .070, .052);
+    float still = smoothstep(.02, .30, calm + (grain - .5) * .16 + (blotch - .5) * .12);
+    float curtain = smoothstep(.46, .54, fine * .6 + col * .4) * smoothstep(.35, .0, clamp((vTop - vObj.y) / max(vTop, .01), 0., 1.) - tongue * .5) * outside;
+    dust *= .84 + .22 * grain + .26 * (blotch - .5) + .10 * (tongue - .4) + .06 * curtain;
+    /* held by the foot, dipped, turned over and dipped again: the two coats overlap along a leaning line */
+    float seam = vTop * (.44 + .15 * sin(way + 1.2 + SEED)) - tongue * .011, lap = vObj.y - seam;
+    dust *= mix(1.06, .84, smoothstep(-.0004, .0009, lap) * outside) * (1. + .10 * exp(-lap * lap / 2.2e-6) * outside);
+    dust = mix(dust, dust * .55, dots(vObj * 520. + SEED, .05) * (1. - smoothstep(.5, 1.3, mm)));
+    dust = mix(body * mix(vec3(1.), dust * 1.6, .35), dust, still);
+    float wet_ = (1. - smoothstep(.86, 1., glazeOn)) * exp(-max(0., vObj.y - front) / .030) * outside;
+    dust *= 1. - .38 * wet_;
+    g = mix(g, dust, uRaw); gr = mix(gr, .94, uRaw); gc = mix(gc, .75 * wet_, uRaw); t *= mix(1., .22, uRaw);
+  }
   s.colour = mix(body, g, cover);
   s.rough = mix(s.rough, gr, cover); s.coat = mix(s.coat, gc, cover); s.coatRough = mix(s.coatRough, .035 + .06 * (1. - gc), cover);
   s.thick = t * cover;
@@ -420,6 +439,11 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
           float cooler = (1. - outside) * 42. + sk.y * 30. - lip * 40. + (blotch - .5) * 40. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
           /* molten glaze is glass on the move: it creeps down the wall in strings and waits in every ring */
+          if (uGlazed > .5 && uHeat > 1000. && uRaw > .001) {
+            /* dust melts in islands, and the islands run together */
+            float isle = vnoise(vec3(vObj.xz * 62., vObj.y * 38.)) * .62 + vnoise(vec3(vObj.xz * 190., vObj.y * 120.) + 4.) * .38;
+            cooler -= 66. * outside * smoothstep(1000., 1070., uHeat) * smoothstep(-.03, .03, uRaw * 1.12 - .06 - isle);
+          }
           if (uGlazed > .5 && uHeat > 900.) cooler += smoothstep(900., 1180., uHeat) * outside * ((vnoise(vec3(vObj.xz * 170., vObj.y * 24. + uTime * .30)) - .5) * 74. + (vnoise(vec3(vObj.xz * 60., vObj.y * 9. + uTime * .13)) - .5) * 40.);
           totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .07 * outside * (dragged - .5));
         }`,
