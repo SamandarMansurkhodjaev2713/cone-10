@@ -240,6 +240,7 @@ export class Sound {
   private nextPing = 0;
   private nextDrop = 0;
   private lastKnock = 0;
+  private lastPlace = 0;
   private scene: Place | null = null;
   on = false;
 
@@ -282,6 +283,12 @@ export class Sound {
     return this.on;
   }
 
+  /** Resolves when it can be heard, whatever it was before. */
+  async ask(): Promise<void> {
+    if (this.on) await this.start();
+    else await this.toggle();
+  }
+
   private get live(): Desk | null {
     return this.on && this.ctx?.state === 'running' ? this.desk : null;
   }
@@ -295,8 +302,12 @@ export class Sound {
   update(o: Place): void {
     const d = this.live;
     if (!d || !this.ctx) return;
-    d.place(o);
     const t = this.ctx.currentTime;
+    // Every change glides anyway: twenty orders a second are plenty for the desk.
+    if (t - this.lastPlace > 0.045) {
+      this.lastPlace = t;
+      d.place(o);
+    }
     if (o.ringing > 0 && t > this.nextPing) {
       this.ping(0.35 + Math.random() * 0.65);
       // Thick and fast when the cold air comes in, then one here and there.
@@ -351,9 +362,9 @@ export class Sound {
     d?.thud(150, 0.16);
   }
   /** The place is yours: a knuckle on a finished pot, and it answers whole. */
-  whole(): void {
-    this.live?.ring(POT, about(1, 0.03), 0.3);
-    this.live?.ring(POT, about(1.335, 0.01), 0.16, 0.19);
+  whole(pitch = 0): void {
+    this.live?.ring(POT, about(pitch || 1, 0.02), 0.3);
+    if (!pitch) this.live?.ring(POT, about(1.335, 0.01), 0.16, 0.19);
   }
   /** A pot with a crack does not ring. */
   dull(): void {

@@ -2,7 +2,8 @@ import type { Journey, Walk } from '../gl/journey';
 import { LIMIT, measure, type Sizes, sizes, wallAt } from '../gl/clay';
 import { onPiece, piece, setGlaze, setKind } from '../state/piece';
 import { isGlaze, isKind } from '../state/forms';
-import { $, $$, onLang, root, still, t } from './copy';
+import { $, $$, onLang, put, root, still, t, upright as phone } from './copy';
+import { dayAt } from '../state/week';
 import { choose, facts, plan } from './facts';
 import { sound } from './sound';
 
@@ -17,7 +18,6 @@ export function firingPage(): void {
   facts();
   const scenes = $$('.scene');
   let world: Journey | null = null;
-  const phone = matchMedia('(max-width: 720px)');
   const now = $('.now');
   // Asked for now: later the address may belong to the other language, one folder deeper.
   const models = new URL(`${root.dataset['root'] ?? './'}models/`, location.href).href;
@@ -55,6 +55,8 @@ export function firingPage(): void {
   let current = '';
   /** The page is about to be somewhere far: a timer, and until it rings the scroll says nothing. */
   let bound = 0;
+  /** Until then the air is still boiling where the new words are going to stand. */
+  let hush = 0;
   /** A few words between two scenes, where the picture does the talking: from, to. */
   const asides = $$('.aside').map((e) => ({
     e,
@@ -71,7 +73,13 @@ export function firingPage(): void {
     const b = tops[Math.floor(w.at) + 1];
     const share = a && b ? innerHeight / Math.max(innerHeight, b.top - a.end) : 1;
     const live =
-      f < 0.135 * share ? Math.floor(w.at) : f > 1 - 0.045 * share ? Math.ceil(w.at) : -1;
+      performance.now() < hush
+        ? -1
+        : f < 0.135 * share
+          ? Math.floor(w.at)
+          : f > 1 - 0.045 * share
+            ? Math.ceil(w.at)
+            : -1;
     if (root.classList.contains('gl'))
       scenes.forEach((s, i) => s.classList.toggle('away', i !== live));
     const end = tops[tops.length - 1]?.end ?? 0;
@@ -79,6 +87,7 @@ export function firingPage(): void {
     const lift = Math.min(footHigh, Math.max(0, scrollY - (end - footHigh)));
     if (root.classList.contains('gl')) final?.style.setProperty('--lift', `${lift.toFixed(1)}px`);
     for (const a of asides) a.e.classList.toggle('on', w.at > a.from && w.at < a.to);
+    if (w.at > 1 && w.at < 2) put('[data-day]', t.form.dry(dayAt(w.at)));
     const id = scenes[Math.round(w.at)]?.id ?? 'clay';
     const stop = id === 'form' ? 'clay' : id;
     if (stop !== current) {
@@ -104,6 +113,18 @@ export function firingPage(): void {
     }
     follow();
   });
+  // The scene is gone for good: the same page with its stills, at the same place.
+  addEventListener('stills', () => {
+    const here = scrollY > 40 ? scenes[Math.round(read().at)] : null;
+    world = null;
+    root.classList.remove('gl');
+    for (const s of scenes) s.classList.remove('away');
+    for (const b of $$<HTMLButtonElement>('.again')) b.disabled = true;
+    final?.style.removeProperty('--lift');
+    survey();
+    here?.scrollIntoView({ behavior: 'instant' });
+    follow();
+  });
   onLang(() => {
     survey();
     follow();
@@ -127,7 +148,9 @@ export function firingPage(): void {
         bound = 0;
         scrollTo({ top, behavior: 'instant' });
         follow();
+        setTimeout(follow, 230);
       }, 260);
+      hush = performance.now() + 480;
     }
   };
   // A hand on the page outranks a link that was pressed a moment ago.
@@ -137,7 +160,7 @@ export function firingPage(): void {
       () => {
         if (!bound) return;
         clearTimeout(bound);
-        bound = 0;
+        bound = hush = 0;
         follow();
       },
       { passive: true },
@@ -216,6 +239,9 @@ export function firingPage(): void {
     await document.fonts.load('900 60px Cou', '0123456789°');
     await Journey.open(canvas, {
       phone: phone.matches,
+      // However it is held, a phone has the graphics chip of a phone.
+      small:
+        Math.min(screen.width, screen.height) <= 720 || Math.min(innerWidth, innerHeight) <= 480,
       quiet: still.matches,
       font: 'Cou',
       models,
@@ -252,13 +278,35 @@ export function firingPage(): void {
     for (const b of outcomes) b.disabled = false;
     onLang(() => {
       shown = '';
-      if (phone.matches) j.measure();
-      j.wake();
+      remeasure();
     });
     addEventListener('covered', (e) => j.cover((e as CustomEvent<boolean>).detail));
-    /** A tag hangs over the lip of its pot. */
+    /** A tag hangs over the lip of its pot, and never under the header. */
     const follows = (tag: HTMLElement, p: { x: number; y: number }) => {
-      tag.style.translate = `calc(${p.x.toFixed(1)}px - 50%) calc(${p.y.toFixed(1)}px - 100% - 14px)`;
+      tag.style.translate = `calc(${p.x.toFixed(1)}px - 50%) max(${highest}px, calc(${p.y.toFixed(1)}px - 100% - 14px))`;
+    };
+    const highest = ($('.top')?.getBoundingClientRect().bottom ?? 58) + 6;
+    const remeasure = () => {
+      if (phone.matches) j.measure();
+      j.wake();
+    };
+    void document.fonts.ready.then(remeasure);
+    const pulls = $$('.pull');
+    const fingers = matchMedia('(any-pointer: coarse)');
+    let box = '';
+    /** The clay itself is what a finger pulls; a hair beside it the page only scrolls. */
+    const fit = () => {
+      const pull = pulls[j.walk.at < 0.5 ? 0 : 1];
+      if (!pull || !fingers.matches || j.walk.at > 1.2 || j.holding) return;
+      const b = j.bounds();
+      const now = [pulls.indexOf(pull), b.x, b.y, b.w, b.h].map(Math.round).join();
+      if (now === box) return;
+      box = now;
+      Object.assign(pull.style, {
+        inset: `${b.y}px auto auto ${b.x}px`,
+        width: `${b.w}px`,
+        height: `${b.h}px`,
+      });
     };
     j.onHit = jolt;
     j.onFrame = () => {
@@ -266,6 +314,7 @@ export function firingPage(): void {
       if (now && text !== shown) now.textContent = shown = text;
       if (j.holding) document.documentElement.classList.add('touched');
       if (j.walk.at < 1.3 && (j.holding || j.moving)) showSizes();
+      fit();
       if (wall) {
         const show = j.walk.at > 0.86 && j.walk.at < 1.13 && (j.holding || piece.touched);
         const c = j.live;
@@ -295,6 +344,21 @@ export function firingPage(): void {
     let turning = -1;
     let lastX = 0;
     let lastT = 0;
+    /**
+     * A finger on the clay. A quick one is on its way down the page and passes; one that rests
+     * for a moment, or goes sideways, has taken hold, and from then on the page keeps still.
+     */
+    const finger = { id: -1, x: 0, y: 0, timer: 0 };
+    const take = (id: number, x: number, y: number) => {
+      clearTimeout(finger.timer);
+      finger.id = -1;
+      if (!j.grab(x, y)) return false;
+      active = id;
+      root.classList.add('on-clay');
+      return true;
+    };
+    const keep = (e: TouchEvent) => active >= 0 && e.cancelable && e.preventDefault();
+    for (const p of pulls) p.addEventListener('touchmove', keep, { passive: false });
     addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !free(e)) return;
       const touch = e.pointerType !== 'mouse';
@@ -305,11 +369,14 @@ export function firingPage(): void {
         root.classList.add('on-clay');
         return;
       }
-      if (touch && !(e.target as Element).closest('.pull')) return;
-      if (j.grab(e.clientX, e.clientY)) {
-        active = e.pointerId;
-        root.classList.add('on-clay');
-        if (touch) navigator.vibrate?.(8);
+      if (touch) {
+        if (active >= 0 || finger.id >= 0 || !(e.target as Element).closest('.pull')) return;
+        const rests = () => take(finger.id, finger.x, finger.y) && navigator.vibrate?.(8);
+        Object.assign(finger, { id: e.pointerId, x: e.clientX, y: e.clientY });
+        finger.timer = window.setTimeout(rests, 110);
+        return;
+      }
+      if (take(e.pointerId, e.clientX, e.clientY)) {
         e.preventDefault();
         return;
       }
@@ -322,6 +389,11 @@ export function firingPage(): void {
         lastX = e.clientX;
         lastT = e.timeStamp;
         return;
+      }
+      if (e.pointerId === finger.id) {
+        const dx = e.clientX - finger.x;
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - finger.y)) return;
+        if (!take(e.pointerId, finger.x, finger.y)) return;
       }
       if (active >= 0 && e.pointerId !== active) return;
       if (active < 0 && (e.pointerType !== 'mouse' || !free(e))) return;
@@ -339,6 +411,10 @@ export function firingPage(): void {
         j.letGo();
         root.classList.remove('on-clay');
         return;
+      }
+      if (e.pointerId === finger.id) {
+        clearTimeout(finger.timer);
+        finger.id = -1;
       }
       if (e.pointerId !== active) return;
       active = -1;

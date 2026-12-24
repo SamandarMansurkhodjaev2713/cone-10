@@ -20,20 +20,29 @@
 | --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | 20° Clay      | Lump lands on the wheel right of centre, rises into a jar in two seconds. Headline left, wheel pan cuts the bottom edge              |
 | 2   | Hands         | Same wheel, closer, pot left. A pale board on the right holds eight forms                                                            |
-| 2½  | Glaze         | The wheel goes in steam, the pot stays and is dry. Raw glaze climbs down it from the lip; three photographs of what it may turn into |
+| 2¼  | A week        | The wheel goes in steam, the pot stays. Seven suns go over it, its shadow turns like a sundial, the clay goes pale from the lip down |
+| 2½  | Glaze         | The lens leans in, raw glaze is poured over the lip while the pot turns; three photographs of what it may turn into                  |
 | 3   | Into the kiln | The lens settles on the pot, and the table has become a shelf. Then back, until all 42 are there                                     |
 | 4   | Loading       | Whole chamber, daylight from the open door. Free places carry a green tile                                                           |
 | 4½  | Low fire      | The four burners are lit: blue at the port, orange above, light runs over the brick while the daylight goes                          |
 | 5   | 573°          | Lens goes in to the visitor's pot. Daylight dies, dull red begins                                                                    |
 | 6   | Melting       | The dust on your pot melts in islands past 1070°, the islands run together                                                           |
-| 7   | 1285°         | The cones at 6 cm                                                                                                                    |
+| 7   | 1285°         | The cones at 6 cm; behind them the glaze has let go and comes down in runs that mirror the flames                                    |
 | 9   | Shut          | From the cones to your pot, then backwards out of the spy hole; the hole glows                                                       |
 | 9½  | Unbricking    | Third morning. First brick at the crown, a notch down to your pot, then the whole wall onto two piles                                |
 | 10  | Open          | Through the gap to the visitor's piece; it turns under a finger, days left beside it                                                 |
 
 ## Shots, phone
 
-One thought per screen, and the pot is four fifths of the width wherever it is the subject. 1: headline above, pot below. 2: the pot fills the upper half and is pulled with a finger; the page scrolls everywhere else. 3: the pot under raw glaze, three pictures and five buckets under the thumb. 4: shelves above, plan under the thumb. 5: number and pot. 6: cones, full frame. 7: spyhole above, prices below. 7½: the unbricking, shot upright: the strip of the door your place is behind, floor to arch, and six words. 8: the pot and the days; the footer is a colophon a few lines high, and the days, the button and the pot move up to make room for it, so the page ends on something to press.
+One thought per screen, and the pot is four fifths of the width wherever it is the subject. 1: headline above, pot below. 2: the pot fills the upper half; a finger that rests on it pulls, a finger that is passing scrolls. 3: the pot under raw glaze, three pictures and five buckets under the thumb. 4: shelves above, plan under the thumb. 5: number and pot. 6: cones, full frame. 7: spyhole above, prices below. 7½: the unbricking, shot upright: the strip of the door your place is behind, floor to arch, and six words. 8: the pot and the days; the footer is a colophon a few lines high, and the days, the button and the pot move up to make room for it, so the page ends on something to press.
+
+## Shots, tablet upright, and a phone on its side
+
+A tablet held upright takes the phone's composition with the desktop's text: words across the top, the pot under them, boards from below. A phone on its side and a window cut down to a strip share the height between a board and the pot, and lose the second paragraph, not the first.
+
+## After the place is paid for
+
+The page stops selling. A shelf card with the visitor's initials, the silhouette of the very pot from the wheel and its glaze hangs on the first screen where the price talk was, on the last one, and on the order page. It is kept in the browser, reads in either language, and follows the piece: shape, glaze and place can change until the kiln is lit. A second piece is an order of its own, and the first one stays among the 42.
 
 ## Look
 
@@ -50,6 +59,9 @@ Pale celadon at 20°, black-body colour above 500°, soot and cream for type. Co
 - **Brick from numbers, not from a photograph.** Eight faces with their own chips, pits and fire cracks are computed as height in millimetres (`art/brick.py`). The same height lights the kiln in every state from daylight to white heat, which a photograph with its own light baked in cannot do.
 - **Cones stand askew on their pad**, 38 degrees off the line, so that each falls past its neighbour. In a straight row the bent ones went through each other.
 - **A glazed surface has one reflection.** The second, blurred one under the glass was switched off: real glaze has a single surface, and the blur showed the triangles of the mesh.
+- **Poured, not dipped.** A dip needs a bucket, a hand and a cut. A pour is one stroke from above, the pot stays where the frame wants it, and the front of the glaze has a reason to run.
+- **Molten glaze mirrors, it does not flicker.** At 1285° everything glows alike, and noise on that glow looked like a lens out of focus. What the eye reads as liquid is a sharp reflection on a moving bead: brick courses, the cooler door, four flames.
+- **One file answers every wrong address** and carries both languages, because that is all the host allows. Inside /ru/ the Russian half takes over before the first script.
 - **A night on a low flame between the loading and 573°.** The way there used to be an empty dark shot. Potters do leave the kiln on a low flame overnight so the clay gives up its last water, so that is what the shot shows and says.
 - **The door is a wall, not a door on hinges.** It used to swing. Many potters brick the doorway up for every firing and take it down by hand, and that is both truer to a small studio and the only moment here with suspense in it. A brick never leaves from under another; the order is a widening notch, so the middle of the shelves is seen first.
 - **It opens cold.** The wall comes down after the glow is gone, because the page says two scenes earlier that glaze cracks if you hurry.

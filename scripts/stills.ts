@@ -1,12 +1,14 @@
-import { Color, type Mesh, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { Color, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import { ceramicUniforms } from '../src/gl/ceramic';
 import { workshopLight } from '../src/gl/light';
+import { Kiln } from '../src/gl/kiln';
 import { makePath, writePath } from '../src/gl/path';
 import { Portrait } from '../src/gl/portrait';
 import { Room } from '../src/gl/room';
-import { Stage } from '../src/gl/stage';
+import { Pot, potGeometry } from '../src/gl/pot';
+import { Stage, type View } from '../src/gl/stage';
 import { throwForm } from '../src/gl/clay';
-import { formOf, type Glaze, type Kind } from '../src/state/forms';
+import { formOf, GLAZES, type Glaze, type Kind } from '../src/state/forms';
 import { shards } from './shards';
 
 type Shoot = (
@@ -20,6 +22,9 @@ type Shoot = (
 declare global {
   interface Window {
     shoot: Shoot;
+    wall: () => Promise<void>;
+    shelf: () => Promise<string>;
+    ware: (rows: [Kind, Glaze][], cell: number) => string;
   }
 }
 const canvas = document.querySelector('canvas');
@@ -38,7 +43,7 @@ function broken(canvas: HTMLCanvasElement): void {
   u.uCrackle.value = 1;
   const pot = shards(u);
   room.scene.add(pot);
-  room.set('table', []);
+  room.set('table', new Pot(potGeometry(true)));
   // Where each shard fell, which way it turned, how far it leans on its neighbours.
   const lie: [number, number, number, number][] = [
     [0.1, 0.1, 0.4, 0.05],
@@ -93,6 +98,7 @@ function broken(canvas: HTMLCanvasElement): void {
       exposure: 1,
       steam: 0,
       shadows: true,
+      pose: null,
     },
     null,
     0,
@@ -100,8 +106,163 @@ function broken(canvas: HTMLCanvasElement): void {
   );
 }
 
+const view = (scene: Scene, camera: PerspectiveCamera, back: Color): View => ({
+  scene,
+  camera,
+  back,
+  shimmer: 0,
+  glow: 0,
+  exposure: 1,
+  steam: 0,
+  shadows: true,
+  pose: null,
+});
+
+/** A kiln with nothing in it, at the cones. */
+async function oven(stage: Stage, only: RegExp): Promise<Kiln> {
+  const kiln = new Kiln(workshopLight(stage.renderer), false);
+  await kiln.load(fetch('/models/kiln.bin').then((r) => r.arrayBuffer()));
+  for (const o of kiln.scene.children)
+    if (o instanceof Mesh && !Array.isArray(o.material))
+      o.visible = only.test(o.material.customProgramCacheKey());
+  kiln.update({
+    heat: 1262,
+    fired: 2,
+    burn: 0,
+    day: 0,
+    shade: 0,
+    dawn: 0,
+    out: 1,
+    plug: 0,
+    raw: 0,
+    gas: 0,
+    time: 1,
+  });
+  return kiln;
+}
+
+/** Its back wall: what is seen behind the menu. */
+async function wall(canvas: HTMLCanvasElement): Promise<void> {
+  const stage = new Stage(canvas, false);
+  const kiln = await oven(stage, /-(brick|still)$/);
+  stage.resize(canvas.clientWidth, canvas.clientHeight);
+  const camera = new PerspectiveCamera(20, canvas.clientWidth / canvas.clientHeight, 0.05, 6);
+  camera.position.set(0.02, 0.86, 1.35);
+  camera.lookAt(0.02, 0.8, -0.95);
+  const v = view(kiln.scene, camera, new Color(0, 0, 0));
+  v.glow = 0.45;
+  v.exposure = 0.92;
+  stage.render(v, null, 0, 1);
+}
+
+/** Cuts a scene out of its background: what differs between black and grey behind it is not covered. */
+class Scissors {
+  private readonly small = document.createElement('canvas');
+  private readonly g: CanvasRenderingContext2D | null;
+  private readonly empty: ImageData;
+  constructor(
+    private readonly stage: Stage,
+    private readonly camera: PerspectiveCamera,
+    private readonly w: number,
+    private readonly h: number,
+  ) {
+    this.small.width = w;
+    this.small.height = h;
+    this.g = this.small.getContext('2d', { willReadFrequently: true });
+    if (this.g) this.g.imageSmoothingQuality = 'high';
+    this.empty = this.take(new Scene(), 0.5);
+  }
+  private take(scene: Scene, back: number): ImageData {
+    const { stage, g, w, h } = this;
+    stage.render(view(scene, this.camera, new Color(back, back, back)), null, 0, 1);
+    if (!g) return new ImageData(w, h);
+    g.clearRect(0, 0, w, h);
+    g.drawImage(stage.canvas, 0, 0, w, h);
+    return g.getImageData(0, 0, w, h);
+  }
+  cut(scene: Scene): ImageData {
+    const picture = this.take(scene, 0);
+    const onGrey = this.take(scene, 0.5).data;
+    const out = picture.data;
+    for (let k = 0; k < out.length; k += 4) {
+      const wall = this.empty.data[k + 1] ?? 128;
+      const a = 1 - ((onGrey[k + 1] ?? 0) - (out[k + 1] ?? 0)) / wall;
+      const cover = a < 0.02 ? 0 : a > 0.985 ? 1 : a;
+      for (let c = 0; c < 3; c++) out[k + c] = cover ? (out[k + c] ?? 0) / cover : 0;
+      out[k + 3] = cover * 255;
+    }
+    return picture;
+  }
+}
+
+/** The edge of a shelf at the same heat, as long as the menu is wide. */
+async function shelf(canvas: HTMLCanvasElement): Promise<string> {
+  const stage = new Stage(canvas, false);
+  const kiln = await oven(stage, /-shelf$/);
+  const [w, h] = [1400, 72];
+  stage.resize(w, h);
+  const camera = new PerspectiveCamera(1.64, w / h, 0.05, 6);
+  camera.position.set(0, 0.568, 1.7);
+  camera.lookAt(0, 0.517, -0.16);
+  camera.updateMatrixWorld();
+  const sheet = document.createElement('canvas');
+  sheet.width = w;
+  sheet.height = h;
+  sheet.getContext('2d')?.putImageData(new Scissors(stage, camera, w, h).cut(kiln.scene), 0, 0);
+  return sheet.toDataURL('image/webp', 0.8);
+}
+
+/** Six pots cut out, molten in the upper row and out of the kiln in the lower one: they stand in the menu. */
+function ware(canvas: HTMLCanvasElement, rows: [Kind, Glaze][], cell: number): string {
+  const stage = new Stage(canvas, false);
+  const room = new Room(workshopLight(stage.renderer), false);
+  const dark = new Scene();
+  const pot = new Pot(potGeometry(false));
+  const sheet = document.createElement('canvas');
+  sheet.width = cell * rows.length;
+  sheet.height = cell * 2;
+  room.scene.traverse((o) => {
+    if (o instanceof Mesh) o.visible = false;
+  });
+  stage.resize(canvas.clientWidth, canvas.clientWidth);
+  const camera = new PerspectiveCamera(16, 1, 0.05, 6);
+  const scissors = new Scissors(stage, camera, cell, cell);
+  rows.forEach(([kind, glaze], i) => {
+    pot.shape(throwForm(formOf(kind)), kind === 'jug');
+    const u = pot.u;
+    u.uGlaze.value = GLAZES.indexOf(glaze);
+    u.uRun.value = 0.3;
+    u.uGlazed.value = 1;
+    u.uFired.value = 2;
+    u.uTurn.value = 0.9 + i;
+    const { height, belly } = pot.path;
+    const wide = kind === 'jug' ? belly * 2 + 0.05 : belly * 2;
+    const size = Math.max(height / 0.88, wide / 0.92);
+    const d = size / (2 * Math.tan((camera.fov / 2) * (Math.PI / 180)));
+    // The foot stands on the lower edge of the picture.
+    camera.position.set(0, size * 0.47 + d * 0.13, d);
+    camera.lookAt(0, size * 0.47, 0);
+    camera.updateMatrixWorld();
+    for (const [row, scene, heat] of [
+      [0, dark, 1212],
+      [1, room.scene, 20],
+    ] as const) {
+      scene.add(pot.root);
+      u.uHeat.value = heat;
+      u.uLit.value = heat > 300 ? 0 : 1;
+      u.uFloor.value.setScalar(heat > 300 ? 0 : 0.36);
+      sheet.getContext('2d')?.putImageData(scissors.cut(scene), i * cell, row * cell);
+    }
+  });
+  return sheet.toDataURL('image/webp', 0.84);
+}
+
 if (canvas && location.hash === '#shard') broken(canvas);
-else if (canvas) {
+else if (canvas && location.hash === '#menu') {
+  window.wall = () => wall(canvas);
+  window.shelf = () => shelf(canvas);
+  window.ware = (rows, cell) => ware(canvas, rows, cell);
+} else if (canvas) {
   const portrait = new Portrait(canvas);
   window.shoot = (...a) => portrait.form(...a);
 }

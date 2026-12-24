@@ -715,6 +715,8 @@ export class Kiln {
     fired: number;
     /** 1 while the glaze on everything is still dust. */
     raw: number;
+    /** 1 while the gas burns. */
+    gas: number;
     time: number;
   }): void {
     this.heat.value = o.heat;
@@ -739,6 +741,7 @@ export class Kiln {
       u.uFired.value = o.fired;
       u.uGlazed.value = 1;
       u.uRaw.value = o.raw;
+      u.uGas.value = o.gas;
       // Dried on the rack for a week, and bone dry by the time the kettle would boil.
       u.uWet.value = 0.12 * Math.min(1, Math.max(0, (120 - o.heat) / 60));
     }

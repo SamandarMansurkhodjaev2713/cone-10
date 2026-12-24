@@ -415,6 +415,7 @@ form .glazed {
 .brand {
   font-weight: 900;
   font-size: 1.15em;
+  white-space: nowrap;
 }
 .now {
   min-width: 5.1em;
@@ -603,12 +604,15 @@ form .glazed {
   width: min(100%, 1180px);
   max-height: 100%;
   min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
 .eye > * {
   grid-area: 1 / 1;
 }
 /* The hole has the depth of a brick, and every side of it catches the fire differently. */
 .hole {
+  /* What stands on the shelves stays behind the brick that closes them. */
+  isolation: isolate;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -617,7 +621,9 @@ form .glazed {
   border-color: #6b2508 #a8420d #e08a35 #8f360b;
   padding: clamp(6px, 2svh, 26px) clamp(14px, 3.4vw, 54px) clamp(8px, 1.6svh, 18px);
   background:
-    radial-gradient(90% 70% at 50% 42%, #fff0c4 0 18%, #ffd277 58%, #f7a640 100%), #ffc865;
+    radial-gradient(90% 70% at 50% 42%, #fff0c49c 0 14%, #ffdc8c4d 58%, #f7a64000 100%),
+    url('../assets/glow.webp') center / cover,
+    #ffc865;
   color: #2b0d02;
   box-shadow: 0 0 60px 6px #ff7a1c5c;
 }
@@ -646,7 +652,7 @@ form .glazed {
   gap: clamp(8px, 1.4vw, 22px);
   padding-top: clamp(8px, 3.4svh, 40px);
   font-weight: 900;
-  font-size: clamp(25px, min(3.5vw, 7.4svh), 54px);
+  font-size: clamp(25px, min(3.1vw, 7.4svh), 52px);
   line-height: 1;
   letter-spacing: -0.025em;
   text-decoration: none;
@@ -654,38 +660,71 @@ form .glazed {
 .menu nav a::after {
   content: '';
   grid-column: 1 / -1;
-  height: clamp(8px, 2svh, 19px);
-  margin: calc(-1 * clamp(8px, 1.4vw, 22px)) -1px 0;
-  background: linear-gradient(#ffc970 0 22%, #c4611a 26%, #9d430d 80%, #7a3008);
+  height: clamp(15px, 3.4svh, 34px);
+  margin: calc(-1 * clamp(8px, 1.4vw, 22px) - 0.5svh) -1px 0;
+  background: url('../assets/shelf.webp') 0 0 / 200% 100%;
 }
-.menu nav a:nth-child(-n + 2)::after {
-  background: linear-gradient(#ffbd5c 0 22%, #b5540f 26%, #8f3a0a 80%, #6d2806);
+.menu nav a:nth-child(2n)::after {
+  background-position-x: 100%;
 }
 .menu nav span {
   padding-bottom: 0.32em;
   transition: transform 0.35s var(--heat);
 }
-.hot {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-.menu nav svg {
+/* Molten in the kiln. Pointed at, a pot is out of it: the glaze sets from the rim down. */
+.stood,
+.stood b {
   display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  fill: url(#hot) #b5500f;
+  position: relative;
 }
-.menu nav svg * {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+.stood {
+  justify-self: center;
+  width: min(100%, 15svh);
+  aspect-ratio: 1;
+  margin-bottom: -3px;
+  z-index: 1;
+}
+.stood b,
+.stood b::after {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/ware.webp') calc(var(--n) * 20%) 0 / 600% 200%;
+}
+.stood b::after {
+  content: '';
+  background-position-y: 100%;
+  mask: linear-gradient(#000 50%, transparent 62%) 0 100% / 100% 270% no-repeat;
+  opacity: 0;
   transition:
-    transform 0.5s var(--heat),
-    fill 0.3s;
+    mask-position 0.9s var(--heat),
+    opacity 0.5s 0.4s;
 }
-.menu nav a:is(:hover, :focus-visible, [aria-current]) svg {
-  fill: #7a2604;
+.menu nav a:is(:hover, :focus-visible, :active, [aria-current]) .stood b::after {
+  mask-position: 0 0;
+  opacity: 1;
+  transition:
+    mask-position 0.75s cubic-bezier(0.3, 0, 0.3, 1),
+    opacity 0.08s;
+}
+/* The empty place: a glazed tile marks it, and the pot is still in the air above. */
+.to-order .stood::before {
+  content: '';
+  position: absolute;
+  inset: auto 14% -1px;
+  height: 9%;
+  border-radius: 50%;
+  background: linear-gradient(#3f9c78, #1f5f49);
+}
+.to-order .stood b {
+  transform: translateY(-15%);
+  opacity: 0.5;
+  transition:
+    transform 0.5s cubic-bezier(0.5, 0, 0.7, 0.4),
+    opacity 0.3s;
+}
+.to-order:is(:hover, :focus-visible, :active, [aria-current]) .stood b {
+  transform: none;
+  opacity: 1;
 }
 .menu nav a:is(:hover, :focus-visible) span {
   transform: translateX(0.14em);
@@ -694,46 +733,6 @@ form .glazed {
   text-decoration: underline;
   text-decoration-thickness: 0.09em;
   text-underline-offset: 0.12em;
-}
-/* Nine goes first, ten bows, eleven only thinks about it. */
-.to-home:is(:hover, :focus-visible, [aria-current]) .c1 {
-  transform: rotate(64deg) scaleY(0.94);
-}
-.to-home:is(:hover, :focus-visible, [aria-current]) .c2 {
-  transform: rotate(38deg);
-}
-.to-home:is(:hover, :focus-visible, [aria-current]) .c3 {
-  transform: rotate(7deg);
-}
-.to-forms:is(:hover, :focus-visible) path {
-  transform: scale(0.86, 1.2);
-}
-.menu nav .drip {
-  fill: #7a2604;
-  transform: scaleY(0.45);
-  transform-origin: 50% 0;
-}
-.to-glazes:is(:hover, :focus-visible, [aria-current]) .drip {
-  fill: #fff0c4;
-  transform: none;
-}
-.menu nav .leaf {
-  fill: #7a2604;
-  transform-origin: 0 50%;
-}
-.to-kiln:is(:hover, :focus-visible, [aria-current]) .leaf {
-  transform: scaleX(0.16);
-}
-.to-unloaded:is(:hover, :focus-visible) svg path {
-  transform: translateY(-9px);
-}
-.menu nav .mine-too {
-  transform: translateY(-14px) scale(0.86);
-  opacity: 0.45;
-}
-.to-order:is(:hover, :focus-visible, [aria-current]) .mine-too {
-  transform: none;
-  opacity: 1;
 }
 .menu :focus-visible {
   outline-color: #2b0d02;
@@ -937,7 +936,18 @@ html:not(.gl) main {
     clip-path 0.42s var(--heat),
     opacity 0s 0.42s;
 }
-.gl .away .copy * {
+/* Lies over the clay, wherever it is on a touch screen: a finger that rests here takes hold of it. */
+.pull {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-radius: 30% / 24%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: auto;
+}
+.gl .away :is(.copy *, .pull) {
   pointer-events: none;
 }
 .stage > .tag {
@@ -1386,7 +1396,7 @@ html:not(.gl) .hint {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 11px;
-  font-size: 0.97em;
+  font-size: clamp(13px, 1.12vw, 21px);
   line-height: 1.15;
 }
 .sw i {
@@ -1500,15 +1510,18 @@ dt {
 }
 .final {
   inset: 0 auto 0 0;
-  padding: 84px clamp(24px, 3vw, 56px) 28px var(--edge);
+  padding: 84px clamp(24px, 3vw, 56px) 68px var(--edge);
 }
 .final [data-days] {
   display: block;
-  font-size: clamp(90px, min(19vw, (100svh - var(--foot, 0px)) * 0.27), 330px);
+  font-size: clamp(90px, min(19vw, (100svh - var(--foot, 0px)) * 0.25), 330px);
   line-height: 0.8;
   letter-spacing: -0.05em;
   margin-bottom: 0.1em;
   font-family: Cou, serif;
+}
+.final h2 {
+  font-size: clamp(26px, min(2.9vw, 5svh), 58px);
 }
 /* The footer comes up from below, and the words move to the middle of what it leaves. */
 .final > * {
@@ -1648,6 +1661,98 @@ dt {
   font-size: 0.92em;
 }
 
+/* ---- the shelf card of a place that is paid for ---- */
+.card-slot {
+  margin-top: 1.4em;
+}
+.card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto auto;
+  column-gap: 20px;
+  width: min(100%, 24em);
+  padding: 14px 22px 14px 14px;
+  background: var(--cream);
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.3;
+  rotate: -1.1deg;
+  box-shadow: 0 16px 22px -16px rgb(18 34 26 / 70%);
+  pointer-events: auto;
+  transition:
+    rotate 0.35s var(--heat),
+    translate 0.35s var(--heat);
+}
+a.card:hover {
+  rotate: 0.4deg;
+  translate: 0 -3px;
+}
+a.card:active {
+  translate: 0 1px;
+  transition-duration: 0.09s;
+}
+.card-pot {
+  grid-row: 1 / 4;
+  width: 96px;
+  height: 96px;
+}
+.card-pot i {
+  position: relative;
+  display: block;
+  height: 100%;
+  background-position: 38% 24%;
+  background-size: 320% 280%;
+  mask: var(--shape) 50% 100% / contain no-repeat;
+}
+/* Light from the window on the left, as everywhere here. */
+.card-pot i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 7% 17% at 33% 46%, rgb(255 255 255 / 55%), transparent),
+    linear-gradient(90deg, rgb(0 0 0 / 25%), transparent 26% 48%, rgb(0 0 0 / 45%));
+}
+.card-who {
+  font:
+    900 2.5em/0.9 Cou,
+    Cyr,
+    serif;
+  align-self: center;
+}
+.card-where {
+  font-weight: 900;
+}
+.card-when {
+  text-wrap: balance;
+}
+.done .card {
+  width: min(100%, 27em);
+  margin-bottom: 1.8em;
+  animation: hung 0.55s var(--heat);
+}
+@keyframes hung {
+  from {
+    rotate: -9deg;
+    translate: 0 -34px;
+    opacity: 0;
+  }
+}
+.carded .hero .lead,
+.held .hero .act,
+.held:not(.rewriting, .paying) form.order,
+.held.rewriting form.order :is(.demo, details, .field:has(#o-name, #o-email)) {
+  display: none;
+}
+@media (max-width: 720px) {
+  .card-slot {
+    margin-top: 1em;
+  }
+  .carded:not(.held) .card-when {
+    display: none;
+  }
+}
+
 /* ---- the other rooms of the workshop ---- */
 .page {
   padding: clamp(100px, 16svh, 180px) var(--edge) clamp(60px, 9vw, 140px);
@@ -1735,8 +1840,22 @@ dt {
   justify-content: flex-end;
   padding-bottom: 0;
 }
-.shelfful img {
+.knock {
+  display: block;
+  width: 100%;
   margin-top: auto;
+}
+.knock img {
+  transition: translate 0.4s var(--heat);
+}
+@media (hover: hover) {
+  .knock:hover img {
+    translate: 0 -5px;
+  }
+}
+.knock:active img {
+  translate: 0 2px;
+  transition-duration: 0.09s;
 }
 .shelfful figcaption {
   min-height: 9.5em;
@@ -1969,7 +2088,7 @@ html:not(.gl) .preview .still {
   background-image: url('/stills/form-jar.webp') !important;
 }
 
-@media (max-width: 1100px) and (min-width: 721px) {
+@media (max-width: 1100px) and (min-aspect-ratio: 4/5) {
   .sw {
     font-size: 14px;
   }
@@ -1982,7 +2101,7 @@ html:not(.gl) .preview .still {
   }
 }
 /* Low wide windows: laptops with a dock, half-height windows. */
-@media (max-height: 640px) and (min-width: 721px) {
+@media (max-height: 640px) and (min-aspect-ratio: 1/1) {
   body {
     font-size: 16px;
   }
@@ -2018,18 +2137,187 @@ html:not(.gl) .preview .still {
     bottom: 14px;
     padding: 16px 20px;
   }
+  .final h2 {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: end;
+    gap: 16px;
+    font-size: clamp(22px, 5.4svh, 34px);
+  }
+  .final [data-days] {
+    font-size: clamp(56px, 17svh, 108px);
+    margin: 0;
+  }
+  .slim {
+    padding-block: 14px 12px;
+    gap: 8px 40px;
+  }
+  .slim .foot-name {
+    font-size: 36px;
+  }
+  .slim > div:nth-child(2) > p:first-child {
+    display: none;
+  }
+  .slim .foot-note {
+    padding-top: 9px;
+  }
 }
 
-/* ---- phone: one screen, one thought ---- */
+/* Phones on their side, and windows cut down to a strip: the words and the pot share the height. */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .top {
+    inset-block-start: max(8px, env(safe-area-inset-top));
+  }
+  .hero {
+    top: 64px;
+    width: 52vw;
+  }
+  .hero h1,
+  :lang(ru) .hero h1 {
+    font-size: clamp(28px, min(11.6svh, 5.6vw), 48px);
+  }
+  .hero .lead,
+  .sheet .lead:not([data-left], [data-yours]),
+  .glazing .lead,
+  .plate .wide-only,
+  .placing .key {
+    display: none;
+  }
+  .hero .act {
+    margin-top: 1em;
+  }
+  .next {
+    bottom: 8px;
+  }
+  .sheet {
+    padding: 58px calc(var(--edge) + 34px) 8px 18px;
+    gap: 5px;
+    width: min(50vw, 470px);
+  }
+  .sheet h2,
+  .plate h2 {
+    font-size: 23px;
+    margin-bottom: 0.2em;
+  }
+  .kinds {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+  .kinds label {
+    padding-bottom: 3px;
+  }
+  .kinds svg {
+    max-width: 47px;
+  }
+  .picked {
+    font-size: 1.05em;
+  }
+  .plan {
+    gap: 5px;
+  }
+  .shelf-row {
+    grid-template-columns: 1fr;
+  }
+  .shelf-row > b {
+    display: none;
+  }
+  .plan button {
+    min-height: 24px;
+    font-size: 14px;
+  }
+  .shelf-row > div {
+    border-bottom-width: 3px;
+  }
+  .glazing {
+    top: 72px;
+  }
+  .glazing > div:first-child {
+    width: 27vw;
+  }
+  .glazing h2 {
+    font-size: clamp(20px, 3vw, 27px);
+  }
+  .bucket {
+    width: clamp(300px, 41vw, 400px);
+  }
+  .bucket .hint {
+    margin: 16px 0 6px;
+    line-height: 1.2;
+  }
+  .sw {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .again i {
+    aspect-ratio: 1.5;
+    margin-bottom: 0.35em;
+  }
+  .again {
+    line-height: 1.15;
+  }
+  .plate {
+    bottom: 8px;
+    padding: 12px 16px;
+    width: min(48vw, 27em);
+  }
+  .aside {
+    bottom: 8px;
+    padding: 10px 14px;
+    font-size: 1.05em;
+  }
+  .cool dl div {
+    grid-template-columns: 7.6em 1fr;
+    padding: 3px 0;
+    line-height: 1.25;
+  }
+  .final {
+    padding: 58px 18px 14px var(--edge);
+  }
+  .final h2 {
+    gap: 12px;
+    font-size: 21px;
+  }
+  .final .lead {
+    display: none !important;
+  }
+  .final .act {
+    margin-top: 0.4em;
+  }
+  .slim {
+    padding-block: 8px 6px;
+    gap: 4px 24px;
+  }
+  .slim .foot-name {
+    font-size: 26px;
+  }
+  .door {
+    padding-block: 8px;
+    gap: 8px;
+  }
+  .hole {
+    padding-block: 4px;
+    border-block-width: 8px;
+  }
+  .plug {
+    min-height: 44px;
+  }
+  .menu nav a {
+    padding-top: 0;
+    font-size: 25px;
+  }
+  .stood {
+    width: 46px;
+  }
+  .slim .foot-note {
+    padding-top: 6px;
+    font-size: 14px;
+  }
+}
+
+/* ---- narrow: the header, the footer and the inner pages of a phone ---- */
 @media (max-width: 720px) {
   .door::before {
     background-image: url('../assets/wall-s.webp');
-  }
-  .phone-only {
-    display: block;
-  }
-  .wide-only {
-    display: none;
   }
   .top {
     gap: 5px;
@@ -2038,7 +2326,7 @@ html:not(.gl) .preview .still {
     display: none;
   }
   .top .tag {
-    padding-inline: 11px;
+    padding-inline: 9px;
   }
   .top .brand {
     font-size: 1.06em;
@@ -2052,10 +2340,106 @@ html:not(.gl) .preview .still {
     padding: 0;
   }
   .spy {
-    width: 80px;
+    width: 78px;
   }
   .tag {
     padding-inline: 11px;
+  }
+  .foot {
+    grid-template-columns: 1fr;
+  }
+  .slim {
+    grid-template-columns: auto 1fr;
+    gap: 12px 18px;
+    padding-block: 18px max(16px, env(safe-area-inset-bottom));
+  }
+  .slim .foot-name {
+    font-size: 30px;
+  }
+  .slim > div:nth-child(2) > p:first-child {
+    display: none;
+  }
+  .slim > div:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .slim .foot-note {
+    padding-top: 10px;
+  }
+  .page h1 {
+    font-size: clamp(48px, 17vw, 96px);
+  }
+  .ware {
+    display: block;
+  }
+  .ware li + li,
+  .shelfful figure + figure {
+    margin-top: 56px;
+  }
+  .three {
+    grid-template-columns: repeat(3, 78vw);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: calc(var(--edge) * -1);
+    padding-inline: var(--edge);
+    scroll-padding: var(--edge);
+  }
+  .three figure {
+    scroll-snap-align: start;
+  }
+  .shelfful,
+  .two,
+  .desk {
+    display: block;
+  }
+  .shelfful figcaption {
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+  .two > * + * {
+    margin-top: 44px !important;
+  }
+  .preview {
+    position: static;
+    margin-top: 40px;
+  }
+  .lost {
+    display: block;
+  }
+  .page.lost h1 {
+    margin-top: 24px;
+    font-size: clamp(38px, 11.5vw, 64px);
+  }
+  .shard img {
+    max-height: 34svh;
+    object-fit: cover;
+  }
+  .menu-foot {
+    gap: 0 20px;
+  }
+  .menu nav {
+    grid-template-columns: 1fr;
+  }
+  .menu nav a::after {
+    background-size: 100% 100%;
+  }
+  .stood {
+    width: min(100%, 8.6svh);
+  }
+  .menu nav a {
+    grid-template-columns: clamp(52px, 17vw, 76px) 1fr;
+    padding-top: clamp(2px, 1svh, 12px);
+    font-size: clamp(24px, min(8.4vw, 5svh), 40px);
+  }
+}
+
+/* ---- upright: a phone, or a tablet held like one. One screen, one thought, the pot over the words ---- */
+@media (max-width: 720px) and (max-aspect-ratio: 1/1),
+  (max-width: 1100px) and (max-aspect-ratio: 4/5) {
+  .phone-only {
+    display: block;
+  }
+  .wide-only {
+    display: none;
   }
   .hero {
     width: auto;
@@ -2087,15 +2471,6 @@ html:not(.gl) .preview .still {
   }
   .sheet h2 {
     font-size: clamp(25px, 7.4vw, 36px);
-  }
-  .pull {
-    position: absolute;
-    left: 13%;
-    right: 13%;
-    top: 11svh;
-    height: 44svh;
-    touch-action: none;
-    pointer-events: auto;
   }
   .form .sizes,
   .form legend {
@@ -2174,6 +2549,10 @@ html:not(.gl) .preview .still {
     font-size: clamp(13px, 3.85vw, 17px);
     letter-spacing: -0.02em;
   }
+  :lang(ru) .sw {
+    font-size: clamp(13px, 3.55vw, 17px);
+    letter-spacing: -0.02em;
+  }
   /* One line of words over the three pictures: what to do, then what was pressed. */
   .hint,
   .again span {
@@ -2196,6 +2575,14 @@ html:not(.gl) .preview .still {
   .again[aria-pressed='true'] span {
     clip-path: none;
   }
+  /* Where nothing can be pressed all three lines are simply there. */
+  html:not(.gl) .again span {
+    position: static;
+    min-height: 0;
+    clip-path: none;
+    font-size: 15px;
+    font-weight: 500;
+  }
   .bucket:has([aria-pressed='true']) .hint {
     visibility: hidden;
   }
@@ -2214,6 +2601,7 @@ html:not(.gl) .preview .still {
   }
   .final {
     transform: translateY(calc(var(--lift, 0px) * -1));
+    padding-bottom: max(32px, env(safe-area-inset-bottom));
   }
   .final > * {
     transform: none;
@@ -2232,87 +2620,78 @@ html:not(.gl) .preview .still {
   .scale {
     display: none !important;
   }
-  .foot {
-    grid-template-columns: 1fr;
+}
+/* A tablet has the room a phone does not. */
+@media (min-width: 600px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
+  .hero h1,
+  :lang(ru) .hero h1 {
+    font-size: clamp(56px, 11.4vw, 118px);
   }
-  .slim {
-    grid-template-columns: auto 1fr;
-    gap: 12px 18px;
-    padding-block: 18px max(16px, env(safe-area-inset-bottom));
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: start;
+    column-gap: 26px;
   }
-  .slim .foot-name {
-    font-size: 30px;
-  }
-  .slim > div:nth-child(2) > p:first-child {
-    display: none;
-  }
-  .slim > div:nth-child(3) {
+  .hero h1,
+  .hero .card-slot {
     grid-column: 1 / -1;
   }
-  .slim .foot-note {
-    padding-top: 10px;
-  }
-  .page h1 {
-    font-size: clamp(48px, 17vw, 96px);
-  }
-  .ware {
+  .hero .lead {
     display: block;
+    margin-top: 1.1em;
   }
-  .ware li + li,
-  .shelfful figure + figure {
-    margin-top: 56px;
+  .hero .act {
+    margin-top: 1.4em;
   }
-  .three {
-    grid-template-columns: repeat(3, 78vw);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin-inline: calc(var(--edge) * -1);
-    padding-inline: var(--edge);
-    scroll-padding: var(--edge);
+  .sheet,
+  .final {
+    padding: 34px var(--edge) 38px;
+    gap: 16px;
   }
-  .three figure {
-    scroll-snap-align: start;
+  .sheet h2,
+  .plate h2,
+  .glazing h2 {
+    font-size: clamp(38px, 5.6vw, 58px);
   }
-  .shelfful,
-  .two,
-  .desk {
+  .sheet .lead {
     display: block;
+    max-width: 36em;
   }
-  .shelfful figcaption {
-    min-height: 0;
-    padding-bottom: 12px;
+  .sheet .lead.phone-only {
+    display: none;
   }
-  .two > * + * {
-    margin-top: 44px !important;
+  .kinds {
+    grid-template-columns: repeat(8, 1fr);
+    margin-inline: 0;
+    padding-inline: 0;
   }
-  .preview {
-    position: static;
-    margin-top: 40px;
+  .plate {
+    padding: 28px 32px;
+    right: auto;
+    width: min(100% - 2 * var(--edge), 34em);
   }
-  .lost {
-    display: block;
+  .glazing {
+    inset-block: 104px 34px;
   }
-  .page.lost h1 {
-    margin-top: 24px;
-    font-size: clamp(38px, 11.5vw, 64px);
+  .sw {
+    font-size: 17px;
   }
-  .shard img {
-    max-height: 34svh;
-    object-fit: cover;
+  .hint,
+  .again span {
+    font-size: 19px;
   }
-  .menu-foot {
-    gap: 0 20px;
+  .again i {
+    aspect-ratio: 1.6;
   }
-  .menu nav {
-    grid-template-columns: 1fr;
+  .final h2 {
+    font-size: clamp(30px, 4.6vw, 48px);
   }
-  .menu nav a {
-    grid-template-columns: clamp(52px, 17vw, 76px) 1fr;
-    padding-top: clamp(2px, 1svh, 12px);
-    font-size: clamp(24px, min(8.4vw, 5svh), 40px);
+  .final [data-days] {
+    font-size: clamp(120px, 21vw, 220px);
   }
 }
-@media (max-width: 380px), (max-width: 720px) and (max-height: 700px) {
+@media (max-width: 386px), (max-width: 720px) and (max-height: 700px) and (max-aspect-ratio: 1/1) {
   body {
     font-size: 16px;
   }
@@ -2328,12 +2707,48 @@ html:not(.gl) .preview .still {
   .form .phone-only {
     display: none;
   }
+  /* Three lines instead of four: the button, the tag and the pot all need their place. */
+  .hero h1 {
+    font-size: 11.2vw;
+  }
+  :lang(ru) .hero h1 {
+    font-size: 10vw;
+  }
+}
+@media (max-width: 360px) {
+  .slim {
+    gap: 10px 14px;
+  }
+  .slim .foot-name {
+    font-size: 22px;
+  }
+  .slim .line {
+    font-size: 15px;
+  }
+  .glazed {
+    font-size: 0.94em;
+    padding-inline: 14px;
+  }
+}
+@media (max-height: 600px) and (max-aspect-ratio: 1/1) {
+  .final .lead {
+    display: none;
+  }
+  .final [data-days] {
+    font-size: 64px;
+  }
+  .hint,
+  .again span {
+    font-size: 15px;
+    line-height: 1.15;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .copy,
   .outcomes,
   .stage > .tag,
   .menu nav *,
+  .stood b::after,
   .glazed,
   .run,
   .coat::before,

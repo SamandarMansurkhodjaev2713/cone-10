@@ -2,7 +2,6 @@ import { calendar } from './built';
 import type { Copy } from '../content/en';
 import { dateOf, freeIn } from '../state/calendar';
 import { GLAZES } from '../state/forms';
-import { outline } from './outline';
 
 export type PageName = 'home' | 'forms' | 'glazes' | 'kiln' | 'unloaded' | 'order' | 'lost';
 export interface Ctx {
@@ -31,49 +30,39 @@ export const coat = `<i class="run"></i><i class="run late"></i><i class="coat">
 export const img = (c: Ctx, name: string, alt: string, w: number, h: number, eager = false) =>
   `<img src="${c.root}stills/${name}.webp" width="${w}" height="${h}" alt="${alt}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 export const cta = (c: Ctx, text = c.t.cta, extra = '') =>
-  `<a class="glazed ${extra}" href="${link(c, 'order')}"><span>${text}</span>${coat}</a>`;
+  `<a class="glazed ${extra}" href="${link(c, 'order')}"><span${text === c.t.cta ? ' data-cta' : ''}>${text}</span>${coat}</a>`;
+/** Where the shelf card of a paid place is put, once there is one. */
+export const cardSlot = '<div class="card-slot" data-card hidden></div>';
 
+/**
+ * The first script of every page: language, a paid place, and whether there is a graphics chip.
+ * A change of pages that is cut short by another one is nobody's error.
+ * Where the processor would have to draw the scene itself the stills are the better picture.
+ */
 export function head(c: Ctx): string {
   const { t, root } = c;
   const title = t.titles[c.page];
   const here = c.page === 'lost' ? '' : PATHS[c.page];
-  // GitHub Pages serves this one file at any depth, so its relative paths need a fixed base.
-  const base =
-    c.page === 'lost'
-      ? `<script>document.write('<base href="'+(/github\\.io$/.test(location.hostname)?'/'+location.pathname.split('/')[1]+'/':'/')+'">')</script>`
-      : '';
+  // The host serves this one file at any depth, so its relative paths need a fixed base; the build
+  // puts the folder of the site here. Written by a script it would be too late for the preloader.
+  const base = c.page === 'lost' ? '<base href="/">' : '';
   return `<meta charset="utf-8">${base}<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title><meta name="description" content="${t.description}"><meta name="theme-color" content="#bfd6c6">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${t.description}"><meta property="og:type" content="website"><meta property="og:image" content="${root}cover.jpg">
 ${c.page === 'lost' ? '<meta name="robots" content="noindex">' : `<link rel="alternate" hreflang="en" href="${root}${here}"><link rel="alternate" hreflang="ru" href="${root}ru/${here}">`}
 <link rel="icon" href="${root}icon.svg" type="image/svg+xml">
 <link rel="preload" href="${root}fonts/coustard-b.woff2" as="font" type="font/woff2" crossorigin>${t.lang === 'ru' ? `<link rel="preload" href="${root}fonts/bitter-c.woff2" as="font" type="font/woff2" crossorigin>` : ''}
-<script>(function(d,l){d.classList.add('js');var s=null;try{s=localStorage.getItem('cone10.lang')}catch(e){}
+<script>(function(d,l){d.classList.add('js');['pageswap','pagereveal'].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition,no=function(){};if(v){v.ready.catch(no);v.finished.catch(no)}})});var s=null;try{s=localStorage.getItem('cone10.lang')}catch(e){}
 var q=new URLSearchParams(location.search).get('lang');if(q)try{localStorage.setItem('cone10.lang',q)}catch(e){}
 if(${c.page === 'home' && t.lang === 'en'}&&!q&&!s&&document.referrer.indexOf(location.origin)!==0&&/^ru\\b/i.test(navigator.language||'')){d.dataset.leaving='';l.replace('ru/'+l.hash);return}
 if(s==='ru'&&!q&&${c.page === 'home' && t.lang === 'en'}&&!document.referrer){d.dataset.leaving='';l.replace('ru/'+l.hash);return}
-try{if(document.createElement('canvas').getContext('webgl2'))d.classList.add('gl')}catch(e){}})(document.documentElement,location)</script>`;
+try{if(/"held":true/.test(localStorage.getItem('cone10.piece')))d.classList.add('held');if((localStorage.getItem('cone10.cards')||'').length>2)d.classList.add('carded')}catch(e){}
+try{var g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true}),i=g&&g.getExtension('WEBGL_debug_renderer_info');
+if(g&&!/swiftshader|llvmpipe|softpipe|basic render/i.test(i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):''))d.classList.add('gl')}catch(e){}})(document.documentElement,location)</script>`;
 }
 
-const pot = (id: string) => `<path d="${outline(id)}"/>`;
-const ware = (inside: string) => `<svg viewBox="4 0 72 58" aria-hidden="true">${inside}</svg>`;
-/** Hot clay is darker in the middle, where it faces us, and catches the glow of the wall on its sides. */
-const HOT = `<svg class="hot" aria-hidden="true"><linearGradient id="hot"><stop stop-color="#ef9a3a"/><stop offset=".16" stop-color="#c25a14"/><stop offset=".55" stop-color="#a8440b"/><stop offset=".86" stop-color="#c86118"/><stop offset="1" stop-color="#f3a648"/></linearGradient></svg>`;
-/** What stands on the shelf beside each name. Each one does something of its own when it is pointed at. */
-const WARE: Record<Exclude<PageName, 'lost'>, string> = {
-  home: ware(
-    '<path d="M14 58v-7h52v7z"/><path class="cone c1" d="M20 51l5-30 5 30z"/><path class="cone c2" d="M35 51l5-34 5 34z"/><path class="cone c3" d="M50 51l5-38 5 38z"/>',
-  ),
-  forms: ware(pot('vase')),
-  glazes: ware(
-    `${pot('jar')}<path class="drip" d="M12 27c8-7 48-7 56 0v6c-3 0-3 7-6 7s-3-5-6-5-4 13-8 13-4-10-8-10-3 6-6 6-4-8-8-8-3 4-6 4-4-5-8-5z"/>`,
-  ),
-  kiln: ware(
-    '<path fill-rule="evenodd" d="M8 58V28C8 12 22 4 40 4s32 8 32 24v30zM16 58h48V30c0-12-11-18-24-18s-24 6-24 18z"/><path class="leaf" d="M17 57h46V31c0-11-10-17-23-17s-23 6-23 17z"/>',
-  ),
-  unloaded: ware(pot('jug') + '<path class="ear" d="M55 20c15-3 14 22 0 21v-5c8 0 8-12 0-11z"/>'),
-  order: ware(`<path class="spot" d="M14 58v-3h52v3z"/><g class="mine-too">${pot('bowl')}</g>`),
-};
+/** The pots on the shelves of the menu, in the order they stand in the picture. */
+const WARE = ['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const;
 
 /** A pot that rings, or one that has been hushed. */
 const EAR =
@@ -88,11 +77,11 @@ export function header(c: Ctx): string {
   const here = (p: PageName) => (p === c.page ? ' aria-current="page"' : '');
   return `<header class="top"><a class="skip" href="${link(c, 'order')}">${t.nav.skip}</a><a class="tag brand" href="${link(c, 'home')}"${here('home')}>${t.brand}</a>${c.page === 'home' ? '<span class="tag now" aria-hidden="true">20°</span>' : ''}
 <a class="tag lang" data-lang href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}" aria-label="${t.other.short}, ${t.other.label}">${t.other.short}</a>
-${c.page === 'order' ? '' : `<a class="tag go" href="${link(c, 'order')}">${t.nav.order}</a>`}
+${c.page === 'order' ? '' : `<a class="tag go" href="${link(c, 'order')}" data-go>${t.nav.order}</a>`}
 <button class="tag sound hear" type="button" aria-pressed="false" aria-label="${t.nav.sound}">${EAR}</button>
 <button class="spy" data-menu type="button" aria-expanded="false" aria-controls="menu" aria-label="${t.nav.menu}"><i aria-hidden="true">${t.nav.brick}</i></button></header>
-<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="${t.nav.pages}" hidden><div class="door"><div class="eye"><div class="hole">${HOT}<nav aria-label="${t.nav.pages}">
-${(['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const).map((p) => `<a class="to-${p}" href="${link(c, p)}"${here(p)}>${WARE[p]}<span>${t.nav[p]}</span></a>`).join('')}</nav>
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="${t.nav.pages}" hidden><div class="door"><div class="eye"><div class="hole"><nav aria-label="${t.nav.pages}">
+${WARE.map((p, i) => `<a class="to-${p}" href="${link(c, p)}"${here(p)}><i class="stood" style="--n: ${i}"><b></b></i><span${p === 'order' ? ' data-go' : ''}>${t.nav[p]}</span></a>`).join('')}</nav>
 <p class="menu-foot"><button type="button" class="line sound" aria-pressed="false">${t.nav.soundOff}</button><a class="line" data-lang href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.label}</a></p></div><i class="glare"></i><i class="lid"></i></div>
 <button type="button" class="plug"><span>${t.nav.close}</span></button></div></div>`;
 }

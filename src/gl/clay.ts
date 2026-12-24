@@ -266,3 +266,12 @@ export function measure(c: Clay, what: keyof Sizes, metres: number): void {
     c.r[i] = clamp((c.r[i] ?? 0) * (1 + (k - 1) * g), LIMIT.rMin, LIMIT.rMax);
   }
 }
+
+/** How far out the wall stands at a height, going down from the lip; below the foot it is the foot. */
+export function wallOut(c: Clay, y: number): number {
+  let i = ROWS - 1;
+  while (i > 0 && (c.z[i - 1] ?? 0) > y) i--;
+  const [z1, z0] = [c.z[i] ?? 0, c.z[i - 1] ?? 0];
+  const [r1, r0] = [c.r[i] ?? 0.05, c.r[i - 1] ?? c.r[i] ?? 0.05];
+  return z1 > z0 ? r0 + (r1 - r0) * Math.min(1, Math.max(0, (y - z0) / (z1 - z0))) : r1;
+}

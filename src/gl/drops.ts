@@ -19,6 +19,7 @@ export class Drops {
   private readonly size = new Float32Array(COUNT);
   /** Below zero in the air; seconds since landing after that. */
   private readonly down = new Float32Array(COUNT);
+  private next = 0;
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
   private readonly s = new Vector3();
@@ -44,6 +45,7 @@ export class Drops {
   }
 
   burst(radius: number): void {
+    (this.mesh.material as MeshPhysicalMaterial).color.set('#94806a');
     for (let i = 0; i < COUNT; i++) {
       const a = Math.random() * Math.PI * 2;
       const fast = Math.random() ** 2;
@@ -57,6 +59,19 @@ export class Drops {
       this.size[i] = 0.0011 + Math.random() ** 4 * 0.0052;
       this.down[i] = -1;
     }
+    this.mesh.visible = true;
+  }
+
+  /** One drop knocked off the lip by what is poured over it. */
+  spit(x: number, y: number, z: number, mud: Color): void {
+    const i = (this.next = (this.next + 1) % COUNT);
+    const out = Math.atan2(x, z) + (Math.random() - 0.5) * 1.9;
+    const fast = 0.12 + Math.random() ** 2 * 0.5;
+    this.p[i]?.set(x, y, z);
+    this.v[i]?.set(Math.sin(out) * fast, 0.25 + Math.random() * 0.6, Math.cos(out) * fast);
+    this.size[i] = 0.0008 + Math.random() ** 3 * 0.0022;
+    this.down[i] = -1;
+    (this.mesh.material as MeshPhysicalMaterial).color.copy(mud);
     this.mesh.visible = true;
   }
 

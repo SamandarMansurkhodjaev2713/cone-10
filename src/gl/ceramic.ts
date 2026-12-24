@@ -40,11 +40,12 @@ export interface CeramicUniforms {
   uCrackle: IUniform<number>;
   /** 1 when the wheel is fast enough for the eye to smear everything along the turn */
   uBlur: IUniform<number>;
+  /** 1 while the burners are lit: only then is there a flame to mirror. */
+  uGas: IUniform<number>;
   /** Light coming back up from what the pot stands on. */
   uFloor: IUniform<Vector3>;
   /** The four burners of the kiln, each with its own flicker. */
   uBurn: IUniform<Vector4>;
-  /** 0 while nothing but its own glow lights the pot: then its colour is not worked out. */
   /** 0 when only the glow is left, so daylight need not be worked out; else how much of the day it gets. */
   uLit: IUniform<number>;
 }
@@ -68,6 +69,7 @@ export function ceramicUniforms(path: PathTextures): CeramicUniforms {
     uFinger: { value: new Vector3() },
     uCrackle: { value: 0 },
     uBlur: { value: 0 },
+    uGas: { value: 1 },
     uFloor: { value: new Vector3() },
     uBurn: { value: new Vector4() },
     uLit: { value: 1 },
@@ -104,6 +106,15 @@ export function latheGeometry(turns: number, step = 1): BufferGeometry {
   return g;
 }
 
+/** Raw glaze as it dries on the pot, linear light, in the order of the glazes. */
+export const DUST = [
+  [0.66, 0.6, 0.54],
+  [0.285, 0.118, 0.062],
+  [0.5, 0.415, 0.285],
+  [0.74, 0.655, 0.585],
+  [0.215, 0.07, 0.052],
+] as const;
+
 const VERTEX_HEAD = /* glsl */ `
 uniform sampler2D uLine; uniform highp sampler2D uSkin; uniform float uTurn, uShake, uTime;
 varying vec3 vObj; varying float vPath, vAround, vStep, vTop, vPress;
@@ -115,8 +126,39 @@ vec4 lineAt(float i){ return texelFetch(uLine, ivec2(int(clamp(i, 0., ${PATH - 1
 vec3 around(float r, float y, float a){ return vec3(cos(a) * r, y, sin(a) * r); }
 `;
 
+/**
+ * Molten glaze. It comes down the wall in runs, each a flat ribbon with a heavy bead at its end, and
+ * being glass it mirrors the furnace round it: the courses of brick, the cooler door, and the flames,
+ * which are far brighter than any wall and so are the only thing that glints.
+ */
+const MOLTEN = /* glsl */ `
+float run_(vec2 q, float who){
+  float a = h31(vec3(who, 3., 1.)), b = h31(vec3(who, 9., 2.)), c = h31(vec3(who, 5., 7.));
+  float d = q.y - 1.18 + fract(a + uTime * (.007 + .012 * b)) * 1.45;
+  float wide = mix(.13, .30, c) * (1. + .55 * exp(-pow((d - .022) / .030, 2.)));
+  float x = (q.x - (c - .5) * .3) / wide;
+  float dome = sqrt(max(0., 1. - x * x));
+  return dome * smoothstep(-.012, .012, d) * (.45 * exp(-max(0., d) * 2.4) + .55 * exp(-pow((d - .022) / .034, 2.)));
+}
+vec3 furnace(vec3 r){
+  vec3 a = abs(r); float wall = step(a.x, a.z);
+  vec2 p = wall > .5 ? r.xy / max(a.z, .05) : r.zy / max(a.x, .05);
+  float course = p.y * 3.6, side = p.x * 1.7 + step(1., mod(floor(course), 2.)) * .5;
+  float joint = max(smoothstep(.43, .47, abs(fract(course) - .5)), smoothstep(.45, .475, abs(fract(side) - .5)));
+  /* the door is behind the lens, and its brick loses heat to the workshop */
+  float door = smoothstep(.30, .62, r.z);
+  vec3 c = heat(uHeat - 60. - 210. * door) * (1. - .42 * joint);
+  /* four tongues of flame, two on each side, with an edge like cut paper */
+  float w = vnoise(vec3(r.z * 3.4, r.y * 2.2 - uTime * 2.1, 3. + step(0., r.x) * 9.)) - .5;
+  float reach = .34 + .30 * vnoise(vec3(r.z * 2.6, uTime * 1.4, step(0., r.x) * 5.));
+  float at_ = abs(abs(r.z - .12 + w * .32 * clamp(r.y + .9, 0., 1.)) - .27);
+  float tongue_ = smoothstep(.115, .085, at_ + .10 * clamp((r.y + .55) / reach, 0., 1.)) * smoothstep(reach, reach - .10, r.y + .35) * smoothstep(.42, .55, a.x);
+  return c + vec3(9.5, 6.2, 2.3) * tongue_ * uGas;
+}
+`;
+
 const FRAGMENT_HEAD = /* glsl */ `
-uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uRaw, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit; uniform vec3 uFinger, uFloor;
+uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uRaw, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit, uGas; uniform vec3 uFinger, uFloor;
 varying vec3 vObj; varying float vPath, vAround, vStep, vTop, vPress;
 #ifdef MANY
 varying vec4 vLook;
@@ -133,6 +175,7 @@ varying vec4 vLook;
 ${NOISE}
 ${HEAT}
 ${BURNERS}
+${MOLTEN}
 struct Skin { vec3 colour; float rough, coat, coatRough, thick; };
 /* Fingers climb about 5.5 mm per turn, so every ring is really one long spiral. */
 vec4 skinAt(float p, float around){
@@ -183,6 +226,11 @@ float film = uWet < .001 ? .5 : smoothstep(.28, .72, fbm(vec3(cos(vAround * 6.28
 /* the wet hollow right under the finger */
 film = max(film, uFinger.z * exp(-pow((vObj.y - uFinger.x) / .011, 2.)));
 float damp = uWet * mix(.82, 1., film);
+/* It dries from the lip down and in patches: the thin rim is pale by the second day, the foot is the last to let go. */
+if (uWet < .6499 && uWet > 0. && uGlazed < .5) {
+  float left_ = uWet / .65;
+  damp *= smoothstep(0., .34, left_ * 1.55 - clamp(vObj.y / max(vTop, .01), 0., 1.) * .78 - (blotch - .5) * .85 - (1. - outside) * .1 + .05);
+}
 vec3 body = mix(dryClay, wetClay, smoothstep(.0, .75, damp - blotch * .22 * (1. - uWet)));
 body = mix(body, mix(bisque, stone, smoothstep(1., 2., uFired)), smoothstep(0., 1., uFired));
 body *= .90 + .16 * grain + .10 * (dragged - .5);
@@ -288,7 +336,7 @@ if (glazeOn > .001 && uLit > .5) {
   /* Straight from the bucket it is coloured mud: matt, chalky, thin over every ring, and it says nothing
      of what it will be. Behind the front it is wet for a moment, and darker. */
   if (uRaw > .001) {
-    vec3 dust = kind == 0 ? vec3(.66, .60, .54) : kind == 1 ? vec3(.285, .118, .062) : kind == 2 ? vec3(.50, .415, .285) : kind == 3 ? vec3(.74, .655, .585) : vec3(.215, .070, .052);
+    vec3 dust = ${DUST.map((c, i) => `${i < 4 ? `kind == ${i} ? ` : ''}vec3(${c.map((v) => v.toFixed(3)).join()})`).join(' : ')};
     float still = smoothstep(.02, .30, calm + (grain - .5) * .16 + (blotch - .5) * .12);
     float curtain = smoothstep(.46, .54, fine * .6 + col * .4) * smoothstep(.35, .0, clamp((vTop - vObj.y) / max(vTop, .01), 0., 1.) - tongue * .5) * outside;
     dust *= .84 + .22 * grain + .26 * (blotch - .5) + .10 * (tongue - .4) + .06 * curtain;
@@ -307,7 +355,7 @@ if (glazeOn > .001 && uLit > .5) {
 }
 if (uLit > .5) {
   /* under the thick edge of the glaze the clay lies in its shadow */
-  s.colour *= 1. - .42 * slab_ * outside * step(brim_, 0.) * exp(brim_ / .0007);
+  s.colour *= 1. - .42 * slab_ * outside * step(brim_, 0.) * exp(min(0., brim_) / .0007);
   /* what the shelf was painted with comes away with the pot: white grains bitten into the foot ring */
   float wash = smoothstep(1., 2., uFired) * smoothstep(.0030, .0006, abs(vObj.y) + (vnoise(vObj * 900.) - .5) * .0036) * smoothstep(.40, .62, vnoise(vObj * 260. + 3.));
   s.colour = mix(s.colour, vec3(.60, .575, .52), wash * .75 * (1. - smoothstep(.6, 1.6, mm)));
@@ -456,8 +504,25 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
             float isle = vnoise(vec3(vObj.xz * 62., vObj.y * 38.)) * .62 + vnoise(vec3(vObj.xz * 190., vObj.y * 120.) + 4.) * .38;
             cooler -= 66. * outside * smoothstep(1000., 1070., uHeat) * smoothstep(-.03, .03, uRaw * 1.12 - .06 - isle);
           }
-          if (uGlazed > .5 && uHeat > 900.) cooler += smoothstep(900., 1180., uHeat) * outside * ((vnoise(vec3(vObj.xz * 170., vObj.y * 24. + uTime * .30)) - .5) * 74. + (vnoise(vec3(vObj.xz * 60., vObj.y * 9. + uTime * .13)) - .5) * 40.);
-          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .07 * outside * (dragged - .5));
+          float glassy_ = uGlazed > .5 ? smoothstep(1010., 1170., uHeat) * outside * (1. - .9 * uRaw) * smoothstep(.004, .012, vObj.y) : 0.;
+          vec3 glint_ = vec3(0.); float veil_ = 0.;
+          if (glassy_ > .001) {
+            float lanes = vAround * 17. + (vnoise(vObj * vec3(24., 15., 24.) + SEED) - .5) * .9, who = mod(floor(lanes), 17.) + SEED * 31. + GLAZE * 7.;
+            vec2 q = vec2(fract(lanes) - .5, vObj.y / max(vTop, .01));
+            float r0 = run_(q, who), rx = run_(q + vec2(.02, 0.), who) - r0, ry = run_(q + vec2(0., .008), who) - r0;
+            /* between the runs the skin of the melt is never flat either */
+            vec3 slow = vObj * vec3(46., 30., 46.) + vec3(0., uTime * .10, 0.);
+            float s0 = vnoise(slow), s1 = vnoise(slow + vec3(.0, .45, .0)) - s0, s2 = vnoise(slow + vec3(.35, 0., -.35)) - s0;
+            vec3 skin_ = normalize(coatN - vAcross * (rx * 2.6 + s2 * .42) - vAlong * (ry * 2.4 + s1 * .34));
+            vec3 to_ = normalize(vViewPosition);
+            float turned_ = 1. - clamp(dot(skin_, to_), 0., 1.);
+            float mirror_ = (.10 + .62 * turned_ * turned_ * turned_) * glassy_;
+            glint_ = furnace(inverseTransformDirection(reflect(-to_, skin_), viewMatrix)) * mirror_;
+            veil_ = mirror_;
+            /* a bead is thick and a little behind the wall in heat; its edge is where the light bends away */
+            cooler -= glassy_ * (r0 * 26. + min(1., length(vec2(rx * 3.2, ry * 2.6))) * 62.);
+          }
+          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .07 * outside * (dragged - .5)) * (1. - veil_) + glint_;
         }`,
       )
       .replace(

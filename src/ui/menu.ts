@@ -1,5 +1,8 @@
+import glow from '../assets/glow.webp';
+import shelf from '../assets/shelf.webp';
 import wall from '../assets/wall.webp';
 import wallSmall from '../assets/wall-s.webp';
+import ware from '../assets/ware.webp';
 import { sound } from './sound';
 import { $, $$, onLang, root, still, t } from './copy';
 
@@ -95,9 +98,16 @@ export function menu(): void {
   };
   // Hidden boxes do not load their pictures; the wall has to be there before the first step towards it.
   const ready = () => {
-    const i = new Image();
-    i.src = matchMedia('(max-width: 720px)').matches ? wallSmall : wall;
-    void i.decode().catch(() => undefined);
+    for (const src of [
+      matchMedia('(max-width: 720px)').matches ? wallSmall : wall,
+      glow,
+      shelf,
+      ware,
+    ]) {
+      const i = new Image();
+      i.src = src;
+      void i.decode().catch(() => undefined);
+    }
   };
   for (const kind of ['pointerenter', 'focus'] as const)
     spy.addEventListener(kind, ready, { once: true });
@@ -165,10 +175,12 @@ export function menu(): void {
   const label = () => {
     for (const b of buttons) {
       b.setAttribute('aria-pressed', String(sound.on));
-      if (!b.matches('.listen, .hear')) b.textContent = sound.on ? t.nav.soundOn : t.nav.soundOff;
+      if (!b.matches('.hear')) b.textContent = sound.on ? t.nav.soundOn : t.nav.soundOff;
     }
   };
+  label();
   onLang(label);
+  addEventListener('sound', label);
   for (const b of buttons)
     b.addEventListener('click', () => {
       void sound.toggle().then((on) => {

@@ -1,5 +1,5 @@
 // Photographs the site's own scenes: pictures for the inner pages and for browsers without WebGL.
-// Needs the dev server: npm run dev, then node scripts/stills.mjs [scenes|ware]
+// Needs the dev server: npm run dev, then node scripts/stills.mjs [scenes|ware|menu]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
@@ -13,7 +13,7 @@ const browser = await chromium.launch({
 });
 
 /** Screenshot → WebP through the browser itself, so no image tools are needed. */
-async function save(page, name, quality = 0.8, clip) {
+async function save(page, name, quality = 0.8, clip, folder = out) {
   const png = await page.screenshot({ type: 'png', clip });
   const url = await page.evaluate(
     async ([data, q]) => {
@@ -32,11 +32,48 @@ async function save(page, name, quality = 0.8, clip) {
     [png.toString('base64'), quality],
   );
   const bytes = Buffer.from(url.split(',')[1], 'base64');
-  writeFileSync(`${out}${name}.webp`, bytes);
+  writeFileSync(`${folder}${name}.webp`, bytes);
   console.log(name, Math.round(bytes.length / 1024), 'KB');
 }
 
-if (only !== 'scenes') {
+if (!only || only === 'menu') {
+  const assets = new URL('../src/assets/', import.meta.url).pathname;
+  const keep = (name, url) => {
+    const bytes = Buffer.from(url.split(',')[1], 'base64');
+    writeFileSync(`${assets}${name}.webp`, bytes);
+    console.log(name, Math.round(bytes.length / 1024), 'KB');
+  };
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 600)));
+  page.on('pageerror', (e) => console.log(e.message));
+  await page.goto(`${site}stills.html#menu`);
+  await page.waitForFunction(() => window.wall);
+  await page.evaluate(() => window.wall());
+  await save(page, 'glow', 0.72, undefined, assets);
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.reload();
+  await page.waitForFunction(() => window.ware);
+  const url = await page.evaluate(() =>
+    window.ware(
+      [
+        ['jar', 'tenmoku'],
+        ['vase', 'celadon'],
+        ['bottle', 'shino'],
+        ['tea', 'iron'],
+        ['jug', 'ash'],
+        ['bowl', 'celadon'],
+      ],
+      288,
+    ),
+  );
+  keep('ware', url);
+  await page.reload();
+  await page.waitForFunction(() => window.shelf);
+  keep('shelf', await page.evaluate(() => window.shelf()));
+  await page.close();
+}
+
+if (!only || only === 'ware') {
   const page = await browser.newPage({ viewport: { width: 800, height: 800 } });
   await page.goto(`${site}stills.html`);
   await page.waitForFunction(() => window.shoot);
@@ -84,7 +121,7 @@ if (only !== 'scenes') {
   await page.close();
 }
 
-if (only !== 'ware') {
+if (!only || only === 'scenes') {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 630 },
     locale: 'en-US',

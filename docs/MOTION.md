@@ -10,14 +10,19 @@
 | Softness              | `(wall − 2.6 mm) / 3.2 mm`, 0.06…1                                                                   | Thin walls slip instead of moving                      |
 | Sway of a thin rim    | from 3.6 mm, grows in 0.45 s, dies in 0.7 s                                                          | Two-lobed wobble of a thrown rim                       |
 | Groove                | hollow 1.1 mm, ridge 0.35 mm, climbs 5.5 mm per turn                                                 | One finger, one spiral                                 |
-| Wheel                 | 6.6 rad/s under a hand, 2.1 idle, stops after 14 s                                                   | Foot off the pedal                                     |
+| Wheel                 | 6.6 rad/s under a hand, 2.1 idle, stops after a minute without a hand                                | Foot off the pedal                                     |
 | Lump, first visit     | falls 0.3 s, flattens by a third, centred at 1.05 s, whole at 2.3 s                                  | Two kilos of clay, thrown and coned                    |
 | Slip                  | 110 drops leave at 0.6 to 2 m/s and fall at 9.8 m/s²                                                 | The slap; the wheel drinks what lands on it            |
 | Glow                  | nothing below 470 °C, dull red 580, cherry 740, orange 920, straw 1290                               | Hue of a black body, brightness compressed             |
 | Burners               | light up in a fifth of a screen, each with its own three-beat flicker                                | Gas on a low flame, four ports                         |
-| Raw glaze             | runs down the pot in 1.1 s, darker for as long as it is wet                                          | A dip in the bucket; dust a minute later               |
+| A week                | seven suns over the pot, 2.2 a second at most, dimmed at night by a fifth                            | A sundial; slower than anything that hurts the eyes    |
+| Drying                | pale from the lip down, in patches, the foot last                                                    | A thin rim lets its water go first                     |
+| The pour              | falls 34 cm from 0.55 m/s, thinner as it falls, breaks up when the jug is lifted                     | One jug over the lip, the pot turned under it          |
+| Raw glaze             | its front follows the pour, 1.1 s for another glaze, darker for as long as it is wet                 | Slip on dry clay; dust a minute later                  |
 | Melting               | islands from 1070 to 1210 °C                                                                         | Glaze melts where it is thickest first                 |
 | A look ahead          | heat up in 0.2 s, down in 1.4 s, swapped at its brightest                                            | Nobody sees glaze change under the glow                |
+| Molten glaze          | 17 runs, each a ribbon with a bead at its end, 1 to 3 % of the wall a second                         | Glass at cone 10 is as thick as honey                  |
+| Heat haze             | sheets of air climb at 0.85 frame heights a second and bend light along their slope, 5 px at most    | Edges stay sharp and sway, nothing is blurred          |
 | Cones                 | 9: 1222–1262°, 10: 1256–1306°, 11: starts at 1280°                                                   | They fall past one another and never get up            |
 | Air                   | climbs at 0.9 frame heights per second, refracts up to 4 % at the front, steam in it when clay dries | Hot air rises, so scenes always change from the bottom |
 | Far away              | the air boils once over the frame, 0.72 s, from the bottom                                           | Nobody is flown through scenes they did not ask for    |
@@ -37,7 +42,7 @@ A tile of bare clay under a coat of glaze, in the glaze the visitor has chosen. 
 
 ## The menu
 
-The button is a loose brick with fire in its seam. Pressing it walks us up to the kiln door, evenly in log scale the way walking does; the brick is drawn out, turned and let go; eyes get used to the fire, and the pages are pots on the shelves. 0.72 s in, 0.45 s out. One set of animations plays in both directions, so turning back halfway starts from where it is. Each pot answers in its own way: cones slump, the vase is pulled taller, glaze runs, the kiln door opens, the jug is lifted out, the empty place fills. While the door covers the screen nothing behind it is drawn. Escape, the brick, a press beside the hole and a thumb pulled down all put the brick back, and the focus returns to the button.
+The button is a loose brick with fire in its seam. Pressing it walks us up to the kiln door, evenly in log scale the way walking does; the brick is drawn out, turned and let go; eyes get used to the fire, and the pages are pots on the shelves. 0.72 s in, 0.45 s out. One set of animations plays in both directions, so turning back halfway starts from where it is. The pots stand molten on the shelves; the one that is pointed at is out of the kiln: its glaze sets from the rim down, in three quarters of a second, and turns out to be tenmoku, celadon, shino, iron, ash. Over the empty place, marked with a green tile, the pot is still in the air, and is put down. While the door covers the screen nothing behind it is drawn. Escape, the brick, a press beside the hole and a thumb pulled down all put the brick back, and the focus returns to the button.
 
 ## The other language
 
@@ -51,11 +56,11 @@ From page to page the same front crosses the whole window with an ember in its s
 
 ## Sound
 
-Silent until the pot in the header is pressed; the choice is remembered. Nothing is a recording. One layer is the place and follows the page: the wheel says every turn, because its splash pan is a little out of true; wet clay flutters under a finger; the burners flutter at 60° and are one breath at the cones, and stop when the gas is shut; the opened kiln pings, thick and fast at first, then here and there. The other layer answers a hand: a tile for the button, a brick that grates out and goes home for the menu, two wet strokes and a needle for the language, a whole pot that rings for a reserved place, a cracked one that does not for a form with something missing. No two strokes have the same pitch. Everything meets in one limiter nine decibels under full scale. Leaving the tab fades it out in a fifth of a second. `scripts/sound.mjs` renders all of it to files and prints how loud each is.
+Silent until the pot in the header is pressed; the choice is remembered. Nothing is a recording. One layer is the place and follows the page: the wheel says every turn, because its splash pan is a little out of true; wet clay flutters under a finger; the burners flutter at 60° and are one breath at the cones, and stop when the gas is shut; the opened kiln pings, thick and fast at first, then here and there. The other layer answers a hand: a tile for the button, a brick that grates out and goes home for the menu, two wet strokes and a needle for the language, a whole pot that rings for a reserved place, a cracked one that does not for a form with something missing. On the page with what came out of the last kilns every pot can be knocked on, and each has its own note. No two strokes have the same pitch. Everything meets in one limiter nine decibels under full scale. Leaving the tab fades it out in a fifth of a second. `scripts/sound.mjs` renders all of it to files and prints how loud each is.
 
 ## Smoothing
 
-The camera follows the scroll by `1 − exp(−dt / 75 ms)`, the finger's groove by 70 ms, the wheel by 0.3 s up and 1.1 s down. The scroll itself is never touched. `dt` is capped at 50 ms.
+The camera follows the scroll by `1 − exp(−dt / 75 ms)`, the finger's groove by 70 ms, the wheel by 0.3 s up and 1.1 s down. The scroll itself is never touched. On a phone a finger that crosses the clay on its way down the page passes over it; one that rests 0.11 s, or goes sideways, has taken hold, and then the page keeps still. `dt` is capped at 50 ms.
 
 Interruptions: any input makes the first pot rise 2.2 times faster, it never jumps; a hand on the clay keeps it when it is whole. Jumping to a later scene takes a finished pot along. Reduced motion: same order, same words, cuts instead of travel, the wheel stands still and can still be shaped.
 

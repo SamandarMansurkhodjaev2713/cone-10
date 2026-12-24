@@ -8,9 +8,22 @@ import {
   byBurner,
   onTop,
 } from '../state/calendar';
-import { calendar, deposit, firing, onPiece, piece, price, setPlace, why } from '../state/piece';
+import { cardWhere, pin } from './card';
+import {
+  calendar,
+  deposit,
+  firing,
+  held,
+  onPiece,
+  piece,
+  price,
+  setPlace,
+  why,
+} from '../state/piece';
 import { $, $$, onLang, put, root, t } from './copy';
 
+/** Shelf and number alone, for lines that go on to say what the place does. */
+const spot = (id: number) => t.held.where(shelfOf(id), numberOf(id));
 export const placeName = (id: number) =>
   t.place.name(shelfOf(id), numberOf(id), byBurner(id), onTop(id));
 
@@ -23,20 +36,37 @@ export function facts(): void {
     root.dataset['glaze'] = piece.glaze;
     root.classList.toggle('touched', piece.touched);
     const kind = t.forms[piece.kind].name;
-    if (first) put('[data-next]', t.next(t.date(dateOf(first)), freeIn(first)));
-    put('[data-left]', t.place.left(t.date(dateOf(f)), freeIn(f)));
+    const card = held();
+    const lit = t.date(dateOf(f));
+    if (first)
+      put('[data-next]', card ? t.held.next(lit) : t.next(t.date(dateOf(first)), freeIn(first)));
+    put('[data-left]', card ? t.held.move(lit) : t.place.left(lit, freeIn(f)));
+    put('[data-place-title]', card ? t.held.place : t.place.title);
+    // What has been bought is not offered again: the same button now opens the card.
+    put('[data-cta]', card ? t.held.cta : t.cta);
+    put('[data-go]', card ? t.held.nav : t.nav.order);
+    pin();
     put('[data-kind]', piece.touched ? t.form.yours(kind) : kind);
     put('[data-price]', t.money(price()));
     put('[data-fact="price"]', t.cooling.price(kind, t.money(price())));
-    put('[data-fact="deposit"]', t.cooling.deposit(t.money(deposit())));
+    put(
+      '[data-fact="deposit"]',
+      card ? t.held.deposit(t.money(card.paid)) : t.cooling.deposit(t.money(deposit())),
+    );
     const left = untilOpen(f, now);
     put('[data-days]', String(left.days));
     put('[data-until]', f.opens > now ? t.open.until(left.days, left.hours) : t.open.now);
     put(
       '[data-yours]',
-      `${t.open.yours(piece.touched ? t.form.yours(kind) : kind, t.glazes[piece.glaze].name)} ${piece.place === null ? t.open.pick : t.place.chosen(placeName(piece.place)) + ' ' + t.place.why[why(piece.place)]}`,
+      `${t.open.yours(piece.touched ? t.form.yours(kind) : kind, t.glazes[piece.glaze].name)} ${piece.place === null ? t.open.pick : t.place.chosen(spot(piece.place)) + ' ' + t.place.why[why(piece.place)]}`,
     );
-    put('[data-mine-now]', t.footer.mine(kind, t.glazes[piece.glaze].name, t.money(price())));
+    const glazed = t.glazes[piece.glaze].name;
+    put(
+      '[data-mine-now]',
+      card
+        ? t.held.mine(kind, glazed, cardWhere(card))
+        : t.footer.mine(kind, glazed, t.money(price())),
+    );
     t.glazes[piece.glaze].outcomes.forEach((o, i) => {
       put(`[data-out="${i}"]`, o);
       const shot = $<HTMLImageElement>(`[data-outcome="${i}"] img`);
@@ -85,11 +115,11 @@ export function plan(point: (id: number) => void): void {
     if (id === null)
       return piece.place === null
         ? t.place.none
-        : `${t.place.chosen(placeName(piece.place))} ${t.place.why[why(piece.place)]}`;
+        : `${t.place.chosen(spot(piece.place))} ${t.place.why[why(piece.place)]}`;
     const guest = f.load[id];
     return guest
       ? `${placeName(id)}, ${t.place.state(guest.who)}.`
-      : `${placeName(id)}, ${t.place.state(id === piece.place ? 'yours' : 'free')}. ${t.place.why[why(id)]}`;
+      : `${spot(id)}, ${t.place.state(id === piece.place ? 'yours' : 'free')}. ${t.place.why[why(id)]}`;
   };
   let focus = 14;
   const paint = () => {

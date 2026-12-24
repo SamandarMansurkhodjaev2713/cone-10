@@ -135,7 +135,9 @@ export const en = {
     rim: 'Rim',
     reset: 'Wedge it and start again',
     wall: (mm: string) => `Wall ${mm} mm`,
-    dip: 'It dries for a week. Then we dip it in glaze.',
+    week: 'It dries for a week. Slowly, or it cracks.',
+    dry: (day: number) => `Day ${day} of 7. It dries slowly, or it cracks.`,
+    dip: 'Then the glaze. We pour it over in one go.',
     thin: 'Too thin. It’s starting to fold.',
     yours: (kind: string) => `${kind}, your way`,
   },
@@ -204,6 +206,23 @@ export const en = {
     last: 'See what came out last time',
   },
   cta: 'Reserve a place in the kiln',
+  held: {
+    cta: 'See your shelf card',
+    nav: 'Your place',
+    title: 'Your shelf card',
+    next: (date: string) => `Yours goes into the fire on ${date}.`,
+    place: 'This place is yours',
+    move: (date: string) => `${date}. Press any free place and we’ll move your piece there.`,
+    deposit: (sum: string) => `${sum} paid, the rest when it’s out of the kiln`,
+    paid: 'Deposit, paid',
+    where: (shelf: number, n: number) => `Shelf ${shelf}, place ${n}`,
+    when: (fire: string, out: string) => `Into the fire ${fire}, out ${out}`,
+    label: (who: string, where: string) => `Your shelf card, ${who}. ${where}.`,
+    until: 'You can still change the shape, the glaze and the place until we light the kiln.',
+    save: 'Write it on the card',
+    mine: (kind: string, glaze: string, where: string) =>
+      `${kind} in ${glaze.toLowerCase()}. ${where}.`,
+  },
   footer: {
     who: 'Ines Dahl throws and Tomas Reiter fires. They’ve shared one gas kiln since 2014.',
     next: 'Next firings',
@@ -244,7 +263,8 @@ export const en = {
   },
   unloadedPage: {
     title: 'Unloaded',
-    lead: 'From the last few loads, with what happened to each.',
+    lead: 'From the last few loads, with what happened to each. Knock on any of them.',
+    knock: (name: string) => `Knock on it: ${name}`,
     items: [
       {
         kind: 'bowl',

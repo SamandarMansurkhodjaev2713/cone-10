@@ -10,6 +10,7 @@ import {
   PlaneGeometry,
   type PerspectiveCamera,
   Scene,
+  ShaderChunk,
   ShaderMaterial,
   Vector2,
   WebGLRenderer,
@@ -17,6 +18,15 @@ import {
 } from 'three';
 import { breath } from './breath';
 import { NOISE, noise } from './glsl';
+
+/**
+ * One point with an impossible number in it spreads through the small copies of the picture and comes
+ * back as a black block. No surface is allowed to write one. Bits are compared, because a compiler
+ * may assume that such numbers never happen and throw `isnan` away.
+ */
+ShaderChunk.opaque_fragment += /* glsl */ `
+gl_FragColor.rgb = mix(min(gl_FragColor.rgb, vec3(2e4)), vec3(0.), equal(floatBitsToUint(gl_FragColor.rgb) & uvec3(0x7f800000u), uvec3(0x7f800000u)));
+`;
 
 export interface View {
   scene: Scene;
@@ -113,11 +123,25 @@ export class Stage {
         float a = fbm(vec3(p.x, p.y * .55 - uTime * speed, uTime * .11)), b = fbm(vec3(p.x + 31.7, p.y * .55 - uTime * speed * 1.13, 4. + uTime * .13));
         return vec2(a, b) * 2. - 1.;
       }
+      /* Heat haze. Hot air climbs in thin sheets, each a little lighter than the next, and light is bent
+         along the slope between them: the edges stay sharp, they only sway. Returns bend and slope. */
+      float sheet(vec2 p, float w){
+        float a = abs(vnoise(vec3(p.x * 9.5 + w * 2.6, p.y * 2.7 - uTime * 2.3, uTime * .40)) * 2. - 1.);
+        float b = abs(vnoise(vec3(p.x * 21. - w * 3.1, p.y * 6.1 - uTime * 4.1, uTime * .55 + 7.)) * 2. - 1.);
+        return (1. - a) * (1. - a) * .72 + (1. - b) * (1. - b) * .28;
+      }
+      vec2 haze(vec2 uv){
+        vec2 p = vec2(uv.x * uAspect, uv.y);
+        float w = vnoise(vec3(p.x * 2.6, p.y * 1.5 - uTime * .7, uTime * .21));
+        float o = sheet(p, w), e = .012;
+        return vec2(sheet(p + vec2(e, 0.), w) - o, sheet(p + vec2(0., e), w) - o) * smoothstep(.22, .62, w);
+      }
       void main(){
         vec2 uv = vUv; float m = uMix;
         float sh = mix(uShimmer.x, uShimmer.y, step(.5, m));
         vec2 d = vec2(0.);
-        if (sh > .001) d = air(uv, 9., 1.5) * vec2(.0030, .0052) * sh * (.35 + .65 * uv.y);
+        float gleam = 0.;
+        if (sh > .001) { vec2 h = haze(uv) * sh * (.5 + .5 * uv.y); d = h * vec2(-.0165 / uAspect, -.0165); gleam = h.x * .09; }
         vec3 c;
         if (m > .0005 && m < .9995) {
           /* a front of hot air climbs the frame; above it the old scene, below it the next one */
@@ -138,6 +162,7 @@ export class Stage {
             c = mix(c, vec3(.925, .945, .915) - .10 * rag, clamp(veil * (.28 + 1.15 * smoothstep(.30, .66, rag)), 0., .97) * uSteam);
           }
         } else c = m < .5 ? look(tA, clamp(uv + d, .001, .999), uBackA, uGlow.x, uExposure.x) : look(tB, clamp(uv + d, .001, .999), uBackB, uGlow.y, uExposure.y);
+        c *= 1. + gleam;
         c += (h31(vec3(gl_FragCoord.xy, fract(uTime) * 91.)) - .5) * .014;
         gl_FragColor = vec4(c, 1.);
       }`,

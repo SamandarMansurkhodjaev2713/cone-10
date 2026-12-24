@@ -16,15 +16,27 @@ const SIZES = [
 test.use({ locale: 'en-US' });
 
 const errors = new WeakMap<Page, string[]>();
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page, browserName }) => {
   const list: string[] = [];
   errors.set(page, list);
   page.on('console', (m) => m.type() === 'error' && list.push(m.text()));
   page.on('pageerror', (e) => list.push(e.message));
+  // WebKit without a graphics chip draws with the processor and does not say so.
+  if (browserName === 'webkit' && process.platform !== 'darwin')
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
 });
 test.afterEach(({ page }) => {
   expect(errors.get(page)).toEqual([]);
 });
+
+/** Waits for the scene. A machine without a graphics chip shows the stills, as it does to its visitors. */
+const lit = async (page: Page) => {
+  const real = await page.evaluate(() => document.documentElement.classList.contains('gl'));
+  if (real) await page.locator('.world.lit').waitFor();
+  return real;
+};
 
 /** Scrolls so that a scene is held on screen, and waits for its words. */
 const hold = async (page: Page, id: string) => {
@@ -64,6 +76,54 @@ test('from the clay to a reserved place, by mouse', async ({ page }) => {
   await page.locator('#o-email').fill('ada@example.com');
   await page.locator('form.order button[type="submit"]').click();
   await expect(page.locator('.done h2')).toContainText('Your bowl is on shelf');
+});
+
+test('a paid place is remembered: first screen, last screen, both languages', async ({ page }) => {
+  await page.goto('order/');
+  await page.locator('#o-place').selectOption({ index: 1 });
+  await page.locator('#o-name').fill('Ada Bell');
+  await page.locator('#o-email').fill('ada@example.com');
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('.done .card')).toContainText('AB');
+  await page.goto('./?lang=en');
+  for (const words of ['Shelf', 'Полка']) {
+    await expect(page.locator('.hero .card')).toContainText(words);
+    await expect(page.locator('.hero .act')).toBeHidden();
+    await expect(page.locator('#open [data-cta]')).not.toHaveText(/Reserve|Занять/);
+    await expect(page.locator('.menu .to-order span')).not.toHaveText(/Reserve|Занять/);
+    await page.reload();
+    await expect(page.locator('.hero .card')).toContainText(words);
+    if (words === 'Shelf') await page.goto('ru/');
+  }
+  // The card follows the piece until the kiln is lit.
+  await page.goto('./?lang=en#glaze');
+  await page.locator('input[name="glaze"][value="iron"]').check({ force: true });
+  await expect(page.locator('.hero .card-pot')).toHaveClass(/sw-iron/);
+  await page.goto('order/');
+  await expect(page.locator('form.order')).toBeHidden();
+  await page.locator('[data-change]').click();
+  await expect(page.locator('#o-email')).toBeHidden();
+  await page.locator('form.order button[type="submit"]').click();
+  await expect(page.locator('.done h2')).toBeVisible();
+  // Another piece is a new order; the first one stays in the kiln.
+  await page.locator('[data-another]').click();
+  await expect(page).toHaveURL(/#form$/);
+  await expect(page.locator('[data-plan] [aria-label*="taken by AB"]')).toHaveCount(1);
+  await expect(page.locator('.hero [data-cta]')).toHaveText(/Reserve/);
+});
+
+test('a wrong address inside /ru/ is lost in Russian', async ({ page, request }) => {
+  const body = await (await request.get('404.html')).text();
+  await page.route('**/ru/nope/deep', (r) => r.fulfill({ contentType: 'text/html', body }));
+  await page.goto('ru/nope/deep');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.locator('h1')).toContainText('не пережила');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect
+    .poll(() => page.locator('.shard img').evaluate((e) => (e as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  await page.locator('main .glazed').click();
+  await expect(page).toHaveURL(/\/ru\/$/);
 });
 
 test('the same way with the keyboard alone', async ({ page, browserName }) => {
@@ -153,7 +213,7 @@ test('a link to a far scene opens it; nobody is flown through the ones between',
 }) => {
   test.skip(isMobile, 'the scale is a desktop part');
   await page.goto('./');
-  await page.locator('.world.lit').waitFor();
+  test.skip(!(await lit(page)), 'needs a graphics chip');
   const visited = page.evaluate(
     () =>
       new Promise<number>((done) => {
@@ -171,7 +231,7 @@ test('a link to a far scene opens it; nobody is flown through the ones between',
   await hold(page, 'glaze');
   const y = await page.evaluate(() => scrollY);
   await page.reload();
-  await page.locator('.world.lit').waitFor();
+  await lit(page);
   expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(40);
 });
 
@@ -291,16 +351,50 @@ test('without WebGL the stills and every word are there', async ({ page }) => {
   await expect(page.locator('[data-says]')).toContainText('yours');
 });
 
+test('a passing finger scrolls over the clay, a resting one takes hold of it', async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'drawn with real touches of a phone');
+  await page.goto('./');
+  test.skip(!(await lit(page)), 'needs a graphics chip');
+  await hold(page, 'form');
+  await page.waitForTimeout(1500);
+  const box = await page.locator('#form .pull').boundingBox();
+  if (!box) throw new Error('nothing to pull');
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  const cdp = await page.context().newCDPSession(page);
+  const at = () => page.evaluate(() => Math.round(scrollY));
+  const from = await at();
+  const type = 'Input.dispatchTouchEvent';
+  const drag = async (rest: number) => {
+    await cdp.send(type, { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(rest);
+    for (let i = 1; i <= 8; i++) {
+      await cdp.send(type, { type: 'touchMove', touchPoints: [{ x, y: y - i * 8 }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send(type, { type: 'touchEnd', touchPoints: [] });
+  };
+  await drag(300);
+  expect(await at()).toBe(from);
+  await expect(page.locator('html')).toHaveClass(/touched/);
+  await drag(0);
+  await expect.poll(at).toBeGreaterThan(from + 20);
+});
+
 test('jumping ahead of the first throw still brings the kiln', async ({ page }) => {
   await page.goto('./');
-  await page.locator('.world.lit').waitFor();
+  test.skip(!(await lit(page)), 'needs a graphics chip');
   await hold(page, 'glaze');
   await expect(page.locator('.world')).toHaveAttribute('data-kiln', 'here', { timeout: 30_000 });
 });
 
 test('one look at the pot after the fire, and it is raw again', async ({ page }) => {
   await page.goto('./');
-  await page.locator('.world.lit').waitFor();
+  test.skip(!(await lit(page)), 'needs a graphics chip');
   await hold(page, 'glaze');
   const rusty = page.locator('.again').nth(1);
   await rusty.click();
@@ -322,7 +416,7 @@ test('the page ends with the piece and a way to buy it', async ({ page }) => {
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('./');
-    await page.locator('.world.lit').waitFor();
+    test.skip(!(await lit(page)), 'needs a graphics chip');
     await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
     const button = page.locator('#open .glazed');
     await expect(button).toBeInViewport({ ratio: 1 });
@@ -344,7 +438,7 @@ test('the footer comes up over the last scene, and nothing runs under the header
   page,
 }) => {
   await page.goto('./');
-  await page.locator('.world.lit').waitFor();
+  test.skip(!(await lit(page)), 'needs a graphics chip');
   await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
   const at = () =>
     page.evaluate(() => {

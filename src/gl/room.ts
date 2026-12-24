@@ -18,6 +18,7 @@ import {
   type IUniform,
 } from 'three';
 import { Drops } from './drops';
+import { Pour } from './pour';
 import { NOISE, noise } from './glsl';
 import type { Pot } from './pot';
 
@@ -157,11 +158,22 @@ function porous(m: MeshPhysicalMaterial): MeshPhysicalMaterial {
 const lathe = (p: [number, number][], seg: number) =>
   new LatheGeometry(p.map(([r, y]) => new Vector2(r, y)).reverse(), seg);
 
+const NOON = new Color(0xf4f8ff);
+const DUSK = new Color(0xffb27a);
+const SUN = new Vector3(-0.95, 0.95, 0.62);
+const FAR = SUN.length();
+const AZIMUTH = Math.atan2(SUN.x, SUN.z);
+const HIGH = Math.asin(SUN.y / FAR);
+const LOW = 0.27;
+/** The hour, as a share of the day, at which every still picture here is lit. */
+const REST = 0.24;
+
 /** The potter's corner: wheel head, splash pan, sponge, and a clean table for finished pieces. */
 export class Room {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(26, 1, 0.05, 6);
   readonly drops = new Drops();
+  readonly pour = new Pour();
   private readonly wheel = new Group();
   private readonly head: Mesh;
   private readonly slip: Slip = {
@@ -177,8 +189,8 @@ export class Room {
   constructor(env: Texture, phone: boolean) {
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.62;
-    const sun = new DirectionalLight(0xf4f8ff, 2.5);
-    sun.position.set(-0.95, 0.95, 0.62);
+    const sun = new DirectionalLight(NOON, 2.5);
+    sun.position.copy(SUN);
     sun.target.position.set(0, 0.07, 0);
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(phone ? 768 : 1536);
@@ -267,7 +279,7 @@ export class Room {
     sponge.rotation.set(0.1, 0.6, 0.15);
     sponge.castShadow = sponge.receiveShadow = true;
     this.wheel.add(sponge);
-    this.scene.add(this.wheel, this.drops.mesh);
+    this.scene.add(this.wheel, this.drops.mesh, this.pour.mesh);
 
     this.table = new Mesh(
       new CircleGeometry(3, 48),
@@ -316,9 +328,27 @@ export class Room {
     this.slip.uWetness.value = wet;
   }
 
-  light(power: number): void {
-    this.sun.intensity = 2.5 * power;
-    this.scene.environmentIntensity = 0.62 * power;
+  /**
+   * The sun of the `days`-th day in the window. At the start and at the end it stands where it always
+   * does; between them it goes over the pot again and again and drags the shadow round like a sundial.
+   * Returns how much of a night it is.
+   */
+  day(days: number): number {
+    const away = Math.min(1, days / 0.3, Math.max(0, (7 - days) / 0.3));
+    const p = (days + REST) % 1;
+    const high = Math.sin(Math.PI * p);
+    const turn = AZIMUTH + (p - REST) * 2.7;
+    const rise = LOW + (HIGH - LOW) * (high / Math.sin(Math.PI * REST));
+    this.sun.position.set(
+      Math.sin(turn) * Math.cos(rise) * FAR,
+      Math.sin(rise) * FAR,
+      Math.cos(turn) * Math.cos(rise) * FAR,
+    );
+    const night = 1 - Math.min(1, p / 0.13, (1 - p) / 0.13);
+    this.sun.intensity = 2.5 * (1 - 0.92 * night);
+    this.sun.color.copy(NOON).lerp(DUSK, away * (1 - high) ** 1.5);
+    this.scene.environmentIntensity = 0.62 * (1 - 0.2 * night);
+    return night;
   }
 }
 

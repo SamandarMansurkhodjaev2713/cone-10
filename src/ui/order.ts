@@ -2,9 +2,12 @@ import { sound } from './sound';
 import { nearest, freeIn, dateOf, PLACES, shelfOf } from '../state/calendar';
 import { isGlaze, isKind } from '../state/forms';
 import {
+  another,
   calendar,
   deposit,
   firing,
+  held,
+  hold,
   onPiece,
   piece,
   price,
@@ -31,6 +34,8 @@ export function orderPage(): void {
   const near = need('.near');
   const full = need('.full');
 
+  /** What the button does: takes a deposit once, and after that only writes the card again. */
+  const press = () => (held() ? t.held.save : t.order.pay(t.money(deposit())));
   const fill = () => {
     root.dataset['glaze'] = piece.glaze;
     kind.value = piece.kind;
@@ -47,13 +52,14 @@ export function orderPage(): void {
         .map((i) => new Option(placeName(i), String(i))),
     );
     place.value = piece.place === null ? '' : String(piece.place);
+    const card = held();
     const rows: [string, string][] = [
       [
         `${t.forms[piece.kind].name}, ${t.glazes[piece.glaze].name.toLowerCase()}`,
         t.money(price()),
       ],
-      [t.order.now, t.money(deposit())],
-      [t.order.later, t.order.rest(t.money(price() - deposit()))],
+      card ? [t.held.paid, t.money(card.paid)] : [t.order.now, t.money(deposit())],
+      [t.order.later, t.order.rest(t.money(price() - (card?.paid ?? deposit())))],
     ];
     $('.sum tbody', form)?.replaceChildren(
       ...rows.map(([a, b]) => {
@@ -63,8 +69,7 @@ export function orderPage(): void {
         return tr;
       }),
     );
-    if (!submit.disabled)
-      put('form.order button[type="submit"] span', t.order.pay(t.money(deposit())));
+    put('form.order button[type="submit"] span', press());
     const s = sizes(piece.clay);
     put('[data-size]', t.order.size(Math.round(s.height * 100), Math.round(s.belly * 100)));
   };
@@ -116,9 +121,11 @@ export function orderPage(): void {
     if (submit.getAttribute('aria-busy') === 'true') return;
     near.replaceChildren();
     say(place, piece.place === null ? () => t.order.errPlace : null);
-    say(name, name.value.trim() ? null : () => t.order.errName);
-    const reachable = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
-    say(email, reachable ? null : () => t.order.errEmail);
+    if (!held()) {
+      say(name, name.value.trim() ? null : () => t.order.errName);
+      const reachable = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+      say(email, reachable ? null : () => t.order.errEmail);
+    }
     const wrong = $<HTMLElement>('[aria-invalid="true"]', form);
     if (wrong) {
       glazeState('crazed');
@@ -127,6 +134,10 @@ export function orderPage(): void {
       return;
     }
     glazeState(null);
+    if (held()) {
+      finish(false);
+      return;
+    }
     submit.setAttribute('aria-busy', 'true');
     put('form.order button[type="submit"] span', t.order.paying);
     setTimeout(answer, still.matches ? 0 : 1400);
@@ -134,7 +145,7 @@ export function orderPage(): void {
 
   const answer = () => {
     submit.removeAttribute('aria-busy');
-    put('form.order button[type="submit"] span', t.order.pay(t.money(deposit())));
+    put('form.order button[type="submit"] span', press());
     const race = need<HTMLInputElement>('#d-race');
     const noRoom = need<HTMLInputElement>('#d-full');
     const f = firing();
@@ -187,15 +198,18 @@ export function orderPage(): void {
       near.querySelector('button')?.focus();
       return;
     }
-    // The tile is out of the kiln: a moment to see it before the page changes.
+    root.classList.add('paying');
+    hold(name.value);
+    finish(true);
+  };
+  /** The tile is out of the kiln: a moment to see it before the page changes. */
+  const finish = (paid: boolean) => {
     glazeState('done');
     sound.whole();
     put('form.order button[type="submit"] span', t.order.yours);
     setTimeout(
       () => {
-        thank(mine);
-        form.hidden = true;
-        done.hidden = false;
+        show(paid);
         glazeState(null);
         fill();
         scrollTo({ top: 0, behavior: 'instant' });
@@ -204,8 +218,19 @@ export function orderPage(): void {
       still.matches ? 0 : 750,
     );
   };
-  const thank = (mine: number) => {
-    put('.done h2', t.order.done(t.forms[piece.kind].name, shelfOf(mine)));
+  /** The card in place of the form. The receipt is spoken of once, right after it was paid. */
+  const show = (paid: boolean) => {
+    need('.done-note').hidden = !paid;
+    form.hidden = true;
+    done.hidden = false;
+    root.classList.remove('rewriting', 'paying');
+    thank();
+  };
+  const thank = () => {
+    const card = held();
+    put('[data-order-title]', card && !done.hidden ? t.held.title : t.order.title);
+    if (!card) return;
+    put('.done h2', t.order.done(t.forms[card.kind].name, shelfOf(card.place)));
     put('.done-text', t.order.doneText(t.date(dateOf(firing(), 2))));
   };
   onLang(() => {
@@ -217,18 +242,22 @@ export function orderPage(): void {
     }
     if (submit.getAttribute('aria-busy') === 'true')
       put('form.order button[type="submit"] span', t.order.paying);
-    if (!done.hidden && piece.place !== null) thank(piece.place);
+    thank();
   });
   $('[data-change]')?.addEventListener('click', () => {
     done.hidden = true;
     form.hidden = false;
+    root.classList.add('rewriting');
+    thank();
     kind.focus();
   });
   $('[data-another]')?.addEventListener('click', () => {
-    setPlace(null);
-    setKind(piece.kind);
+    another();
     location.href = '../#form';
   });
+
+  // Whoever comes back finds the card, not the same offer again.
+  if (held()) show(false);
 
   const canvas = $<HTMLCanvasElement>('.preview canvas');
   if (canvas && root.classList.contains('gl'))

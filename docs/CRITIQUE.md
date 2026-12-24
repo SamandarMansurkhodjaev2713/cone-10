@@ -150,7 +150,30 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - On a phone the menu could only be closed by its small brick. A pull down with the thumb does it as well.
 - Sound designer: a hiss at one loudness from 60 to 1285 degrees, and a switch hidden in the menu. The switch is a pot in the header; the burners grow from a flutter to one breath and stop with the gas; every answer is a struck or a rubbed thing, never twice at the same pitch.
 - Motion: pages used to blink white one into another. The front that changes scenes crosses the window with an ember in it, and the cards along the top stay.
+- Interface designer: inside the menu, behind a wall of real brick, stood six flat signs with a gradient. They are the site's own pots now, at 1212 degrees on the site's own shelf, and the one that is pointed at cools into its glaze.
+- "Hear it ring" switched the sound off when it was already on. It rings. On the page of finished work every pot can be knocked on.
 - Returning on another day: the throw takes 1.3 seconds instead of 2.3.
+
+## Round 19: something has to happen in a week
+
+- Executive creative director: "It dries for a week" stood over four frames that did not differ. A week happens now: the sun goes over seven times, the shadow turns round the pot, the clay goes pale from the lip down, and the words count the days. Then a jug is emptied over it.
+- Shader lead: at white heat the stripes on the pots read as a lens out of focus. The stripes are gone. The glaze has a surface: runs with beads, and in them the brick, the door and the flames with hard edges.
+- The haze in front of the kiln was a slow swell. It is thin sheets now, climbing, and only the light bends; the edges of the brick stay sharp.
+- Product strategist: somebody who had just paid for a place came back to "Reserve a place". The first screen gives them their shelf card, every button opens it, and the page remembers after a reload, in both languages.
+- UX architect: tablets upright had the board of a desktop beside a pot with no room. They have the staging of a phone and the type of a desktop. A phone on its side has its own.
+- "Hear it ring" stood on the edge of the footer. There is a hand's width between them at every size.
+- A wrong address inside /ru/ was lost in English. It is lost in Russian.
+- Interaction designer: on a phone a thumb on its way down stuck to the clay and the page stood still. A quick finger passes over it now, a resting one takes hold. The clay answers only where it is, not in a box around it.
+- The wheel stopped after fourteen seconds and the first screen died. It turns for a minute, and again as soon as anybody moves.
+
+## Round 20: before anybody else sees it
+
+- Shader lead: one term, zero times the exponent of a large number, wrote impossible numbers under the rim, and half of the pot went black on the way to the screen. The term has a limit now, no surface may write such a number at all, and the whole page is read back point by point before a release.
+- The stream of raw glaze lay on the shoulder like the blade of a spatula. It opens from the width of the stream, thins out and ends inside the coat; its colour is the colour of the coat, wet.
+- Frontend architect: a computer without a graphics chip was made to draw the kiln with its processor and could not even scroll. It gets the stills, which were always there for browsers without WebGL.
+- Art director: on a wide low window the number behind the row ran under the header. Height decides its size there.
+- Editor: "Shelf 3, place 4, top shelf. Top shelf, so the glaze will travel." The place is named once. In Russian the two links of the last screen are short enough to stand side by side.
+- The pot on the shelf card was a grey ghost: a shorthand in the styles threw its glaze away.
 
 ## What each of us asked, and what changed
 
