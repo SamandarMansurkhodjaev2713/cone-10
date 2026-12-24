@@ -83,13 +83,14 @@ const SHOWN = 'inset(-12% -6% -24% -6%)';
 
 /**
  * A sponge takes the words off the wet clay in two strokes, `change` puts the new ones in while
- * nothing can be read, and a needle scores them back from left to right.
+ * nothing can be read, and a needle scores them back from left to right. Where the new words do not
+ * come the wall stays wet: another page is on its way instead.
  */
-export async function wipe(change: () => void): Promise<void> {
+export async function wipe(change: () => Promise<boolean>): Promise<void> {
   const menu = $('.menu');
   if (menu && !menu.hidden) return flare(menu, change);
   const blocks = visible(document);
-  if (!blocks.length) return change();
+  if (!blocks.length) return void (await change());
   const text = blocks.filter((b) => b.y > 70);
   const area = text.length ? text : blocks;
   const x0 = Math.max(0, Math.min(...area.map((b) => b.x)));
@@ -181,7 +182,7 @@ export async function wipe(change: () => void): Promise<void> {
   });
   await Promise.all(off.map((a) => a.finished));
 
-  change();
+  if (!(await change())) return;
   const lead = area.find((b) => b.e.matches('h1, h2')) ?? area[0];
   const on = blocks.map((b) => {
     const wait = b === lead ? 0 : 40 + clamp((b.y - y0) / Math.max(1, y1 - y0)) * (SCORE * 0.4);
@@ -214,9 +215,9 @@ export async function wipe(change: () => void): Promise<void> {
 }
 
 /** Inside the kiln there is no wet clay: the fire flares, and the shelves have other names. */
-async function flare(menu: HTMLElement, change: () => void): Promise<void> {
+async function flare(menu: HTMLElement, change: () => Promise<boolean>): Promise<void> {
   const glare = $('.glare', menu);
-  if (!glare) return change();
+  if (!glare) return void (await change());
   sound.gust();
   const up = glare.animate([{ opacity: 0 }, { opacity: 1 }], {
     duration: 220,
@@ -225,7 +226,7 @@ async function flare(menu: HTMLElement, change: () => void): Promise<void> {
     composite: 'replace',
   });
   await up.finished;
-  change();
+  if (!(await change())) return;
   await glare.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
     .finished;
   up.cancel();

@@ -111,9 +111,9 @@ export function menu(): void {
       void i.decode().catch(() => undefined);
     }
   };
-  for (const kind of ['pointerenter', 'focus'] as const)
-    spy.addEventListener(kind, ready, { once: true });
-  setTimeout(ready, 4000);
+  for (const kind of ['pointerenter', 'focus', 'touchstart'] as const)
+    spy.addEventListener(kind, ready, { once: true, passive: true });
+  setTimeout(ready, 7000);
   spy.addEventListener('click', () => set(true));
   plug.addEventListener('click', () => set(false));
   box.addEventListener('click', (e) => {
@@ -185,12 +185,10 @@ export function menu(): void {
   addEventListener('sound', label);
   for (const b of buttons)
     b.addEventListener('click', () => {
-      void sound.toggle().then((on) => {
-        label();
-        dispatchEvent(new Event('sound'));
-        // The first thing heard is a finished pot.
-        if (on) sound.whole();
-      });
+      const heard = sound.toggle();
+      // Seen at once, heard as soon as the sound is there: the first of it is a finished pot.
+      dispatchEvent(new Event('sound'));
+      void heard.then((on) => on && sound.whole());
     });
   // The main button answers where the thumb is: the tile sounds at once, and warms while it is held.
   addEventListener(

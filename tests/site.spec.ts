@@ -389,7 +389,125 @@ test('after a change of language in place every file is still found', async ({ p
   expect(lost).toEqual([]);
 });
 
-test('the pot is on the wheel before the scene is, and its tag waits for the scene', async ({
+test('no address leads out of the site while the language changes', async ({ page, baseURL }) => {
+  // The site lives in a folder, as it does on GitHub: a wrong step up is then a step outside.
+  const [site, folder] = [new URL(baseURL ?? ''), '/somebody/cone-10/'];
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    const { protocol, pathname } = new URL(r.url());
+    if (/^http/.test(protocol) && !pathname.startsWith(folder)) outside.push(pathname);
+  });
+  page.on('response', (r) => void (r.status() >= 400 && outside.push(`${r.status()} ${r.url()}`)));
+  await page.route(`**${folder}**`, async (route) => {
+    const url = new URL(route.request().url());
+    url.pathname = site.pathname + url.pathname.slice(folder.length);
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  });
+  const addresses = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('body [href], body [src], body [srcset]')].map((e) => {
+        const to =
+          e.getAttribute('srcset') ?? e.getAttribute('src') ?? e.getAttribute('href') ?? '';
+        return new URL(to, document.baseURI).pathname;
+      }),
+    );
+  for (const file of ['', 'order/', 'unloaded/']) {
+    await page.goto(`${site.origin}${folder}${file}?lang=en`);
+    const html = page.locator('html');
+    await expect(page.locator('.said')).toBeAttached();
+    await page.waitForTimeout(600);
+    const english = await addresses();
+    // Everything is looked at on every frame, the ones between two languages too.
+    await page.evaluate((root) => {
+      const strays = new Set<string>();
+      Object.assign(window, { strays });
+      const look = (): void => {
+        for (const a of document.querySelectorAll('a'))
+          if (a.protocol !== 'mailto:' && !a.pathname.startsWith(root)) strays.add(a.href);
+        requestAnimationFrame(look);
+      };
+      look();
+    }, folder);
+    for (const lang of ['ru', 'en', 'ru', 'en']) {
+      await page.locator('.lang').dblclick();
+      await expect(html).toHaveAttribute('lang', lang);
+      await expect(page.locator('.wiping')).toHaveCount(0);
+    }
+    // Back changes the address first and the words after it: the links must not follow the address alone.
+    await page.goBack();
+    await expect(html).toHaveAttribute('lang', 'ru');
+    await expect(page.locator('.wiping')).toHaveCount(0);
+    await page.goForward();
+    await expect(html).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.wiping')).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe(folder + file);
+    expect(await addresses()).toEqual(english);
+    // Back while the sponge is still on the wall: one after the other, and the last wish holds.
+    await page.locator('.lang').click();
+    await expect(html).toHaveAttribute('lang', 'ru');
+    await page.evaluate(() => history.back());
+    await expect(html).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.wiping')).toHaveCount(0);
+    expect(await addresses()).toEqual(english);
+    expect(
+      await page.evaluate(() => [...(window as unknown as { strays: string[] }).strays]),
+    ).toEqual([]);
+  }
+  expect(outside).toEqual([]);
+});
+
+test('the plan of the kiln stands still under the finger, and taken means taken', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('./?lang=en');
+  await hold(page, 'place');
+  const plan = page.locator('[data-plan]');
+  const free = plan.locator('button:not([data-taken])');
+  const at = async () => Math.round((await plan.boundingBox())?.y ?? 0);
+  const before = await at();
+  for (let i = 0; i < (await free.count()); i++) {
+    const b = free.nth(i);
+    if (isMobile) await b.tap();
+    else await b.click();
+    await expect(b).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-says]')).toContainText('yours');
+    expect(await at()).toBe(before);
+  }
+  const taken = plan.locator('button[data-taken]').first();
+  await taken.click({ force: true });
+  await expect(taken).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-says]')).toContainText('taken');
+  await expect(plan.locator('[aria-pressed="true"]')).toHaveCount(1);
+  expect(await at()).toBe(before);
+});
+
+test('every press is seen at once, however slow the line is', async ({ page }) => {
+  await page.goto('./?lang=en');
+  await expect(page.locator('.said')).toBeAttached();
+  await page.route(/\/(ru|order)\/$/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 900));
+    await r.continue();
+  });
+  // Asked in the same breath as the press: whatever is there by then is in the next frame.
+  const seen = (press: string, sign: string) =>
+    page.evaluate(
+      ([press, sign]) => {
+        document.querySelector<HTMLElement>(press as string)?.click();
+        return document.querySelector(sign as string) !== null;
+      },
+      [press, sign],
+    );
+  expect(await seen('.lang', '.wiping')).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.locator('.wiping')).toHaveCount(0);
+  expect(await seen('.listen', '.hear[aria-pressed="true"]')).toBe(true);
+  expect(await seen('.hero .glazed', '.going .glazed[data-going]')).toBe(true);
+  await page.waitForURL(/order/);
+  await arrived(page);
+});
+
+test('the clay is on the wheel before the scene is, and its tag waits for the scene', async ({
   page,
 }) => {
   let release = () => {};

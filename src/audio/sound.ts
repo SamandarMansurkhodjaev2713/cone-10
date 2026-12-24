@@ -259,13 +259,23 @@ export class Sound {
     for (const k of ['pointerdown', 'keydown'] as const) addEventListener(k, wake, true);
   }
 
+  private making: Promise<void> | null = null;
   private async start(): Promise<void> {
-    if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.desk = new Desk(this.ctx);
-    }
-    await this.ctx.resume();
-    this.fade(1, 0.12);
+    // The browser wants to be asked while the finger is still on the page; the desk itself is a tenth
+    // of a second of sums, and what was pressed has to be seen pressed before that.
+    this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+    const { ctx } = this;
+    const running = ctx.resume();
+    this.making ??= new Promise((done) => {
+      const make = () => {
+        this.desk = new Desk(ctx);
+        done();
+      };
+      if (document.hidden) make();
+      else requestAnimationFrame(() => setTimeout(make));
+    });
+    await Promise.all([running, this.making]);
+    this.fade(this.on ? 1 : 0, 0.12);
   }
   private fade(v: number, tau: number): void {
     if (this.ctx) this.desk?.in.gain.setTargetAtTime(v, this.ctx.currentTime, tau);

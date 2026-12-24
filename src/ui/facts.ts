@@ -20,7 +20,7 @@ import {
   setPlace,
   why,
 } from '../state/piece';
-import { $, $$, onLang, put, root, t } from './copy';
+import { still, $, $$, onLang, put, root, t } from './copy';
 
 /** Shelf and number alone, for lines that go on to say what the place does. */
 const spot = (id: number) => t.held.where(shelfOf(id), numberOf(id));
@@ -145,6 +145,11 @@ export function plan(point: (id: number) => void): void {
     );
     if (had) $<HTMLButtonElement>(`[data-id="${focus}"]`, box)?.focus({ preventScroll: true });
     put('[data-says]', says(null));
+    // The line under the plan keeps the height of its longest answer, or the plan would move away from
+    // under the finger that is pressing it.
+    const long = Array.from({ length: PLACES }, (_, id) => says(id)).concat(t.place.none);
+    const line = $('[data-says]')?.parentElement;
+    if (line) line.dataset['long'] = long.reduce((a, b) => (b.length > a.length ? b : a));
   };
   const idOf = (e: Event) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-id]');
@@ -156,6 +161,12 @@ export function plan(point: (id: number) => void): void {
     focus = id;
     choose(id);
     put('[data-says]', says(id));
+    if (!taken(id) || still.matches) return;
+    // Somebody else's pot stands there, and it does not give way.
+    $(`[data-id="${id}"] i`, box)?.animate(
+      [0, -4, 3, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+      { duration: 260 },
+    );
   });
   for (const kind of ['pointerover', 'focusin'] as const)
     box.addEventListener(kind, (e) => {
@@ -191,7 +202,11 @@ export function plan(point: (id: number) => void): void {
   onLang(paint);
 }
 
+export const taken = (id: number) => Boolean(firing().load[id]);
+/** "free", or "taken" and by whom. */
+export const stateOf = (id: number) => t.place.state(firing().load[id]?.who ?? 'free');
+
 export function choose(id: number): void {
-  if (firing().load[id]) return;
+  if (taken(id)) return;
   setPlace(piece.place === id ? null : id);
 }

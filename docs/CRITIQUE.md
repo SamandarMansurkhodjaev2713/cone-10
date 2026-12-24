@@ -189,6 +189,17 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - After a change of language in place the browser looked for the icon in a folder that does not exist. Paths are made whole before the address changes.
 - Until the canvas is ready, and wherever it never comes, every scene has its still, with one of its own for upright screens: on a phone they used to be cut through the pot.
 
+## Round 22: every press, at once
+
+- The guest: "A finished pot, then a lump, then the pot again. Did something break?" The first paint holds the lump now, and the lump becomes the pot. Somebody who comes back finds the pot in both.
+- Interaction designer: the other language answered after a second, the ring after two thirds of one. What is seen no longer waits for what is loaded: the sponge sets out in the frame of the press, a struck pot shivers and sends rings, the pressed link glows until the page changes. A test holds the line back and asks for the sign in the same breath as the press.
+- UX architect: on a phone the plan of the kiln moved under the finger when the answer above it grew by a line, and the press landed on a neighbour. The answer keeps the room of its longest line. A taken place says so instead of being silent.
+- Back once led to the last scene instead of where the reader was, because the address still named a place left long ago. It is let go as soon as the page is somewhere else.
+- A page asked for while the language was changing could be looked for in `/ru/ru/`. Every address is made whole when a page arrives, and a test compares all of them before, during and after.
+- Shader lead: at white heat the pots looked like an enlarged photograph. The light stays; the rims, the rings of the fingers and the joints of the brick have edges. The prop of the shelf no longer hangs half transparent over the picture.
+- Frontend architect: 1.7 megabytes for one screen. The kiln, the bricks and the wall of the menu are asked for when the first screen is done, and asked for again if they do not come.
+- Typographer: until the letters arrived the headline stood in three lines, then in two. The stand-in is set to the same width and the same baseline.
+
 ## What each of us asked, and what changed
 
 | Who                | The question                                       | What changed                                                                                           |

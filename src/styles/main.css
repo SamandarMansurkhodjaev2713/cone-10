@@ -18,6 +18,82 @@
   font-display: swap;
   unicode-range: U+21, U+25, U+28-3B, U+3F, U+A0, U+AB, U+BB, U+B0, U+400-45F, U+2010-201E, U+20AC;
 }
+/*
+ * What stands in for them until they are here: the slabs of the computer itself, set to the same width and
+ * the same baseline. The lines break where they are going to break, and nothing on the page moves.
+ */
+@font-face {
+  font-family: 'Rock Ru';
+  src: local('Rockwell');
+  font-weight: 400 500;
+  size-adjust: 93.9%;
+  ascent-override: 108.6%;
+  descent-override: 40.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Rock Ru';
+  src: local('Rockwell-Bold');
+  font-weight: 900;
+  size-adjust: 93.1%;
+  ascent-override: 109.6%;
+  descent-override: 40.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Rock En';
+  src: local('Rockwell');
+  font-weight: 400 500;
+  size-adjust: 97.9%;
+  ascent-override: 104.2%;
+  descent-override: 38.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Rock En';
+  src: local('Rockwell-Bold');
+  font-weight: 900;
+  size-adjust: 110.8%;
+  ascent-override: 92.1%;
+  descent-override: 34.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geo Ru';
+  src: local('Georgia');
+  font-weight: 400 500;
+  size-adjust: 106.5%;
+  ascent-override: 95.8%;
+  descent-override: 35.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geo Ru';
+  src: local('Georgia-Bold');
+  font-weight: 900;
+  size-adjust: 94.2%;
+  ascent-override: 108.3%;
+  descent-override: 40.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geo En';
+  src: local('Georgia');
+  font-weight: 400 500;
+  size-adjust: 111.2%;
+  ascent-override: 91.7%;
+  descent-override: 34.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Geo En';
+  src: local('Georgia-Bold');
+  font-weight: 900;
+  size-adjust: 111.2%;
+  ascent-override: 91.7%;
+  descent-override: 34.2%;
+  line-gap-override: 0%;
+}
 
 :root {
   --celadon: #bfd6c6;
@@ -33,10 +109,10 @@
   --break: #b05a26;
   --heat: cubic-bezier(0.3, 0, 0.1, 1);
   --edge: max(clamp(16px, 2.6vw, 44px), env(safe-area-inset-left), env(safe-area-inset-right));
-  --face: Cou, Rockwell, 'Roboto Slab', Georgia, serif;
+  --face: Cou, 'Rock En', 'Geo En', 'Roboto Slab', serif;
 }
 :lang(ru) {
-  --face: Cyr, Cou, Rockwell, 'Roboto Slab', Georgia, serif;
+  --face: Cyr, Cou, 'Rock Ru', 'Geo Ru', 'Roboto Slab', serif;
 }
 html[data-glaze='celadon'] {
   --glaze: #2c5546;
@@ -112,6 +188,9 @@ h2 {
 }
 a {
   color: inherit;
+}
+a[href] {
+  cursor: pointer;
 }
 button,
 input,
@@ -293,6 +372,26 @@ img {
 .glazed:active .run {
   transform: translateY(-34%);
   transition-duration: 0.14s;
+}
+.going {
+  cursor: progress;
+}
+/* A link that has been pressed stays hot until its page is there. */
+.glazed[data-going] {
+  color: #fff3df;
+  transform: translateY(2px) scale(0.988);
+}
+.glazed[data-going] .coat::after {
+  opacity: 1;
+  background-position:
+    0 0,
+    46% 0;
+  transition-duration: 0.12s;
+}
+.tag[data-going],
+.line[data-going] {
+  color: #fff3df;
+  background: #b03607;
 }
 .glazed[aria-busy='true'] {
   color: #fff3df;
@@ -928,7 +1027,11 @@ html[data-page='home'] main {
 .gl.fired .still {
   display: none;
 }
-.gl.lit .still:is(.still-clay, .still-form, .still-glaze),
+/* The canvas has the workshop; stills of it nobody has asked for yet are not sent for at all. */
+.gl.lit .still:is(.still-form, .still-glaze) {
+  display: none;
+}
+.gl.lit .still-clay,
 .gl.fired .still {
   opacity: 0;
   visibility: hidden;
@@ -1124,7 +1227,8 @@ html:not(.gl) .aside {
   min-height: 0;
   padding: 5px 11px;
 }
-.gl .mine {
+/* It points at a pot, so it waits until the kiln and the pots in it are there. */
+.gl.fired .mine {
   display: block;
 }
 .mine::after {
@@ -1291,6 +1395,17 @@ input[type='range']::-moz-range-thumb {
 .over-place {
   cursor: pointer;
 }
+.mine.who {
+  background: var(--cream);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.mine.who.on {
+  opacity: 1;
+}
+.mine.who::after {
+  border-top-color: var(--cream);
+}
 
 .plan {
   display: grid;
@@ -1323,7 +1438,7 @@ input[type='range']::-moz-range-thumb {
 .plan button[data-taken] {
   background: #3a2c24;
   color: #cbb7a2;
-  cursor: default;
+  cursor: not-allowed;
 }
 .plan button[aria-pressed='true'] {
   background: var(--straw);
@@ -1352,7 +1467,16 @@ input[type='range']::-moz-range-thumb {
   font-style: normal;
 }
 .says {
-  min-height: 3em;
+  display: grid;
+}
+/* The longest answer, unseen, keeps the plan from moving under the finger. */
+.says > span,
+.says::after {
+  grid-area: 1 / 1;
+}
+.says::after {
+  content: attr(data-long);
+  visibility: hidden;
 }
 .key {
   display: flex;
@@ -1902,6 +2026,42 @@ a.card:active {
   translate: 0 2px;
   transition-duration: 0.09s;
 }
+/* The same two waves as beside the pot in the header, one after another. */
+.knock {
+  position: relative;
+}
+.knock.rings::before,
+.knock.rings::after {
+  content: '';
+  position: absolute;
+  top: 34%;
+  height: 38%;
+  width: 14%;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring 0.75s 0.04s ease-out 2;
+}
+.knock.rings::before {
+  --way: -1;
+  left: 14%;
+  border-left-color: currentColor;
+}
+.knock.rings::after {
+  --way: 1;
+  right: 14%;
+  border-right-color: currentColor;
+}
+@keyframes ring {
+  from {
+    transform: translateX(calc(var(--way) * -30%)) scale(0.7);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateX(calc(var(--way) * 45%)) scale(1.12);
+    opacity: 0;
+  }
+}
 .shelfful figcaption {
   min-height: 9.5em;
 }
@@ -1974,14 +2134,14 @@ tbody th {
   margin: 26px 0 0;
 }
 .field {
-  margin-bottom: 14px;
+  margin-bottom: 2px;
 }
 .field :is(label, select) {
   cursor: pointer;
 }
 .field label {
   display: block;
-  margin-bottom: 5px;
+  padding: 13px 0 5px;
   font-weight: 900;
 }
 .field :is(input, select) {
@@ -2007,12 +2167,12 @@ tbody th {
   border-color: #a12207;
   background-color: #f6e4d6;
 }
+/* Its line is there before the words are: a button must not run from under a finger. */
 .err {
+  min-height: 1.42em;
+  margin-bottom: -8px;
   color: #8a1a04;
   font-weight: 900;
-}
-.err:not(:empty) {
-  padding-top: 6px;
 }
 .near {
   display: flex;
@@ -2049,8 +2209,8 @@ details {
   min-height: 44px;
 }
 .check input {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   accent-color: var(--ink);
 }
 .preview {
@@ -2116,6 +2276,10 @@ html:not(.gl) .preview .still {
   .sw {
     font-size: 14px;
   }
+  .swatches {
+    grid-template-columns: repeat(5, minmax(min-content, 1fr));
+    gap: 4px;
+  }
   .sheet {
     width: 46vw;
     padding-inline: 20px calc(var(--edge) + 30px);
@@ -2142,17 +2306,14 @@ html:not(.gl) .preview .still {
   .form legend {
     display: none;
   }
-  .kinds {
-    grid-template-columns: repeat(8, 1fr);
-  }
   .kinds label {
     font-size: 14px;
   }
-  .plan button {
-    min-height: 25px;
+  .kinds svg {
+    max-width: 58px;
   }
-  .says {
-    min-height: 1.5em;
+  .plan button {
+    min-height: 26px;
   }
   .hero {
     top: 70px;
@@ -2539,7 +2700,7 @@ html:not(.gl) .preview .still {
     gap: 7px;
   }
   .plan button {
-    min-height: clamp(26px, 4.5svh, 36px);
+    min-height: clamp(34px, 5.22svh, 46px);
   }
   .plate {
     left: var(--edge);

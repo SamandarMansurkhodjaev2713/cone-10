@@ -15,24 +15,28 @@ const PITCH = {
 };
 
 /** Asking to hear a pot is asking for sound: the first knock turns it on. */
-const strike = (pitch?: number) => {
-  void sound.ask().then(() => {
-    dispatchEvent(new Event('sound'));
-    sound.whole(pitch);
-  });
+const strike = (struck: Element | null, pitch?: number) => {
+  const heard = sound.ask();
+  dispatchEvent(new Event('sound'));
+  void heard.then(() => sound.whole(pitch));
+  if (still.matches) return;
+  const shiver = Array.from({ length: 13 }, (_, i) => ({
+    transform: `translateX(${((i % 2 ? 1 : -1) * 3.2 * (1 - i / 12) ** 1.6).toFixed(2)}px)`,
+  }));
+  struck?.animate(shiver, { duration: 460, easing: 'linear' });
 };
 
 /** Potters knock on what comes out of the kiln: a whole pot rings, and each has its own note. */
 export function knocking(): void {
-  $('.listen')?.addEventListener('click', () => strike());
+  const listen = $('.listen');
+  listen?.addEventListener('click', () => strike(listen));
   for (const b of $$<HTMLButtonElement>('.knock'))
     b.addEventListener('click', () => {
       const kind = b.dataset['kindOf'];
-      strike(isKind(kind) ? PITCH[kind] : 1);
-      if (still.matches) return;
-      const shiver = Array.from({ length: 13 }, (_, i) => ({
-        transform: `translateX(${((i % 2 ? 1 : -1) * 3.2 * (1 - i / 12) ** 1.6).toFixed(2)}px)`,
-      }));
-      b.firstElementChild?.animate(shiver, { duration: 460, easing: 'linear' });
+      strike(b.firstElementChild, isKind(kind) ? PITCH[kind] : 1);
+      // Three rings go out from the pot, so that a phone on silent has rung as well.
+      b.classList.remove('rings');
+      void b.offsetWidth;
+      b.classList.add('rings');
     });
 }

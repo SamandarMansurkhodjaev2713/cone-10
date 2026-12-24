@@ -4,7 +4,7 @@ import { onPiece, piece, setGlaze, setKind } from '../state/piece';
 import { isGlaze, isKind } from '../state/forms';
 import { $, $$, onLang, put, root, still, t, upright as phone } from './copy';
 import { dayAt } from '../state/week';
-import { choose, facts, plan } from './facts';
+import { choose, facts, plan, stateOf, taken } from './facts';
 import { sound } from './sound';
 
 const RANGE: Record<keyof Sizes, [number, number]> = {
@@ -102,6 +102,24 @@ export function firingPage(): void {
   survey();
   follow();
   addEventListener('scroll', follow, { passive: true });
+  /**
+   * The address names a place only while the page is at that place. Left there after somebody has
+   * scrolled on, it would take them back to it from the next page instead of where they were.
+   */
+  let named = 0;
+  let leaves = 0;
+  addEventListener(
+    'scroll',
+    () => {
+      if (!location.hash) return;
+      clearTimeout(leaves);
+      leaves = window.setTimeout(() => {
+        if (location.hash && !bound && Math.abs(scrollY - named) > 40)
+          history.replaceState(null, '', location.pathname + location.search);
+      }, 250);
+    },
+    { passive: true },
+  );
   let wide = innerWidth;
   addEventListener('resize', () => {
     // A phone's address bar changes the height on every scroll; only a real resize is worth a new target.
@@ -118,6 +136,16 @@ export function firingPage(): void {
     const here = scrollY > 40 ? scenes[Math.round(read().at)] : null;
     world = null;
     root.classList.remove('gl', 'lit', 'fired');
+    // Nobody is going to draw the lump up any more: the finished pot stands in its place.
+    if (root.dataset['first'] === 'lump') {
+      root.dataset['first'] = 'jar';
+      const [source, picture] = [$('.still-clay source'), $('.still-clay img')];
+      for (const [e, name] of [
+        [source, 'srcset'],
+        [picture, 'src'],
+      ] as const)
+        e?.setAttribute(name, (e.getAttribute(name) ?? '').replace('first-lump', 'first-jar'));
+    }
     for (const s of scenes) s.classList.remove('away');
     for (const b of $$<HTMLButtonElement>('.again')) b.disabled = true;
     final?.style.removeProperty('--lift');
@@ -135,6 +163,7 @@ export function firingPage(): void {
     const s = tops[i];
     if (!s) return;
     const top = i === 0 ? 0 : s.top + (i === tops.length - 1 ? 0 : (s.end - s.top) * 0.3);
+    named = top;
     clearTimeout(bound);
     const near = Math.abs(top - scrollY) < innerHeight * 1.5;
     if (!soft || still.matches || !world) scrollTo({ top, behavior: 'instant' });
@@ -222,16 +251,25 @@ export function firingPage(): void {
   // ---- the canvas arrives after the words ---------------------------------------------------
   const canvas = $<HTMLCanvasElement>('.world');
   if (!canvas || !root.classList.contains('gl')) return;
-  /** Once a visit, and for those who come back another day the same throw at a potter's own speed. */
-  let throwing = 1;
+  /**
+   * Once a visit, and for those who come back another day the same throw at a potter's own speed.
+   * What stands in the first picture was decided before anything was painted, and the canvas goes on from it.
+   */
+  let throwing = root.dataset['first'] === 'lump' ? 1 : 0;
   try {
-    if (localStorage.getItem('cone10.seen')) throwing = 1.8;
-    if (sessionStorage.getItem('cone10.seen')) throwing = 0;
+    if (throwing && localStorage.getItem('cone10.seen')) throwing = 1.7;
     localStorage.setItem('cone10.seen', '1');
     sessionStorage.setItem('cone10.seen', '1');
   } catch {
     // Forbidden storage only means the clay is thrown again on the next visit.
   }
+  /** A megabyte of kiln is sent for on the first move down the page, or when nothing else is going on. */
+  const wanted = new Promise<void>((done) => {
+    if (scrollY > 40 || location.hash) done();
+    for (const kind of ['scroll', 'wheel', 'keydown'] as const)
+      addEventListener(kind, () => done(), { passive: true, once: true });
+    setTimeout(done, 5500);
+  });
   const start = async () => {
     const { Journey } = await import('../gl/journey');
     await document.fonts.load('900 60px Cou', '0123456789°');
@@ -243,10 +281,12 @@ export function firingPage(): void {
       quiet: still.matches,
       font: 'Cou',
       models,
-      intro: scrollY < 40 && !piece.touched ? throwing : 0,
+      intro: scrollY < innerHeight * 0.6 ? throwing : 0,
       sound,
+      wanted,
       onReady: (j) => {
         world = j;
+        if (scrollY > 40) j.hasten();
         follow();
         hands(j);
       },
@@ -258,20 +298,8 @@ export function firingPage(): void {
   // Until the canvas can show a scene its still stands there. The others are asked for only when
   // somebody is waiting for them: on a slow line, or already on the way down.
   const late = () => root.classList.add('late');
-  setTimeout(late, 1500);
+  setTimeout(() => root.classList.contains('lit') || late(), 1500);
   addEventListener('scroll', () => scrollY > innerHeight * 0.2 && late(), { passive: true });
-  /** The lump lands hard enough for the words beside it to feel it. */
-  const jolt = () => {
-    for (const [i, e] of $$('.hero > *').entries())
-      e.animate(
-        [
-          { transform: 'none' },
-          { transform: `translateY(${7 - i * 2}px) rotate(${i ? 0.15 : -0.35}deg)`, offset: 0.16 },
-          { transform: 'none' },
-        ],
-        { duration: 380, delay: i * 18, easing: 'cubic-bezier(.2, 0, .2, 1)' },
-      );
-  };
   const hands = (j: Journey) => {
     const wall = $('.wall');
     const mine = $('.placing')?.parentElement?.querySelector<HTMLElement>('.mine');
@@ -285,6 +313,8 @@ export function firingPage(): void {
       remeasure();
     });
     addEventListener('covered', (e) => j.cover((e as CustomEvent<boolean>).detail));
+    const who = $('.who');
+    let asked = -1;
     /** A tag hangs over the lip of its pot, and never under the header. */
     const follows = (tag: HTMLElement, p: { x: number; y: number }) => {
       tag.style.translate = `calc(${p.x.toFixed(1)}px - 50%) max(${highest}px, calc(${p.y.toFixed(1)}px - 100% - 14px))`;
@@ -312,7 +342,6 @@ export function firingPage(): void {
         height: `${b.h}px`,
       });
     };
-    j.onHit = jolt;
     j.onFrame = () => {
       // The first frame is there, and it is the same picture that has been standing here.
       root.classList.add('lit');
@@ -335,8 +364,19 @@ export function firingPage(): void {
       here?.classList.toggle('on', found && j.walk.at > 6.5 && j.walk.at < 6.88);
       touch?.classList.toggle('on', j.walk.at < 0.9 && !j.moving);
       if (touch && j.walk.at < 1.1) follows(touch, j.tip('wheel'));
-      const label = found ? here : Math.abs(j.walk.at - 3) < 0.15 ? mine : null;
+      const loading = Math.abs(j.walk.at - 3) < 0.15;
+      const label = found ? here : loading ? mine : null;
       if (label) follows(label, j.tip('kiln'));
+      if (who) {
+        // Whoever looks at a place, in the kiln or on the plan, is told there and then whether it is free.
+        const id = loading && j.pointed !== j.place ? j.pointed : -1;
+        if (id !== asked) {
+          asked = id;
+          who.classList.toggle('on', id >= 0);
+          if (id >= 0) who.textContent = stateOf(id);
+        }
+        if (id >= 0) follows(who, j.spotTip(id));
+      }
       if (shownPeek !== j.peeking) {
         shownPeek = j.peeking;
         outcomes.forEach((b, i) => b.setAttribute('aria-pressed', String(i === shownPeek)));
@@ -407,7 +447,7 @@ export function firingPage(): void {
       if (active < 0) {
         root.classList.toggle('over-clay', j.turnable || j.touches(e.clientX, e.clientY, 0.004));
         const id = j.pick(e.clientX, e.clientY);
-        root.classList.toggle('over-place', id >= 0);
+        root.classList.toggle('over-place', id >= 0 && !taken(id));
         j.point(id);
       }
     });

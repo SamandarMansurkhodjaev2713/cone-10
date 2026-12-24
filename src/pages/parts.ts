@@ -52,7 +52,7 @@ export function head(c: Ctx): string {
 ${c.page === 'lost' ? '<meta name="robots" content="noindex">' : `<link rel="alternate" hreflang="en" href="${root}${here}"><link rel="alternate" hreflang="ru" href="${root}ru/${here}">`}
 <link rel="icon" href="${root}icon.svg" type="image/svg+xml">
 <link rel="preload" href="${root}fonts/coustard-b.woff2" as="font" type="font/woff2" crossorigin>${t.lang === 'ru' ? `<link rel="preload" href="${root}fonts/bitter-c.woff2" as="font" type="font/woff2" crossorigin>` : ''}
-<script>(function(d,l){d.classList.add('js');['pageswap','pagereveal'].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition,no=function(){};if(v){v.ready.catch(no);v.finished.catch(no)}})});var s=null;try{s=localStorage.getItem('cone10.lang')}catch(e){}
+<script>(function(d,l){d.classList.add('js');['pageswap','pagereveal'].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition,no=function(){};if(v)[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(no)})})});addEventListener('unhandledrejection',function(e){if(/ViewTransition/.test(e.reason&&e.reason.message))e.preventDefault()});var s=null;try{s=localStorage.getItem('cone10.lang')}catch(e){}
 var q=new URLSearchParams(location.search).get('lang');if(q)try{localStorage.setItem('cone10.lang',q)}catch(e){}
 if(${c.page === 'home' && t.lang === 'en'}&&!q&&!s&&document.referrer.indexOf(location.origin)!==0&&/^ru\\b/i.test(navigator.language||'')){d.dataset.leaving='';l.replace('ru/'+l.hash);return}
 if(s==='ru'&&!q&&${c.page === 'home' && t.lang === 'en'}&&!document.referrer){d.dataset.leaving='';l.replace('ru/'+l.hash);return}

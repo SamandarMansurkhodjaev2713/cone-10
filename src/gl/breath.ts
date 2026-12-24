@@ -4,3 +4,15 @@ export const breath = (): Promise<void> =>
     if (document.hidden) setTimeout(done);
     else requestAnimationFrame(() => done());
   });
+
+/** A file that did not come is asked for twice more: a tunnel, a lift, a page left and come back to. */
+export async function again<T>(ask: () => Promise<T>): Promise<T> {
+  for (const pause of [1200, 4000]) {
+    try {
+      return await ask();
+    } catch {
+      await new Promise((ok) => setTimeout(ok, pause));
+    }
+  }
+  return ask();
+}

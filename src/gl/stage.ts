@@ -111,6 +111,9 @@ export class Stage {
       vec3 look(sampler2D t, vec2 uv, vec3 back, float glow, float ex){
         vec2 s = uv * uPart; vec4 c = texture2D(t, s);
         if (glow > .001) {
+          /* everything in a kiln shines alike, so the eye leans on edges: so does the lens */
+          vec3 d = (c.rgb - textureLod(t, s, 1.3).rgb) * .75 + (c.rgb - textureLod(t, s, 3.).rgb) * .30;
+          c.rgb += clamp(d, -.34 * c.rgb, .34 * c.rgb) * min(1., glow * 1.8);
           vec3 g = textureLod(t, s + vec2(.004, .006), 4.).rgb * .30 + textureLod(t, s - vec2(.008, .004), 5.).rgb * .36 + textureLod(t, s + vec2(-.01, .012), 6.).rgb * .34;
           c.rgb = mix(c.rgb, g, .16 * glow) + g * .05 * glow;
         }
@@ -201,6 +204,11 @@ export class Stage {
     this.b?.setSize(this.size.x, this.size.y);
     const aspect = this.quad.material.uniforms['uAspect'];
     if (aspect) aspect.value = width / height;
+  }
+
+  /** How many times the pixel budget covers the target, 1 and more. */
+  get slack(): number {
+    return Math.max(1, (this.phone ? 1.15e6 : 2.8e6) / (this.size.x * this.size.y));
   }
 
   get aspect(): number {

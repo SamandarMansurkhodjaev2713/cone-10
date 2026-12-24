@@ -8,7 +8,7 @@ import { Room } from '../src/gl/room';
 import { Pot, potGeometry } from '../src/gl/pot';
 import { Journey } from '../src/gl/journey';
 import { Stage, type View } from '../src/gl/stage';
-import { throwForm } from '../src/gl/clay';
+import { type Clay, lump, throwForm } from '../src/gl/clay';
 import { FIRST, span } from '../src/state/first';
 import { piece, setKind } from '../src/state/piece';
 import { sound } from '../src/ui/sound';
@@ -29,7 +29,7 @@ declare global {
     wall: () => Promise<void>;
     shelf: () => Promise<string>;
     ware: (rows: [Kind, Glaze][], cell: number) => string;
-    first: (kind: Kind, way: 'land' | 'tall') => Promise<string>;
+    first: (what: Kind | 'lump', way: 'land' | 'tall') => Promise<{ sheet: string; mini: string }>;
   }
 }
 const canvas = document.querySelector('canvas');
@@ -263,7 +263,12 @@ function ware(canvas: HTMLCanvasElement, rows: [Kind, Glaze][], cell: number): s
 }
 
 /** The wheel with a raw pot on it, cut out: what stands on the first screen until the scene is there. */
-async function first(canvas: HTMLCanvasElement, kind: Kind, way: 'land' | 'tall'): Promise<string> {
+async function first(
+  canvas: HTMLCanvasElement,
+  what: Kind | 'lump',
+  way: 'land' | 'tall',
+): Promise<{ sheet: string; mini: string }> {
+  const kind = what === 'lump' ? 'jar' : what;
   const f = FIRST[way];
   const [w, h] = [Math.round((f.left + f.right) * f.px), Math.round((f.up + f.down) * f.px)];
   Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` });
@@ -277,11 +282,14 @@ async function first(canvas: HTMLCanvasElement, kind: Kind, way: 'land' | 'tall'
     intro: 0,
     sound,
     onReady: () => undefined,
+    wanted: Promise.resolve(),
   });
   // The same wheel as on the page, seen through a wider window: only the frame of the shot is replaced.
   const j = journey as unknown as {
     stopped: boolean;
     speed: number;
+    shown: Clay;
+    reshape: () => void;
     stage: Stage;
     room: Room;
     pot: Pot;
@@ -300,12 +308,24 @@ async function first(canvas: HTMLCanvasElement, kind: Kind, way: 'land' | 'tall'
     shot.lens = f.up + f.down;
     return shot;
   };
+  if (what === 'lump') {
+    j.shown = lump(piece.clay);
+    j.reshape();
+  }
   j.stageRoom(0, false);
   const sheet = document.createElement('canvas');
   [sheet.width, sheet.height] = [w, h];
   const cut = new Scissors(j.stage, j.room.camera, w, h).cut(j.room.scene);
   sheet.getContext('2d')?.putImageData(cut, 0, 0);
-  return sheet.toDataURL('image/webp', 0.82);
+  // Half a kilobyte of the same picture travels inside the page and is there before anything else.
+  const small = document.createElement('canvas');
+  [small.width, small.height] = [Math.round(w / 34), Math.round(h / 34)];
+  const g = small.getContext('2d');
+  if (g) {
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(sheet, 0, 0, small.width, small.height);
+  }
+  return { sheet: sheet.toDataURL('image/webp', 0.82), mini: small.toDataURL('image/webp', 0.5) };
 }
 
 if (canvas && location.hash === '#shard') broken(canvas);

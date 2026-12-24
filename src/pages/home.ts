@@ -2,20 +2,25 @@ import { dateOf, freeIn, untilOpen } from '../state/calendar';
 import { FIRST, firstSizes, NEAREST, STEP, UPRIGHT } from '../state/first';
 import { FORMS } from '../state/forms';
 import { calendar } from './built';
+import { MINI } from './mini';
 import { outline } from './outline';
 import { cardSlot, type Ctx, cta, glazeRadios, img, link, nextLine } from './parts';
 
 const [land, tall] = [FIRST.land, FIRST.tall];
-/** The wheel and the pot on it, in the first paint: the canvas takes over at the same spot. */
+/** The wheel and the clay on it, in the first paint: the canvas takes over at the same spot. */
 const firstPicture = (root: string) =>
-  `<picture class="still still-clay" aria-hidden="true"><source media="${UPRIGHT}" srcset="${root}stills/first-jar-tall.webp" width="${(tall.left + tall.right) * tall.px}" height="${(tall.up + tall.down) * tall.px}"><img src="${root}stills/first-jar-land.webp" width="${(land.left + land.right) * land.px}" height="${(land.up + land.down) * land.px}" alt="" fetchpriority="high" decoding="sync"></picture>`;
+  `<picture class="still still-clay" aria-hidden="true"><source media="${UPRIGHT}" srcset="${root}stills/first-lump-tall.webp" width="${(tall.left + tall.right) * tall.px}" height="${(tall.up + tall.down) * tall.px}"><img src="${root}stills/first-lump-land.webp" width="${(land.left + land.right) * land.px}" height="${(land.up + land.down) * land.px}" alt="" fetchpriority="high" decoding="sync" onload="this.style.background='none'"></picture>`;
+/** The same picture at a thirtieth of its size, there with the first letter: the sharp one comes down over it. */
+const firstMini = `<style>[data-first=lump]:not(.lit) .still-clay img{background:url(${MINI.land}) 0 0/100% 100%}@media ${UPRIGHT}{[data-first=lump]:not(.lit) .still-clay img{background-image:url(${MINI.tall})}}</style>`;
 /**
  * Runs before anything is painted. It repeats what `measure` and `roomFrame` of the journey do with the
  * first scene, so that the picture stands where the camera will show the same thing. Millimetres.
+ * Once a visit it is a lump that is going to be drawn up; whoever has been here finds a finished pot.
  */
-const firstPlace = `<script>(function(d,K){var s=d.querySelector('.still-clay'),q=matchMedia('${UPRIGHT}'),k='jar';
-try{var o=JSON.parse(localStorage.getItem('cone10.piece'));if(o&&K[o.kind])k=o.kind}catch(e){}
-if(k!=='jar'){var a=s.children;a[0].srcset=a[0].srcset.replace('jar',k);a[1].src=a[1].src.replace('jar',k)}
+const firstPlace = `<script>(function(d,K){var s=d.querySelector('.still-clay'),q=matchMedia('${UPRIGHT}'),k='jar',l=d.documentElement.classList.contains('gl')&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+try{if(sessionStorage.getItem('cone10.seen'))l=false;var o=JSON.parse(localStorage.getItem('cone10.piece'));if(o){if(K[o.kind])k=o.kind;if(k!=='jar'||o.touched||o.held)l=false}}catch(e){}
+d.documentElement.dataset.first=l?'lump':k;
+if(!l){var a=s.children;a[0].srcset=a[0].srcset.replace('lump',k);a[1].src=a[1].src.replace('lump',k)}
 function fit(){var W=s.offsetWidth,H=s.offsetHeight,u=q.matches,x=72,y=57,f=${land.high},w=${land.wide};
 if(u){var h=d.querySelector('.hero'),n=d.querySelector('.next'),t=h.offsetTop+h.offsetHeight+64,b=n.offsetTop+6;x=50;y=(t+b)/H*50;w=${tall.wide};f=Math.min(${tall.high},Math.max(.16,(b-t)/H)*.86)}
 var z=Math.max(K[k][0]/f,K[k][1]/(W/H*w),${NEAREST * 1000})+${(STEP * 1000).toFixed(1)};
@@ -38,7 +43,7 @@ export function home(c: Ctx): string {
 <nav class="scale" aria-label="${t.nav.curve}"><ol>${stop('clay', '20°', t.stops.clay)}${stop('glaze', '20°', t.stops.glaze)}${stop('place', '60°', t.stops.place)}${stop('quartz', '573°', t.stops.quartz)}${stop('cone', '1285°', t.stops.cone)}${stop('cooling', t.hours, t.stops.cooling)}${stop('open', '20°', t.stops.open)}</ol><i class="mercury"></i></nav>
 <main>
 <p class="tag touch" aria-hidden="true">${t.hero.touch}</p>
-<section class="scene" id="clay" style="--hold: .5; --pass: -.25"><div class="stage">${firstPicture(c.root)}<div class="pull" aria-hidden="true"></div><div class="copy hero">
+<section class="scene" id="clay" style="--hold: .5; --pass: -.25"><div class="stage">${firstMini}${firstPicture(c.root)}<div class="pull" aria-hidden="true"></div><div class="copy hero">
 <h1>${t.hero.title}</h1><p class="lead">${t.hero.lead}</p>${cardSlot}<p class="act">${cta(c)}</p></div><p class="tag next" data-next>${nextLine(c)}</p>${firstPlace}</div></section>
 <section class="scene" id="form" style="--hold: .9; --pass: .7"><div class="stage">${still('form')}<div class="pull" aria-hidden="true"></div><p class="tag wall" role="status"></p><div class="copy sheet pale form">
 <h2>${t.form.title}</h2><p class="lead wide-only">${t.form.lead}</p><p class="lead phone-only">${t.form.leadPhone}</p>
@@ -50,9 +55,9 @@ ${aside(1.64, 1.96, t.form.dip)}
 <section class="scene" id="glaze" style="--hold: 1.1"><div class="stage">${still('glaze')}<div class="copy glazing"><div><h2>${t.glaze.title}</h2><p class="lead">${t.glaze.lead}</p></div>
 <div class="bucket">${glazeRadios(c, 'glaze')}<p class="hint">${t.glaze.hint}</p><ol class="outcomes">${t.glazes.tenmoku.outcomes.map((o, i) => `<li><button type="button" class="again" data-outcome="${i}" aria-pressed="false" disabled><i>${img(c, `glaze-tenmoku-${i}`, '', 640, 640)}</i><span data-out="${i}">${o}</span></button></li>`).join('')}</ol></div></div></div></section>
 ${aside(2.12, 2.96, t.place.load)}
-<section class="scene" id="place" style="--hold: .9"><div class="stage">${still('place')}<p class="tag mine" aria-hidden="true">${t.place.yours}</p><div class="copy sheet dark placing">
+<section class="scene" id="place" style="--hold: .9"><div class="stage">${still('place')}<p class="tag mine" aria-hidden="true">${t.place.yours}</p><p class="tag mine who" aria-hidden="true"></p><div class="copy sheet dark placing">
 <h2 data-place-title>${t.place.title}</h2><p class="lead">${t.place.lead}</p><p class="left" data-left>${first ? t.place.left(t.date(dateOf(first)), freeIn(first)) : ''}</p>
-<div class="plan" data-plan></div><p class="says" role="status" data-says>${t.place.none}</p><p class="key"><span><i class="k-free"></i>${t.place.free}</span><span><i class="k-taken"></i>${t.place.taken}</span><span><i class="k-yours"></i>${t.place.yours}</span></p></div></div></section>
+<div class="plan" data-plan></div><p class="says" role="status"><span data-says>${t.place.none}</span></p><p class="key"><span><i class="k-free"></i>${t.place.free}</span><span><i class="k-taken"></i>${t.place.taken}</span><span><i class="k-yours"></i>${t.place.yours}</span></p></div></div></section>
 ${aside(3.15, 3.88, t.place.night)}
 <section class="scene" id="quartz" style="--hold: .7; --pass: 1"><div class="stage">${still('quartz')}<div class="copy plate dark"><h2>${t.quartz.title}</h2><p>${t.quartz.lead}</p></div></div></section>
 ${aside(4.06, 4.455, t.quartz.red)}

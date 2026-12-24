@@ -75,17 +75,42 @@ if (!only || only === 'menu') {
   await page.close();
 }
 
-if (!only || only === 'clay')
+if (!only || only === 'clay') {
+  const mini = {};
+  const kinds = process.env.ONLY?.split(' ') ?? [
+    'lump',
+    'jar',
+    'cup',
+    'tea',
+    'bowl',
+    'plate',
+    'vase',
+    'bottle',
+    'jug',
+  ];
   for (const way of ['land', 'tall'])
-    for (const kind of ['jar', 'cup', 'tea', 'bowl', 'plate', 'vase', 'bottle', 'jug']) {
+    for (const kind of kinds) {
       const page = await browser.newPage({ viewport: { width: 1800, height: 1700 } });
       page.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 600)));
       page.on('pageerror', (e) => console.log(e.message));
       await page.goto(`${site}stills.html#clay`);
       await page.waitForFunction(() => window.first);
-      put(out, `first-${kind}-${way}`, await page.evaluate((a) => window.first(...a), [kind, way]));
+      const got = await page.evaluate((a) => window.first(...a), [kind, way]);
+      put(out, `first-${kind}-${way}`, got.sheet);
+      if (kind === 'lump') mini[way] = got.mini;
       await page.close();
     }
+  if (mini.land)
+    writeFileSync(
+      new URL('../src/pages/mini.ts', import.meta.url).pathname,
+      `/** The first picture at a thirtieth of its size. Written by \`scripts/stills.mjs clay\`. */
+export const MINI = {
+  land: '${mini.land}',
+  tall: '${mini.tall}',
+} as const;
+`,
+    );
+}
 
 if (!only || only === 'ware') {
   const page = await browser.newPage({ viewport: { width: 800, height: 800 } });

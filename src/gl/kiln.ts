@@ -38,7 +38,7 @@ import skinUrl from '../assets/brick-skin.webp';
 import skinSmallUrl from '../assets/brick-skin-s.webp';
 import highUrl from '../assets/brick-high.webp';
 import highSmallUrl from '../assets/brick-high-s.webp';
-import { breath } from './breath';
+import { again, breath } from './breath';
 import { makePath, writePath } from './path';
 
 interface Part {
@@ -233,7 +233,7 @@ export class Kiln {
     this.scene.add(this.tiles, flames(this.burn, this.time));
   }
 
-  async load(download: Promise<ArrayBuffer>): Promise<void> {
+  async load(download: Promise<ArrayBuffer>, calm = () => breath()): Promise<void> {
     // Decoded off the main thread: a picture of this size unpacked at first use is a dropped frame.
     const pictures = new ImageBitmapLoader().setOptions({
       premultiplyAlpha: 'none',
@@ -241,8 +241,8 @@ export class Kiln {
     });
     const [file, paint, height] = await Promise.all([
       download,
-      pictures.loadAsync(this.phone ? skinSmallUrl : skinUrl),
-      pictures.loadAsync(this.phone ? highSmallUrl : highUrl),
+      again(() => pictures.loadAsync(this.phone ? skinSmallUrl : skinUrl)),
+      again(() => pictures.loadAsync(this.phone ? highSmallUrl : highUrl)),
       MeshoptDecoder.ready,
     ]);
     const skin = new Texture(paint);
@@ -267,6 +267,7 @@ export class Kiln {
     for (const part of head.parts) {
       this.add(part, body, head.range);
       await breath();
+      await calm();
     }
     // The model has no mortar behind the back wall: without it the joints open onto nothing.
     const bed = new PlaneGeometry(1.86, 1.9);
@@ -579,7 +580,9 @@ export class Kiln {
           float flame = side * smoothstep(1.5, .0, vW.y) + smoothstep(1.02, 1.42, vW.y) * .8;
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat)); /* the lens stops down, so small differences show */
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
-          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + (1. - vTone.a) * 62. + deep_ * 90. + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * 26. - (1. - side) * 26.);
+          /* the arrises of the brick: what looks up at the fire is a little hotter than what looks down */
+          float relief_ = ${brick ? '(inverseTransformDirection(normal, viewMatrix).y - normalize(vN).y) * 110.' : '0.'};
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? '150.' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26.);
           totalEmissiveRadiance += heat(t) * (.86 + .30 * (1. - vTone.a)) * smoothstep(.0, .25, inside + .02);
           }
           ${where === 'door' ? 'if (uShut > .001) { vec2 q = (vL.xy - vec2(.887, .989)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15)); }' : ''}

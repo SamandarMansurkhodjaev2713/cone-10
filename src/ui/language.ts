@@ -1,3 +1,4 @@
+import { settle } from './address';
 import { $, $$, root, speak, still, t } from './copy';
 import { lay, wipe } from './wipe';
 
@@ -16,7 +17,6 @@ const clean = (href: string) => {
   const u = new URL(href, location.href);
   return u.origin + u.pathname;
 };
-const whole = (path: string) => new URL(path, location.href).href;
 const asked = new Map<string, Promise<Document | null>>();
 
 /** The same page in the other language, asked for once, as soon as someone looks at the switch. */
@@ -24,7 +24,13 @@ const other = (url: string) => {
   const known = asked.get(url);
   if (known) return known;
   const page = fetch(url)
-    .then(async (r) => (r.ok ? new DOMParser().parseFromString(await r.text(), 'text/html') : null))
+    .then(async (r) => {
+      if (!r.ok) return null;
+      const page = new DOMParser().parseFromString(await r.text(), 'text/html');
+      if (page.documentElement.dataset['page'] !== root.dataset['page']) return null;
+      settle(page, url);
+      return page;
+    })
     .catch(() => null);
   asked.set(url, page);
   void page.then((d) => d ?? asked.delete(url));
@@ -87,11 +93,6 @@ export function language(): void {
             .find((e) => e.closest('main') && e.matches('section, article, li, p, h1, h2, img'))
         : undefined;
     const before = mark?.getBoundingClientRect().top ?? 0;
-    // Files are asked for by paths written for this address; from the next one they lead elsewhere.
-    // The icon too: the browser looks for it again after every change of address.
-    for (const i of $$<HTMLImageElement>('img')) if (!i.complete) i.setAttribute('src', i.src);
-    for (const s of $$<HTMLSourceElement>('source[srcset]')) s.srcset = whole(s.srcset);
-    for (const l of $$<HTMLLinkElement>('link[rel="icon"]')) l.setAttribute('href', l.href);
     if (push) history.pushState(null, '', url + location.hash);
     root.lang = page.documentElement.lang;
     root.dataset['root'] = page.documentElement.dataset['root'] ?? './';
@@ -108,15 +109,22 @@ export function language(): void {
     if (Math.abs(drift) > 1) scrollBy({ top: drift, behavior: 'instant' });
   };
 
+  let settled = false;
   const turn = async (url: string, push: boolean) => {
-    const page = await other(url);
-    if (!page || page.documentElement.dataset['page'] !== root.dataset['page']) {
-      location.href = url;
-      return;
-    }
-    if (still.matches) swap(page, url, push);
-    else await wipe(() => swap(page, url, push));
+    if (!settled) settle(document, location.href);
+    settled = true;
+    const asking = other(url);
+    // The sponge is in the hand at once; what it makes room for may still be on its way.
+    const put = async () => {
+      const page = await asking;
+      if (page) swap(page, url, push);
+      else location.href = url;
+      return page !== null;
+    };
+    if (still.matches) await put();
+    else await wipe(put);
   };
+  let doing: Promise<void> = Promise.resolve();
   const ahead = (a: HTMLAnchorElement) => {
     lay();
     void other(clean(a.href));
@@ -136,19 +144,24 @@ export function language(): void {
       }
       busy = true;
       pressed = e.timeStamp;
-      void turn(clean(a.href), true).finally(() => {
+      doing = turn(clean(a.href), true);
+      void doing.finally(() => {
         busy = false;
         if (again) a.click();
         again = false;
       });
     });
   }
-  addEventListener('popstate', () => {
+  // Back in the middle of a change waits for its turn: one sponge, one wall.
+  const back = () => {
     const lang = /\/ru\//.test(location.pathname) ? 'ru' : 'en';
-    if (lang !== root.lang) void turn(clean(location.href), false);
+    if (lang !== root.lang) return turn(clean(location.href), false);
+  };
+  addEventListener('popstate', () => {
+    doing = doing.then(back, back);
   });
   const first = $<HTMLAnchorElement>('.lang') ?? links[0];
   const idle = () => first && root.dataset['leaving'] === undefined && ahead(first);
   // The other page weighs a few kilobytes; it is fetched when nothing else is going on.
-  setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(idle) : idle()), 4500);
+  setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(idle) : idle()), 2600);
 }

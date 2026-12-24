@@ -1,11 +1,23 @@
 import { Color, type PerspectiveCamera, Vector3 } from 'three';
 import type { Sound } from '../audio/sound';
-import { breath } from './breath';
+import { again, breath } from './breath';
 import { isBack, onTop, suggested } from '../state/calendar';
-import { GLAZES } from '../state/forms';
+import { formOf, GLAZES } from '../state/forms';
 import { firing, keep, luck, onPiece, piece, tell } from '../state/piece';
 import { daysAt } from '../state/week';
-import { type Clay, clone, lump, mix as mixClay, pull, rowAt, ROWS, settle, wallOut } from './clay';
+import {
+  type Clay,
+  clone,
+  lump,
+  mix as mixClay,
+  pull,
+  rowAt,
+  ROWS,
+  settle,
+  sizes,
+  throwForm,
+  wallOut,
+} from './clay';
 import { Digits } from './digits';
 import { behind, fit, Kiln, placeAt } from './kiln';
 import { workshopLight } from './light';
@@ -39,10 +51,10 @@ const near = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 /** Seconds for the air to boil once over the frame when the page goes somewhere far. */
 const LEAP = 0.72;
 /**
- * The first throw, in seconds. The page opens with a finished pot on the wheel, and nothing is finished
- * until it is fired: it is slapped down into a lump, runs off centre, and is drawn up again.
+ * The first throw, in seconds. The page opens with a lump of clay on the wheel, the canvas takes over
+ * at the same lump: it runs off centre, is coned up and pressed true, and is drawn up into a pot.
  */
-const THROW = { fall: 0.4, centred: 1.12, whole: 2.4 };
+const THROW = { centred: 0.9, whole: 2.2 };
 
 interface Frame {
   p: Vector3;
@@ -98,7 +110,7 @@ export class Journey {
   /** A hand on the clay before it is a pot: it rises faster, and then belongs to that hand. */
   private hurry = 1;
   private early: { x: number; y: number } | null = null;
-  private hit = false;
+  private wrung = false;
   /** 1 while the camera is down at the wheel, 0 at the first composed frame. */
   private close = 0;
   private opened: () => void = () => undefined;
@@ -129,10 +141,10 @@ export class Journey {
   private lastFrame = 0;
   private slow = 0;
   private calm = 0;
-  /** Share of the pixels each scene can afford while something moves, learnt on this very machine. */
-  private readonly share = [1, 1, 0.9, 0.74, 0.7, 0.72, 0.72, 0.74];
+  /** Share of the pixel budget each scene can afford while something moves, learnt on this very machine. */
+  private readonly share: number[];
   /** The same for hot air over a page that stands still. */
-  private resting = 0.88;
+  private resting = 1;
   /** The beat of the display, ms. */
   private beat = 16.7;
   private width = 1;
@@ -171,9 +183,10 @@ export class Journey {
       intro: number;
       sound: Sound;
       onReady: (j: Journey) => void;
+      /** Resolves when somebody is on the way down, or has been here for a while. */
+      wanted: Promise<unknown>;
     },
   ): Promise<Journey> {
-    const download = fetch(`${o.models}kiln.bin`).then((r) => r.arrayBuffer());
     // Three steps with a breath between them: a finger on the page is never kept waiting for all of it.
     const stage = new Stage(canvas, o.small);
     await breath();
@@ -186,12 +199,23 @@ export class Journey {
     j.stageRoom(1.84, true);
     j.stage.rehearse(j.tableView);
     await breath();
-    // The wheel can turn while the kiln is still on its way; it is unpacked once the throw is over.
+    // The first screen needs no kiln: it is sent for once the throw is over and somebody comes closer.
     j.built = true;
     j.wake();
     o.onReady(j);
     await j.thrown;
-    await j.kiln.load(download);
+    await o.wanted;
+    const download = again(async () => {
+      const r = await fetch(`${o.models}kiln.bin`);
+      if (!r.ok) throw new Error(`kiln.bin: ${r.status}`);
+      return r.arrayBuffer();
+    });
+    // Unpacking would be felt under the fingers of somebody who is just pulling the clay.
+    const calm = async () => {
+      while (j.holding) await breath();
+    };
+    await j.kiln.load(download, calm);
+    await calm();
     j.kiln.seat(firing(), j.place);
     await breath();
     for (const t of j.kiln.pictures) {
@@ -222,6 +246,9 @@ export class Journey {
   ) {
     this.phone = o.phone;
     this.quiet = o.quiet;
+    this.share = o.small
+      ? [1, 1, 1, 0.88, 0.85, 0.86, 0.86, 0.88]
+      : [1, 1, 0.9, 0.78, 0.74, 0.76, 0.76, 0.78];
     this.room = new Room(env, o.small);
     this.kiln = new Kiln(env, o.small);
     const geometry = potGeometry(o.small);
@@ -238,11 +265,13 @@ export class Journey {
     this.shown = clone(piece.clay);
     if (o.intro && !o.quiet) {
       this.start = lump(piece.clay);
+      this.shown = clone(this.start);
       this.intro = 0;
       this.hurry = o.intro;
       this.fresh = true;
-      this.speed = 7;
     } else this.opened();
+    // The wheel in the picture is already turning.
+    if (!o.quiet) this.speed = 7;
     this.reshape();
     const view = (scene: View['scene'], camera: PerspectiveCamera): View => ({
       scene,
@@ -520,6 +549,19 @@ export class Journey {
     }
     return best;
   }
+  /** The place somebody is looking at, or -1. */
+  get pointed(): number {
+    return this.hoverPlace;
+  }
+  /** Over what stands on a place of the shelf, or over the bare place, on screen. */
+  spotTip(id: number): { x: number; y: number } {
+    const g = firing().load[id];
+    const s = g ? sizes(throwForm(formOf(g.kind))) : null;
+    const v = placeAt(id);
+    v.y += s ? s.height * fit(s.belly / 2, s.height) : 0.012;
+    v.project(this.kiln.camera);
+    return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
+  }
   point(id: number): void {
     if (id === this.hoverPlace || !this.ready) return;
     this.hoverPlace = id;
@@ -572,8 +614,6 @@ export class Journey {
     this.raf = requestAnimationFrame(this.frame);
   }
   onFrame: (() => void) | null = null;
-  /** The lump has met the wheel. */
-  onHit: (() => void) | null = null;
 
   private readonly frame = (now: number): void => {
     this.raf = 0;
@@ -586,7 +626,9 @@ export class Journey {
     // The last frame before the clock stops is the one people look at longest: it is always sharp.
     // Hot air keeps the clock running over a page that stands still, and there people look too.
     const rests = this.along === this.goal && this.leap === 0 && !this.hand && this.intro >= 1;
-    const spare = this.share[Math.round(this.walk.at)] ?? 1;
+    // The budget is for big screens: a small window is always drawn in full.
+    const { slack } = this.stage;
+    const spare = Math.min(1, (this.share[Math.round(this.walk.at)] ?? 1) * slack);
     const goal = !more ? 1 : rests ? Math.max(this.resting, spare) : spare;
     const gone = goal - this.stage.quality;
     const sharpening = Math.abs(gone) > 0.004 && this.leap === 0;
@@ -622,9 +664,11 @@ export class Journey {
       // What was learnt in one scene holds for its neighbours: they are the same room.
       const i = Math.round(this.walk.at);
       const kiln = i > 2;
-      const to = (this.share[i] ?? 1) * 0.8;
+      const { slack } = this.stage;
+      const to = (Math.min(1, (this.share[i] ?? 1) * slack) * 0.8) / slack;
       this.share.forEach((s, k) => {
-        if (k > 2 === kiln) this.share[k] = Math.max(0.42, k === i ? to : Math.min(s, to * 1.12));
+        if (k > 2 === kiln)
+          this.share[k] = Math.max(0.42 / slack, k === i ? to : Math.min(s, to * 1.12));
       });
     }
   }
@@ -651,8 +695,24 @@ export class Journey {
     this.wake();
   }
 
+  /**
+   * Whether what stands between the lens and the visitor's piece is out of the way. It goes and comes by
+   * the clock: left to the scroll it would stay half there, like a shadow, wherever somebody stops.
+   */
+  private get inTheWay(): boolean {
+    const { at } = this.walk;
+    return !(at < 2.7 || (at > 3.72 && at < 4.79) || (at > 5.08 && at < 5.5) || at > 6.37);
+  }
+  private cleared = 0;
+
   private step(dt: number): boolean {
     let busy = false;
+    const clear = this.inTheWay ? 0 : 1;
+    if (this.cleared !== clear) {
+      const by = this.quiet || this.leap > 0 ? 1 : dt / 0.32;
+      this.cleared = clamp(this.cleared + clamp(clear - this.cleared, -by, by));
+      busy = true;
+    }
     if (this.along !== this.goal) {
       this.along += (this.goal - this.along) * near(dt, 0.075);
       if (Math.abs(this.goal - this.along) < 0.0008) this.along = this.goal;
@@ -692,20 +752,16 @@ export class Journey {
         this.intro = Math.min(1, this.intro + dt / (this.fresh ? THROW.whole / this.hurry : 1.1));
         const t = this.intro * THROW.whole;
         if (this.fresh) {
-          this.close =
-            t < THROW.fall ? (t / THROW.fall) ** 3 : 1 - ease(THROW.fall, THROW.whole, t);
-          if (!this.hit && t >= THROW.fall) {
-            this.hit = true;
+          // The lens leans in to the hands and steps back as the wall comes up.
+          this.close = 0.6 * ease(0, 0.8, t) * (1 - ease(0.95, THROW.whole, t));
+          if (!this.wrung && t >= 0.22) {
+            // Pressed for the first time, the lump throws its water off.
+            this.wrung = true;
             this.room.drops.burst(this.start?.r[0] ?? 0.04);
-            this.onHit?.();
           }
         }
         const from = this.fresh ? THROW.centred / THROW.whole : 0.14;
-        if (this.fresh && t < THROW.fall && this.start) {
-          // The hand gathers speed: for the first tenth of a second nothing seems to happen.
-          mixClay(piece.clay, this.start, (t / THROW.fall) ** 3, this.shown);
-        } else if (this.start)
-          mixClay(this.start, piece.clay, ease(from, 1, this.intro), this.shown);
+        if (this.start) mixClay(this.start, piece.clay, ease(from, 1, this.intro), this.shown);
         if (this.intro >= 1) {
           this.fresh = false;
           this.opened();
@@ -912,7 +968,7 @@ export class Journey {
         (1 - 0.27 * lean),
       0.17 + 0.13 * lean,
       0,
-      ph ? 0 : strip ? lerp(-0.19, 0, lean) : 0.02,
+      ph ? 0 : strip ? lerp(-0.19, 0, lean) : this.width < 1150 ? -0.05 : 0.02,
       ph ? between.y : -0.2,
     );
     if (at > 2) return this.blend(table, this.kept(false, 0), ease(0, 0.28, at - 2));
@@ -921,7 +977,7 @@ export class Journey {
         ? this.blend(form, table, ease(0, 0.9, at - 1))
         : this.blend(hero, form, ease(0, 1, at));
     if (this.close <= 0) return shot;
-    // Down at the wheel, an arm's length from where the lump lands.
+    // Down at the wheel, an arm's length from the lump.
     const low = this.look(
       [0, 0.03, 0],
       (ph ? 0.165 / Math.max(aspect, 0.4) : 0.25) / (2 * TAN),
@@ -930,10 +986,7 @@ export class Journey {
       hero.sx,
       ph ? -0.2 : hero.sy,
     );
-    const f = this.blend(shot, low, this.close);
-    const since = this.intro * THROW.whole - THROW.fall;
-    if (this.fresh && since > 0) f.p.y -= 0.011 * Math.exp(-since * 9) * Math.sin(since * 26);
-    return f;
+    return this.blend(shot, low, this.close);
   }
   private readonly free = {
     hero: { share: 0.4, y: -0.33 },
@@ -1243,7 +1296,7 @@ export class Journey {
     return !same;
   }
 
-  /** The lump gives under the hand, runs off centre like every lump does, is coned up and pressed true. */
+  /** The lump runs off centre like every lump does, is coned up between the hands and pressed true. */
   private land(p: Pot): void {
     if (!this.fresh) {
       p.root.position.set(0, 0, 0);
@@ -1252,13 +1305,11 @@ export class Journey {
       return;
     }
     const t = this.intro * THROW.whole;
-    const since = Math.max(0, t - THROW.fall);
-    const flat = since > 0 ? 0.34 * Math.exp(-since * 11) : 0.34 * (t / THROW.fall) ** 6;
-    const cone = 0.2 * ease(0.62, 0.86, t) * (1 - ease(0.86, 1.12, t));
-    const off = since > 0 ? 0.0095 * (1 - ease(0.45, THROW.centred, t)) : 0;
+    const cone = 0.24 * ease(0.12, 0.48, t) * (1 - ease(0.52, THROW.centred, t));
+    const off = 0.0085 * ease(0, 0.16, t) * (1 - ease(0.3, THROW.centred, t));
     p.root.position.set(Math.cos(this.turn) * off, 0, -Math.sin(this.turn) * off);
     p.root.rotation.set(-Math.sin(this.turn) * off * 7, 0, -Math.cos(this.turn) * off * 7);
-    p.root.scale.set(1 + (flat - cone) * 0.55, 1 - flat + cone, 1 + (flat - cone) * 0.55);
+    p.root.scale.set(1 - cone * 0.55, 1 + cone, 1 - cone * 0.55);
   }
 
   private stageKiln(at: number, heat: number): void {
@@ -1319,15 +1370,7 @@ export class Journey {
     this.kiln.showTiles(at < 4 ? 1 - ease(3.3, 3.6, at) : 0);
     this.kiln.clear(
       this.place,
-      at < 3
-        ? 1 - ease(2.5, 2.9, at)
-        : at < 4.5
-          ? ease(3.58, 3.85, at)
-          : at < 5
-            ? 1 - ease(4.72, 4.86, at)
-            : at < 6
-              ? ease(5.02, 5.14, at) * (1 - ease(5.44, 5.56, at))
-              : ease(6.3, 6.44, at),
+      ease(0, 1, this.cleared),
       // Beside the big number nothing may stand; in the open kiln the prop belongs to the picture.
       at < 5 || isBack(this.place) ? 1 : 0,
     );

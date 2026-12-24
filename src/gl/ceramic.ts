@@ -145,6 +145,8 @@ vec3 furnace(vec3 r){
   vec2 p = wall > .5 ? r.xy / max(a.z, .05) : r.zy / max(a.x, .05);
   float course = p.y * 3.6, side = p.x * 1.7 + step(1., mod(floor(course), 2.)) * .5;
   float joint = max(smoothstep(.43, .47, abs(fract(course) - .5)), smoothstep(.45, .475, abs(fract(side) - .5)));
+  /* where a pixel holds more than a brick there are no joints, only their average */
+  joint = mix(joint, .12, smoothstep(.10, .45, length(vec2(dFdx(p.y), dFdy(p.y))) * 3.6 + length(vec2(dFdx(p.x), dFdy(p.x))) * 1.7));
   /* the door is behind the lens, and its brick loses heat to the workshop */
   float door = smoothstep(.30, .62, r.z);
   vec3 c = heat(uHeat - 60. - 210. * door) * (1. - .42 * joint);
@@ -497,7 +499,9 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           totalEmissiveRadiance += uFloor * clear_ * (s.colour * .55 * smoothstep(.25, -.85, up_.y) + s.coat * (.04 + .5 * rim_) * smoothstep(.0, -.45, back_.y));
           totalEmissiveRadiance += s.colour * burners(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, up_) * .062 * (.35 + .65 * outside);
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
-          float cooler = (1. - outside) * 42. + sk.y * 30. - lip * 40. + (blotch - .5) * 40. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
+          /* seen along its skin fired clay gives off less light: every pot in the glow has a drawn edge */
+          float graze_ = 1. - abs(dot(normal, normalize(vViewPosition))), edge_ = 1. - .5 * graze_ * graze_ * graze_ * graze_;
+          float cooler = (1. - outside) * 42. + sk.y * 58. - lip * 46. + (blotch - .5) * 40. + (grain - .5) * 26. - up_.y * 34. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
           /* molten glaze is glass on the move: it creeps down the wall in strings and waits in every ring */
           if (uGlazed > .5 && uHeat > 1000. && uRaw > .001) {
             /* dust melts in islands, and the islands run together */
@@ -522,7 +526,7 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
             /* a bead is thick and a little behind the wall in heat; its edge is where the light bends away */
             cooler -= glassy_ * (r0 * 26. + min(1., length(vec2(rx * 3.2, ry * 2.6))) * 62.);
           }
-          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .07 * outside * (dragged - .5)) * (1. - veil_) + glint_;
+          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .17 * outside * (dragged - .5)) * edge_ * (1. - veil_) + glint_;
         }`,
       )
       .replace(
