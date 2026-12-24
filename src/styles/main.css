@@ -962,6 +962,10 @@ html[data-page='home'] main {
 html:not(.gl) main {
   isolation: isolate;
 }
+/* A still cannot be pulled. */
+html:not(.gl) .form :is(.lead, .reset) {
+  display: none;
+}
 .copy {
   transition: clip-path 0.42s var(--heat);
   opacity: 1;
