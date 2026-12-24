@@ -75,6 +75,10 @@ const WARE: Record<Exclude<PageName, 'lost'>, string> = {
   order: ware(`<path class="spot" d="M14 58v-3h52v3z"/><g class="mine-too">${pot('bowl')}</g>`),
 };
 
+/** A pot that rings, or one that has been hushed. */
+const EAR =
+  '<svg viewBox="0 0 28 24" aria-hidden="true"><path d="M9.5 6.5h9M11 6.8c-4.4 3-4 10.2-.6 13.2h7.2c3.4-3 3.8-10.2-.6-13.2"/><path class="wave" d="M4.6 9c-1.2 2.8-1.2 6.2 0 9"/><path class="wave" d="M23.4 9c1.2 2.8 1.2 6.2 0 9"/><path class="hush" d="M4.5 21.500l19-18"/></svg>';
+
 export function header(c: Ctx): string {
   const { t } = c;
   const other =
@@ -85,6 +89,7 @@ export function header(c: Ctx): string {
   return `<header class="top"><a class="skip" href="${link(c, 'order')}">${t.nav.skip}</a><a class="tag brand" href="${link(c, 'home')}"${here('home')}>${t.brand}</a>${c.page === 'home' ? '<span class="tag now" aria-hidden="true">20°</span>' : ''}
 <a class="tag lang" data-lang href="${other}" hreflang="${t.other.lang}" lang="${t.other.lang}" aria-label="${t.other.short}, ${t.other.label}">${t.other.short}</a>
 ${c.page === 'order' ? '' : `<a class="tag go" href="${link(c, 'order')}">${t.nav.order}</a>`}
+<button class="tag sound hear" type="button" aria-pressed="false" aria-label="${t.nav.sound}">${EAR}</button>
 <button class="spy" data-menu type="button" aria-expanded="false" aria-controls="menu" aria-label="${t.nav.menu}"><i aria-hidden="true">${t.nav.brick}</i></button></header>
 <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="${t.nav.pages}" hidden><div class="door"><div class="eye"><div class="hole">${HOT}<nav aria-label="${t.nav.pages}">
 ${(['home', 'forms', 'glazes', 'kiln', 'unloaded', 'order'] as const).map((p) => `<a class="to-${p}" href="${link(c, p)}"${here(p)}>${WARE[p]}<span>${t.nav[p]}</span></a>`).join('')}</nav>

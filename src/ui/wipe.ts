@@ -1,6 +1,7 @@
 import sponge from '../assets/sponge.webp';
 import needle from '../assets/needle.webp';
 import { $, $$ } from './copy';
+import { sound } from './sound';
 
 const BLOCKS =
   'h1, h2, h3, p, li, dt, dd, legend, label, summary, figcaption, th, td, blockquote, .tag, .glazed, .line, .shelf-row';
@@ -99,6 +100,7 @@ export async function wipe(change: () => void): Promise<void> {
   const middle = y0 + half;
   const size = Math.min(Math.max(half * 0.95, 150), innerWidth * 0.62, 420);
 
+  sound.sponge();
   const layer = document.createElement('div');
   layer.className = 'wiping';
   layer.setAttribute('aria-hidden', 'true');
@@ -215,6 +217,7 @@ export async function wipe(change: () => void): Promise<void> {
 async function flare(menu: HTMLElement, change: () => void): Promise<void> {
   const glare = $('.glare', menu);
   if (!glare) return change();
+  sound.gust();
   const up = glare.animate([{ opacity: 0 }, { opacity: 1 }], {
     duration: 220,
     easing: 'ease-in',

@@ -5,6 +5,7 @@ import { $$, root } from './ui/copy';
 import { facts } from './ui/facts';
 import { language } from './ui/language';
 import { menu } from './ui/menu';
+import { sound } from './ui/sound';
 
 menu();
 language();
@@ -15,6 +16,9 @@ if (page === 'home') {
   if (staying) void import('./ui/firing').then((m) => m.firingPage());
 } else {
   facts();
+  // The page about the kiln is warm, the opened kiln is still ringing, the rest is a workshop.
+  if (page === 'kiln') sound.settle({ heat: 1100, gas: 0.5 });
+  else sound.settle(page === 'unloaded' ? { ringing: 0.3 } : {});
   if (page === 'order') void import('./ui/order').then((m) => m.orderPage());
 }
 for (const b of $$<HTMLElement>('[data-use-kind]'))

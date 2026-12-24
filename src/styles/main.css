@@ -47,6 +47,9 @@ html[data-glaze='ash'] {
 html[data-glaze='shino'] {
   --glaze: #e9dfcf;
   --glaze-ink: #181412;
+  /* Under a pale glaze the same warmth is paler too, and dark letters stay dark on it. */
+  --thumb: #ffb35c;
+  --thumb-rim: #f59a4a80;
 }
 html[data-glaze='iron'] {
   --glaze: #5d1c10;
@@ -58,6 +61,8 @@ html[data-glaze='iron'] {
   box-sizing: border-box;
 }
 html {
+  /* The menu stops the page from scrolling; the page keeps its width. */
+  scrollbar-gutter: stable;
   background: var(--celadon);
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
@@ -259,6 +264,27 @@ img {
 .glazed:focus-visible .run {
   transform: none;
 }
+/* Held down, the tile takes the warmth of the thumb and begins to glow under it. */
+.glazed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    130px 84px at var(--at, 50% 50%),
+    var(--thumb, #d4520d) 0,
+    var(--thumb-rim, #a5330880) 52%,
+    transparent
+  );
+  mask: url('../assets/coat-on.webp') 0 0 / 100% 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+.glazed:active:not([disabled])::after {
+  opacity: 0.85;
+  transition: opacity 1.1s 0.12s cubic-bezier(0.3, 0, 0.6, 1);
+}
 /* The thumb goes into wet glaze: at once, and it comes back slowly. */
 .glazed:active {
   transform: translateY(2px) scale(0.988);
@@ -355,8 +381,13 @@ form .glazed {
 .sheet > .line {
   align-self: flex-start;
 }
+/* Pressed harder, the needle goes deeper. */
 .line:active {
-  opacity: 0.7;
+  background-size:
+    100% 4px,
+    100% 2px;
+  transform: translateY(1px);
+  transition-duration: 0.09s;
 }
 
 /* ---- shelf cards along the top ---- */
@@ -399,7 +430,53 @@ form .glazed {
 .go {
   font-weight: 900;
 }
-a.tag {
+.hear {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
+}
+.hear svg {
+  width: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.hear path {
+  stroke-dasharray: 30;
+  transition: stroke-dashoffset 0.35s var(--heat);
+}
+.hear .wave,
+.hear[aria-pressed='true'] .hush {
+  stroke-dashoffset: 30;
+}
+.hear[aria-pressed='true'] .wave {
+  stroke-dashoffset: 0;
+}
+.hear[aria-pressed='true'] svg {
+  animation: rung 0.7s cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+/* A pot that has just been struck. */
+@keyframes rung {
+  12% {
+    transform: rotate(-7deg);
+  }
+  30% {
+    transform: rotate(5deg);
+  }
+  52% {
+    transform: rotate(-3deg);
+  }
+  74% {
+    transform: rotate(1.5deg);
+  }
+}
+.hear:active svg {
+  transform: translateY(2px);
+}
+.tag:is(a, button) {
   transition:
     background-color 0.25s,
     transform 0.3s var(--heat);
@@ -407,7 +484,7 @@ a.tag {
 .tag:hover {
   background: #3a2a20;
 }
-a.tag:active {
+.tag:is(a, button):active {
   transform: translateY(2px);
   transition-duration: 0.08s;
 }
@@ -446,6 +523,14 @@ a.tag:active {
 .spy:hover i,
 .spy:focus-visible i {
   transform: translate(9px, 3px) rotate(2.5deg);
+}
+/* A thumb pushes the brick in, and the seam round it flares. */
+.spy:active i {
+  transform: scale(0.94);
+  transition-duration: 0.09s;
+}
+.spy:active::before {
+  filter: brightness(1.35);
 }
 
 .menu {
@@ -674,6 +759,64 @@ a.tag:active {
 }
 .menu .plug:focus-visible {
   outline-color: var(--straw);
+}
+
+/* ---- from page to page: the same front of heat that changes the scenes ---- */
+@property --front {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: -20%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  .top {
+    view-transition-name: top;
+  }
+  /* Behind the kiln door the cards stay behind it. */
+  html:has(.menu:not([hidden])) .top {
+    view-transition-name: none;
+  }
+  ::view-transition,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: climb 0.62s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+  }
+  ::view-transition {
+    background: linear-gradient(
+        to top,
+        #b8310600 calc(var(--front) - 17%),
+        #c23c08 calc(var(--front) - 8%),
+        #ffd58a var(--front),
+        #d4500e calc(var(--front) + 7%),
+        #a22a0600 calc(var(--front) + 16%)
+      )
+      var(--pale);
+  }
+  ::view-transition-old(root) {
+    mix-blend-mode: normal;
+    mask: linear-gradient(to top, transparent var(--front), #000 calc(var(--front) + 15%));
+  }
+  ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    mask: linear-gradient(
+      to top,
+      #000 calc(var(--front) - 17%),
+      transparent calc(var(--front) - 2%)
+    );
+  }
+  ::view-transition-group(top) {
+    animation-duration: 0.4s;
+  }
+}
+@keyframes climb {
+  from {
+    --front: -16%;
+  }
+  to {
+    --front: 118%;
+  }
 }
 
 /* ---- the other language: a sponge, a smear and a needle ---- */
@@ -1361,7 +1504,7 @@ dt {
 }
 .final [data-days] {
   display: block;
-  font-size: clamp(90px, min(19vw, (100svh - var(--foot, 0px)) * 0.36), 330px);
+  font-size: clamp(90px, min(19vw, (100svh - var(--foot, 0px)) * 0.27), 330px);
   line-height: 0.8;
   letter-spacing: -0.05em;
   margin-bottom: 0.1em;
@@ -1461,6 +1604,8 @@ dt {
 .foot .glazed {
   --glaze: #e9dfcf;
   --glaze-ink: #181412;
+  --thumb: #ffb35c;
+  --thumb-rim: #f59a4a80;
   margin-top: 1em;
 }
 /* Under the last scene it is a colophon, one line high, so that the pot and the button stay in view. */
@@ -1478,11 +1623,17 @@ dt {
   flex-wrap: wrap;
   gap: 4px 24px;
 }
-.slim > div:nth-child(3),
 .slim ol {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.5em;
+}
+.slim > div:nth-child(2) > p:first-child {
+  max-width: 27em;
+}
+.final .more {
+  gap: 0 22px;
+  font-size: 0.95em;
 }
 .slim li:not(:last-child)::after {
   content: ',';
@@ -1885,6 +2036,23 @@ html:not(.gl) .preview .still {
   }
   .top .go {
     display: none;
+  }
+  .top .tag {
+    padding-inline: 11px;
+  }
+  .top .brand {
+    font-size: 1.06em;
+  }
+  .top .now {
+    min-width: 3.7em;
+    padding-inline: 4px;
+  }
+  .top .hear {
+    width: 44px;
+    padding: 0;
+  }
+  .spy {
+    width: 80px;
   }
   .tag {
     padding-inline: 11px;

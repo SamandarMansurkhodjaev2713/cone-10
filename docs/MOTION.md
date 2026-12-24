@@ -20,6 +20,8 @@
 | A look ahead          | heat up in 0.2 s, down in 1.4 s, swapped at its brightest                                            | Nobody sees glaze change under the glow                |
 | Cones                 | 9: 1222–1262°, 10: 1256–1306°, 11: starts at 1280°                                                   | They fall past one another and never get up            |
 | Air                   | climbs at 0.9 frame heights per second, refracts up to 4 % at the front, steam in it when clay dries | Hot air rises, so scenes always change from the bottom |
+| Far away              | the air boils once over the frame, 0.72 s, from the bottom                                           | Nobody is flown through scenes they did not ask for    |
+| Page to page          | the same front with an ember in it, 0.62 s                                                           | One kiln, one heat                                     |
 | Button                | drips run in 1.15 and 1.5 s, the tile gives under a thumb in 0.09 s                                  | Viscous going down                                     |
 | A brick of the door   | eased out 15 cm with a wriggle, turned, carried to the pile                                          | Two hands, 4 kg, no mortar worth the name              |
 | The wall              | one brick alone, then up to a score on the way at once; 1.8 screens                                  | Slow to begin, quicker as the gap grows                |
@@ -31,15 +33,25 @@ One thought: a lump of clay is slapped on the wheel, runs off centre, is pressed
 
 ## The button
 
-A tile of bare clay under a coat of glaze, in the glaze the visitor has chosen. Rest: one bead has got past the edge. Pointed at or reached by keyboard: two rows of drips run down at different speeds and the iron comes through at the edges. Pressed: the tile sinks 2 px at once and the drips are drawn back. Sending: the tile is fired, the glow crosses it from left to right in 1.3 s and the drips glow with it. Done: the glow dies in 0.6 s and the words change. Wrong answer: the glaze crazes, and heals when a field is corrected. Not available: bare clay, not glazed yet.
+A tile of bare clay under a coat of glaze, in the glaze the visitor has chosen. Rest: one bead has got past the edge. Pointed at or reached by keyboard: two rows of drips run down at different speeds and the iron comes through at the edges. Pressed: the tile sinks 2 px at once, the drips are drawn back and it knocks like a tile put down. Held: it takes the warmth of the thumb, and an ember spreads from the point that is touched. Sending: the tile is fired, the glow crosses it from left to right in 1.3 s and the drips glow with it. Done: the glow dies in 0.6 s and the words change. Wrong answer: the glaze crazes, and heals when a field is corrected. Not available: bare clay, not glazed yet.
 
 ## The menu
 
-The button is a loose brick with fire in its seam. Pressing it walks us up to the kiln door, evenly in log scale the way walking does; the brick is drawn out, turned and let go; eyes get used to the fire, and the pages are pots on the shelves. 0.72 s in, 0.45 s out. One set of animations plays in both directions, so turning back halfway starts from where it is. Each pot answers in its own way: cones slump, the vase is pulled taller, glaze runs, the kiln door opens, the jug is lifted out, the empty place fills. While the door covers the screen nothing behind it is drawn.
+The button is a loose brick with fire in its seam. Pressing it walks us up to the kiln door, evenly in log scale the way walking does; the brick is drawn out, turned and let go; eyes get used to the fire, and the pages are pots on the shelves. 0.72 s in, 0.45 s out. One set of animations plays in both directions, so turning back halfway starts from where it is. Each pot answers in its own way: cones slump, the vase is pulled taller, glaze runs, the kiln door opens, the jug is lifted out, the empty place fills. While the door covers the screen nothing behind it is drawn. Escape, the brick, a press beside the hole and a thumb pulled down all put the brick back, and the focus returns to the button.
 
 ## The other language
 
 A sponge wipes the words off in two strokes, from below upwards, and leaves a wet smear; a needle scores the new ones from left to right, the headline first. When the words stand on the right the sponge leaves over the top of the screen. The headline is the last to go and the first to come back. 0.33 s and 0.47 s. The page is not reloaded: the other page is fetched ahead, its words are laid into this one, and the scene, the scroll, the form and the focus stay. Inside the menu, where a wet sponge would be absurd, the fire flares and the shelves have other names.
+
+## Far away
+
+A link to a scene more than a screen and a half off does not scroll there. The words burn off where they stand, hot air climbs over the last picture, and behind the front it is already the other scene; the thermometer runs through the degrees in between. The page itself moves once, unseen, under the air. The same happens to somebody who flings the page through half the firing. A hand on the page before the air has closed calls the trip off. Next door is close enough to walk: that is an ordinary smooth scroll. Going back, reloading and turning the phone keep the place; an address with a place in it is obeyed on the first visit only.
+
+From page to page the same front crosses the whole window with an ember in its seam, and the cards along the top stay where they are. Browsers without view transitions simply open the page.
+
+## Sound
+
+Silent until the pot in the header is pressed; the choice is remembered. Nothing is a recording. One layer is the place and follows the page: the wheel says every turn, because its splash pan is a little out of true; wet clay flutters under a finger; the burners flutter at 60° and are one breath at the cones, and stop when the gas is shut; the opened kiln pings, thick and fast at first, then here and there. The other layer answers a hand: a tile for the button, a brick that grates out and goes home for the menu, two wet strokes and a needle for the language, a whole pot that rings for a reserved place, a cracked one that does not for a form with something missing. No two strokes have the same pitch. Everything meets in one limiter nine decibels under full scale. Leaving the tab fades it out in a fifth of a second. `scripts/sound.mjs` renders all of it to files and prints how loud each is.
 
 ## Smoothing
 

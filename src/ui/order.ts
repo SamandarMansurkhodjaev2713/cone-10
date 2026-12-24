@@ -1,3 +1,4 @@
+import { sound } from './sound';
 import { nearest, freeIn, dateOf, PLACES, shelfOf } from '../state/calendar';
 import { isGlaze, isKind } from '../state/forms';
 import {
@@ -121,6 +122,7 @@ export function orderPage(): void {
     const wrong = $<HTMLElement>('[aria-invalid="true"]', form);
     if (wrong) {
       glazeState('crazed');
+      sound.dull();
       wrong.focus();
       return;
     }
@@ -166,6 +168,7 @@ export function orderPage(): void {
       const two = nearest(f, mine);
       setPlace(null);
       glazeState('crazed');
+      sound.dull();
       say(place, () => t.order.errTaken);
       near.replaceChildren(
         ...two.map((id) =>
@@ -186,6 +189,7 @@ export function orderPage(): void {
     }
     // The tile is out of the kiln: a moment to see it before the page changes.
     glazeState('done');
+    sound.whole();
     put('form.order button[type="submit"] span', t.order.yours);
     setTimeout(
       () => {

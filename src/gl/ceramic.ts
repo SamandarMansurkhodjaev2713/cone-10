@@ -203,6 +203,8 @@ s.colour = mix(s.colour, wetClay * .74, skirt); s.coat = max(s.coat, skirt); s.c
 
 float foot = .0055 + .0035 * vnoise(vec3(vAround * 9., SEED, 1.)) + .002 * vnoise(vec3(vAround * 31., SEED, 5.));
 float glazeOn = uGlazed;
+/* Metres above the line where the glaze stops, and how much of it there is to stop. */
+float brim_ = 1., slab_ = 0.;
 if (glazeOn > .001 && uLit > .5) {
   /* tongues of glaze: columns that run faster than their neighbours */
   float way = vAround * 6.2832 + (vnoise(vec3(vObj.y * 34., vAround * 7., SEED + 2.)) - .5) * .22;
@@ -223,6 +225,7 @@ if (glazeOn > .001 && uLit > .5) {
   float front = mix(vTop + .012, -.01, glazeOn) - tongue * .018 * (1. - glazeOn);
   float cover = smoothstep(line_ - .0004, line_ + .0007, level) * (outside > .5 ? smoothstep(front - .0006, front + .0009, vObj.y) : 1.);
   s.colour = mix(s.colour, s.colour * vec3(1.42, .92, .66), exp(-max(0., line_ - level) / .0022) * step(level, line_) * outside * smoothstep(1., 2., uFired) * .8);
+  brim_ = outside > .5 ? level - line_ : 1.; slab_ = glazeOn * mix(1., .35, uRaw);
   float roll = exp(-max(0., level - line_) / .0042) * outside;
   float t = .52 + sk.y * .62 - lip * .50 + (sk.w - .45) * .42 + roll * (.30 + .5 * tongue) + (tongue - .4) * (.18 + RUN * .5) * (1. - lip) + (grain - .5) * .10;
   t = clamp(t, .02, 1.6);
@@ -302,6 +305,13 @@ if (glazeOn > .001 && uLit > .5) {
   s.rough = mix(s.rough, gr, cover); s.coat = mix(s.coat, gc, cover); s.coatRough = mix(s.coatRough, .035 + .06 * (1. - gc), cover);
   s.thick = t * cover;
 }
+if (uLit > .5) {
+  /* under the thick edge of the glaze the clay lies in its shadow */
+  s.colour *= 1. - .42 * slab_ * outside * step(brim_, 0.) * exp(brim_ / .0007);
+  /* what the shelf was painted with comes away with the pot: white grains bitten into the foot ring */
+  float wash = smoothstep(1., 2., uFired) * smoothstep(.0030, .0006, abs(vObj.y) + (vnoise(vObj * 900.) - .5) * .0036) * smoothstep(.40, .62, vnoise(vObj * 260. + 3.));
+  s.colour = mix(s.colour, vec3(.60, .575, .52), wash * .75 * (1. - smoothstep(.6, 1.6, mm)));
+}
 diffuseColor.rgb = s.colour * (uLit > .5 ? uLit : 1.);
 `;
 
@@ -322,6 +332,8 @@ const NORMAL = /* glsl */ `
     float ring_ = length(th * vec2(1.25, 1.) + vec2(.0, .0035) + .0004 * sin(th.yx * 900.));
     along += in_ * (cos(ring_ * 11500.) * .22 * (1. - smoothstep(.14, .24, mm)) * sign(th.y + .0035) - th.y * 26.);
   }
+  /* the glaze ends in a rounded edge half a millimetre high, and the light catches it */
+  { float q = (brim_ - .00035) / .00045; along += slab_ * .55 * exp(-q * q) * smoothstep(1.6, .5, mm); }
   float gritty = uLit < .5 ? 0. : (vnoise(tilted * 760. + vec3(.4, 0., 0.)) - vnoise(tilted * 760. - vec3(.4, 0., 0.))) * mix(.20, .06, uWet) * (1. - min(1., s.thick * 2.)) * (1. - smoothstep(.3, .9, mm));
   float ripple = s.thick < .001 ? 0. : s.thick * (vnoise(vObj * 34.) - vnoise(vObj * 34. + .35)) * .12;
   normal = normalize(normal - vAlong * (along + ripple) + vAcross * (gritty + ripple));

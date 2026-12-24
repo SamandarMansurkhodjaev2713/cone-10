@@ -89,6 +89,7 @@ export function menu(): void {
       m.updatePlaybackRate(still.matches ? (open ? 1000 : -1000) : open ? 1 : -1.6);
       m.play();
     }
+    sound.door(open);
     if (open) ($('nav a[aria-current]', box) ?? $('nav a', box))?.focus({ preventScroll: true });
     else spy.focus({ preventScroll: true });
   };
@@ -125,6 +126,34 @@ export function menu(): void {
       (e.shiftKey ? last : stops[0])?.focus();
     }
   });
+  // On a phone the wall is pushed back down with a thumb.
+  let from = -1;
+  box.addEventListener(
+    'touchstart',
+    (e) => {
+      const inner = (e.target as Element).closest('.hole');
+      const first = e.touches[0];
+      from =
+        first && e.touches.length === 1 && !(inner && inner.scrollTop > 2) ? first.clientY : -1;
+    },
+    { passive: true },
+  );
+  box.addEventListener(
+    'touchmove',
+    (e) => {
+      if (from >= 0 && (e.touches[0]?.clientY ?? 0) - from > 70) {
+        from = -1;
+        set(false);
+      }
+    },
+    { passive: true },
+  );
+  // Back from another page with the hole still open: the browser kept it as it was left.
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted || !open) return;
+    set(false);
+    for (const m of moves) m.finish();
+  });
   addEventListener('resize', () => {
     // The hole has moved; the way back to the button has to start from its new place.
     if (!open) return;
@@ -136,8 +165,7 @@ export function menu(): void {
   const label = () => {
     for (const b of buttons) {
       b.setAttribute('aria-pressed', String(sound.on));
-      if (!b.classList.contains('listen'))
-        b.textContent = sound.on ? t.nav.soundOn : t.nav.soundOff;
+      if (!b.matches('.listen, .hear')) b.textContent = sound.on ? t.nav.soundOn : t.nav.soundOff;
     }
   };
   onLang(label);
@@ -146,7 +174,23 @@ export function menu(): void {
       void sound.toggle().then((on) => {
         label();
         dispatchEvent(new Event('sound'));
-        if (on) sound.ping(1);
+        // The first thing heard is a finished pot.
+        if (on) sound.whole();
       });
     });
+  // The main button answers where the thumb is: the tile sounds at once, and warms while it is held.
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('.glazed:not([disabled])');
+      if (!b) return;
+      const r = b.getBoundingClientRect();
+      b.style.setProperty(
+        '--at',
+        `${(e.clientX - r.x).toFixed()}px ${(e.clientY - r.y).toFixed()}px`,
+      );
+      sound.tile();
+    },
+    { passive: true },
+  );
 }

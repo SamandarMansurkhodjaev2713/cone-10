@@ -71,8 +71,10 @@ export function flames(burn: IUniform<Vector4>, time: IUniform<number>): Instanc
       float sway = (vnoise(vec3(y * 1.7 - t * 1.5, s, t * .4)) - .5) * y * 1.5;
       float torn = fbm(vec3(vAt.x * 2.1 + sway, y * 3.0 - t * 2.7, s + t * .35));
       float wide = .16 + .34 * sqrt(max(y, 0.)) * (1. - y * .72);
-      float d = abs(vAt.x + sway) / wide + (torn - .5) * (.5 + 1.7 * y);
-      float body = smoothstep(1.05, .15, d) * smoothstep(1., .32, y + (torn - .5) * .75) * smoothstep(.0, .05, y);
+      /* higher up it splits into licks that run ahead of the rest */
+      float lick = vnoise(vec3((vAt.x + sway) * 5.2, y * 2.1 - t * 3.3, s + 9.));
+      float d = abs(vAt.x + sway) / wide + (torn - .5) * (.5 + 1.7 * y) + (.55 - lick) * 1.5 * smoothstep(.18, .75, y);
+      float body = smoothstep(1.02, .28, d) * smoothstep(1., .32, y + (torn - .5) * .75) * smoothstep(.0, .05, y);
       float inner = smoothstep(.75, .0, d) * smoothstep(.62, .1, y);
       vec3 blue = vec3(.035, .11, .50), orange = vec3(1.55, .46, .055), straw = vec3(1.5, .86, .26);
       vec3 c = mix(blue * 1.3, orange, smoothstep(.10, .42, y + (torn - .5) * .35));

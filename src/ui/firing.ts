@@ -16,7 +16,6 @@ const RANGE: Record<keyof Sizes, [number, number]> = {
 export function firingPage(): void {
   facts();
   const scenes = $$('.scene');
-  for (const s of scenes) s.style.setProperty('--hold', s.dataset['hold'] ?? '0.5');
   let world: Journey | null = null;
   const phone = matchMedia('(max-width: 720px)');
   const now = $('.now');
@@ -54,6 +53,8 @@ export function firingPage(): void {
     return { at: 0, hold: 0 };
   };
   let current = '';
+  /** The page is about to be somewhere far: a timer, and until it rings the scroll says nothing. */
+  let bound = 0;
   /** A few words between two scenes, where the picture does the talking: from, to. */
   const asides = $$('.aside').map((e) => ({
     e,
@@ -61,6 +62,7 @@ export function firingPage(): void {
     to: Number(e.dataset['to']),
   }));
   const follow = () => {
+    if (bound) return;
     const w = read();
     const f = w.at - Math.floor(w.at);
     // Words leave after a seventh of a screen, however long the way to the next scene is, and come
@@ -107,15 +109,39 @@ export function firingPage(): void {
     follow();
     showSizes();
   });
-  const go = (id: string, smooth: boolean) => {
+  const go = (id: string, soft: boolean) => {
     const i = scenes.findIndex((s) => s.id === id);
     const s = tops[i];
     if (!s) return;
-    scrollTo({
-      top: i === 0 ? 0 : s.top + (i === tops.length - 1 ? 0 : (s.end - s.top) * 0.3),
-      behavior: smooth && !still.matches ? 'smooth' : 'instant',
-    });
+    const top = i === 0 ? 0 : s.top + (i === tops.length - 1 ? 0 : (s.end - s.top) * 0.3);
+    clearTimeout(bound);
+    const near = Math.abs(top - scrollY) < innerHeight * 1.5;
+    if (!soft || still.matches || !world) scrollTo({ top, behavior: 'instant' });
+    else if (near) scrollTo({ top, behavior: 'smooth' });
+    else {
+      // The words burn off where they stand while the air starts to boil; under it the page is
+      // simply somewhere else. Nobody is flown through the scenes in between.
+      for (const x of scenes) x.classList.add('away');
+      world.follow({ at: i, hold: i === tops.length - 1 ? 0 : 0.3 }, 0, true);
+      bound = window.setTimeout(() => {
+        bound = 0;
+        scrollTo({ top, behavior: 'instant' });
+        follow();
+      }, 260);
+    }
   };
+  // A hand on the page outranks a link that was pressed a moment ago.
+  for (const kind of ['wheel', 'touchstart', 'keydown'] as const)
+    addEventListener(
+      kind,
+      () => {
+        if (!bound) return;
+        clearTimeout(bound);
+        bound = 0;
+        follow();
+      },
+      { passive: true },
+    );
   document.addEventListener('click', (e) => {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
     if (!a) return;
@@ -123,7 +149,10 @@ export function firingPage(): void {
     go(a.hash.slice(1), true);
     history.replaceState(null, '', a.hash);
   });
-  if (location.hash) requestAnimationFrame(() => go(location.hash.slice(1), false));
+  // An address with a place in it is honoured once; coming back or reloading, the browser knows better.
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  if (location.hash && visit?.type !== 'reload' && visit?.type !== 'back_forward')
+    requestAnimationFrame(() => go(location.hash.slice(1), false));
   // Tabbing into a scene that is not on screen brings its temperature with it.
   document.addEventListener('focusin', (e) => {
     const s = (e.target as Element).closest('.scene');
@@ -172,9 +201,12 @@ export function firingPage(): void {
   // ---- the canvas arrives after the words ---------------------------------------------------
   const canvas = $<HTMLCanvasElement>('.world');
   if (!canvas || !root.classList.contains('gl')) return;
-  let seen = false;
+  /** Once a visit, and for those who come back another day the same throw at a potter's own speed. */
+  let throwing = 1;
   try {
-    seen = sessionStorage.getItem('cone10.seen') === '1';
+    if (localStorage.getItem('cone10.seen')) throwing = 1.8;
+    if (sessionStorage.getItem('cone10.seen')) throwing = 0;
+    localStorage.setItem('cone10.seen', '1');
     sessionStorage.setItem('cone10.seen', '1');
   } catch {
     // Forbidden storage only means the clay is thrown again on the next visit.
@@ -187,7 +219,7 @@ export function firingPage(): void {
       quiet: still.matches,
       font: 'Cou',
       models,
-      intro: !seen && scrollY < 40 && !piece.touched,
+      intro: scrollY < 40 && !piece.touched ? throwing : 0,
       sound,
       onReady: (j) => {
         world = j;

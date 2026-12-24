@@ -141,3 +141,29 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Between the first two scenes the pot stood alone on an empty wall. The tag that says it can be pulled stays with it, a finger's groove climbs the clay to show how, and the way is a quarter shorter.
 - A brick wall without a word at the start of the third morning. The words come with the light, and the first brick moves sooner.
 - QA: a class name of the last scene was also the name of a block on the order page, and the scene moved 26 px when the footer came up.
+
+## Round 18: nobody is flown anywhere
+
+- UX architect: a link in the scale rode through the whole firing, six scenes in a second. A far scene is opened by hot air now: the words burn off, the front climbs over a frozen last frame, the page moves once under it. The same for a fling through half the page.
+- The address kept `#cone` after a reload and threw the reader back to it. An address is obeyed on the first visit only; heights of the scenes are in the page itself, so nothing shifts while it loads.
+- Interaction designer: the main button had no answer to a thumb that stays. It takes warmth from the point that is held. The brick of the menu gives way under a press, a line is scored deeper.
+- On a phone the menu could only be closed by its small brick. A pull down with the thumb does it as well.
+- Sound designer: a hiss at one loudness from 60 to 1285 degrees, and a switch hidden in the menu. The switch is a pot in the header; the burners grow from a flutter to one breath and stop with the gas; every answer is a struck or a rubbed thing, never twice at the same pitch.
+- Motion: pages used to blink white one into another. The front that changes scenes crosses the window with an ember in it, and the cards along the top stay.
+- Returning on another day: the throw takes 1.3 seconds instead of 2.3.
+
+## What each of us asked, and what changed
+
+| Who                | The question                                       | What changed                                                                                           |
+| ------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Art director       | Would this frame be recognised without its name?   | One pot in every frame from the lump to the finished glaze                                             |
+| Product designer   | What is bought, and where is the button?           | The page ends on the visitor's own pot, the days left and the button                                   |
+| Psychologist       | What makes somebody go on?                         | The three outcomes are a promise the kiln has to keep; nothing counts down in red                      |
+| UX architect       | Where am I, and how do I get back?                 | The scale is a thermometer; far links open the place, back and reload keep it                          |
+| Interface designer | Can it be read at arm's length?                    | 17 px and more on a phone, one size for captions and text                                              |
+| Motion designer    | Does the movement say something?                   | Heat climbs from below, in scenes, pages and far links alike                                           |
+| Shader lead        | What gives the picture away?                       | Shadow under the edge of the glaze, wash of the shelf in the foot ring, flames that split into tongues |
+| Editor             | Could this line stand on another site?             | "It's wet. Go on, pull it."                                                                            |
+| Accessibility      | Can it be done without a mouse, and without sound? | Every sound repeats something that is also seen; the focus returns to what was pressed                 |
+| Frontend architect | What happens on the slowest frame?                 | The far picture is the last one drawn, not a second scene; quality is locked while the air moves       |
+| Acceptance         | What did we not look at?                           | Real phones and Safari's frame rate                                                                    |

@@ -134,6 +134,60 @@ test('menu: can be turned back halfway, from where it is', async ({ page }) => {
   await expect(page.locator('.spy')).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('menu: opening and closing keep the place and the width of the page', async ({ page }) => {
+  await page.goto('./');
+  await hold(page, 'glaze');
+  const at = () => page.evaluate(() => [scrollY, document.body.clientWidth]);
+  const before = await at();
+  await page.locator('.spy').click();
+  await expect(page.locator('#menu nav a').first()).toBeFocused();
+  expect(await at()).toEqual(before);
+  await page.locator('.plug').click();
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await at()).toEqual(before);
+});
+
+test('a link to a far scene opens it; nobody is flown through the ones between', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the scale is a desktop part');
+  await page.goto('./');
+  await page.locator('.world.lit').waitFor();
+  const visited = page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const seen = new Set([scrollY]);
+        addEventListener('scroll', () => seen.add(scrollY));
+        setTimeout(() => done(seen.size), 1500);
+      }),
+  );
+  await page.locator('.scale a[href="#cone"]').click();
+  // Where it was, and where it is.
+  expect(await visited).toBeLessThanOrEqual(2);
+  await expect(page.locator('#cone h2')).toBeInViewport();
+  await expect(page.locator('#cone')).not.toHaveClass(/away/);
+  // A reload keeps the place on the page, not the one in the address.
+  await hold(page, 'glaze');
+  const y = await page.evaluate(() => scrollY);
+  await page.reload();
+  await page.locator('.world.lit').waitFor();
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(40);
+});
+
+test('sound: one button in the header, silent until pressed, remembered', async ({ page }) => {
+  await page.goto('kiln/');
+  const ear = page.locator('.hear');
+  await expect(ear).toBeVisible();
+  await expect(ear).toHaveAttribute('aria-pressed', 'false');
+  await ear.click();
+  await expect(ear).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('forms/');
+  await expect(page.locator('.hear')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.hear').click();
+  await expect(page.locator('.hear')).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('language: links win, the choice is kept, nothing reloads', async ({ page }) => {
   await page.goto('kiln/');
   await page.evaluate(() => ((window as unknown as { same: number }).same = 1));
@@ -345,7 +399,11 @@ for (const path of PAGES)
       );
       for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
-        const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        const over = await page.evaluate(() => {
+          // What is pinned to the window does not widen the page: its last card is asked itself.
+          const last = document.querySelector('.top')?.lastElementChild?.getBoundingClientRect();
+          return Math.max(document.documentElement.scrollWidth, last?.right ?? 0) - innerWidth;
+        });
         expect(over, `${width}×${height}`).toBeLessThanOrEqual(0);
       }
     });

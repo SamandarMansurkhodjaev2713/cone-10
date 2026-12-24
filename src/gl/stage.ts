@@ -182,45 +182,80 @@ export class Stage {
     return this.css[0] / this.css[1];
   }
 
-  render(from: View, to: View | null, mix: number, time: number): void {
+  /** What the last frame showed, kept while hot air carries the page somewhere far. */
+  private readonly kept = { back: new Color(), glow: 0, exposure: 1, shimmer: 0, where: 'a' };
+  /** Keeps the picture as it is now; the next frames are drawn under it with `leap`. */
+  freeze(): void {
+    this.b ??= this.target(0, true);
+    const u = this.quad.material.uniforms;
+    // Of two scenes in the air the nearer one is kept.
+    const late = (u['uMix']?.value as number) >= 0.5;
+    const k = this.kept;
+    k.where = late ? 'b' : 'a';
+    k.back.copy(u[late ? 'uBackB' : 'uBackA']?.value as Color);
+    const side = late ? 'y' : 'x';
+    k.glow = (u['uGlow']?.value as Vector2)[side];
+    k.exposure = (u['uExposure']?.value as Vector2)[side];
+    k.shimmer = (u['uShimmer']?.value as Vector2)[side];
+  }
+
+  private paint(v: View, target: WebGLRenderTarget, w: number, h: number): void {
+    v.pose?.();
+    target.viewport.set(0, 0, w, h);
+    this.renderer.setRenderTarget(target);
+    this.renderer.clear();
+    this.renderer.shadowMap.needsUpdate = v.shadows;
+    this.renderer.render(v.scene, v.camera);
+  }
+
+  /** `leap` is how far the front has climbed over the frozen picture, 0 when there is none. */
+  render(from: View, to: View | null, mix: number, time: number, leap = 0): void {
     const u = this.quad.material.uniforms;
     const set = (k: string, v: unknown) => {
       const slot = u[k];
       if (slot) slot.value = v;
     };
-    const both = to !== null && mix > 0.0005 && mix < 0.9995;
-    const first = to !== null && mix >= 0.9995 ? to : from;
+    const pair = (k: string, x: number, y: number) => (u[k]?.value as Vector2).set(x, y);
     // Quality is an area; the sides shrink by its root.
     const side = Math.sqrt(this.quality);
     const w = Math.round(this.size.x * side);
     const h = Math.round(this.size.y * side);
-    this.a.viewport.set(0, 0, w, h);
-    first.pose?.();
-    this.renderer.setRenderTarget(this.a);
-    this.renderer.clear();
-    this.renderer.shadowMap.needsUpdate = first.shadows;
-    this.renderer.render(first.scene, first.camera);
-    if (both && to) {
-      this.b ??= this.target(0, true);
-      this.b.viewport.set(0, 0, w, h);
-      to.pose?.();
-      this.renderer.setRenderTarget(this.b);
-      this.renderer.clear();
-      this.renderer.shadowMap.needsUpdate = to.shadows;
-      this.renderer.render(to.scene, to.camera);
-    }
-    const second = both && to ? to : first;
-    set('tA', this.a.texture);
-    set('tB', this.b?.texture ?? null);
-    set('uMix', both ? mix : 0);
-    (u['uPart']?.value as Vector2).set(w / this.size.x, h / this.size.y);
+    pair('uPart', w / this.size.x, h / this.size.y);
     set('uTime', time % 600);
-    set('uSteam', second.steam);
-    set('uBackA', first.back);
-    set('uBackB', second.back);
-    (u['uShimmer']?.value as Vector2).set(first.shimmer, second.shimmer);
-    (u['uGlow']?.value as Vector2).set(first.glow, second.glow);
-    (u['uExposure']?.value as Vector2).set(first.exposure, second.exposure);
+    if (leap > 0) {
+      const k = this.kept;
+      const old = k.where === 'a' ? this.a : (this.b ?? this.a);
+      const live = k.where === 'a' ? (this.b ?? this.a) : this.a;
+      const v = to && mix >= 0.5 ? to : from;
+      this.paint(v, live, w, h);
+      set('tA', old.texture);
+      set('tB', live.texture);
+      set('uMix', leap);
+      set('uSteam', 0);
+      set('uBackA', k.back);
+      set('uBackB', v.back);
+      pair('uShimmer', k.shimmer, v.shimmer);
+      pair('uGlow', k.glow, v.glow);
+      pair('uExposure', k.exposure, v.exposure);
+    } else {
+      const both = to !== null && mix > 0.0005 && mix < 0.9995;
+      const first = to !== null && mix >= 0.9995 ? to : from;
+      this.paint(first, this.a, w, h);
+      if (both && to) {
+        this.b ??= this.target(0, true);
+        this.paint(to, this.b, w, h);
+      }
+      const second = both && to ? to : first;
+      set('tA', this.a.texture);
+      set('tB', this.b?.texture ?? null);
+      set('uMix', both ? mix : 0);
+      set('uSteam', second.steam);
+      set('uBackA', first.back);
+      set('uBackB', second.back);
+      pair('uShimmer', first.shimmer, second.shimmer);
+      pair('uGlow', first.glow, second.glow);
+      pair('uExposure', first.exposure, second.exposure);
+    }
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.flat);
   }

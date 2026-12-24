@@ -35,6 +35,8 @@ const ease = (a: number, b: number, x: number) => {
 /** How far a value closes in on its target in `dt`, whatever the frame rate. */
 const near = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 
+/** Seconds for the air to boil once over the frame when the page goes somewhere far. */
+const LEAP = 0.72;
 /** The first throw, in seconds: the lump is in the air, then it runs off centre, then it is opened. */
 const THROW = { fall: 0.3, centred: 1.05, whole: 2.3 };
 
@@ -114,6 +116,9 @@ export class Journey {
   /** How far the footer has pushed the last scene up, px. */
   private lift = 0;
   private lifted = 0;
+  /** 0 at rest, else how far hot air has carried us to a place more than a scene away. */
+  private leap = 0;
+  private left = 20;
   private time = 0;
   private lastTouch = performance.now();
   private raf = 0;
@@ -133,6 +138,8 @@ export class Journey {
   private fired = -1;
   private glaze = piece.glaze;
   private ready = false;
+  /** There is a picture on the canvas that can be kept. */
+  private lastDraw = false;
   /** No frame is asked for until the programs of the workshop are built: the driver does it on the side. */
   private built = false;
   /** 0…1: someone who scrolled ahead of the kiln sees it arrive, not appear. */
@@ -147,7 +154,8 @@ export class Journey {
       quiet: boolean;
       font: string;
       models: string;
-      intro: boolean;
+      /** 0 no throw, 1 the whole of it, more than 1 for somebody who has seen it before. */
+      intro: number;
       sound: Sound;
       onReady: (j: Journey) => void;
     },
@@ -192,7 +200,7 @@ export class Journey {
       phone: boolean;
       quiet: boolean;
       font: string;
-      intro: boolean;
+      intro: number;
       sound: Sound;
     },
   ) {
@@ -216,6 +224,7 @@ export class Journey {
       this.start = lump(piece.clay);
       this.shown = clone(this.start);
       this.intro = 0;
+      this.hurry = o.intro;
       this.fresh = true;
       this.close = 1;
       this.speed = 7;
@@ -266,9 +275,7 @@ export class Journey {
       if (document.hidden) {
         cancelAnimationFrame(this.raf);
         this.raf = 0;
-        o.sound.sleep();
       } else {
-        o.sound.wake();
         this.wake();
       }
     });
@@ -323,7 +330,7 @@ export class Journey {
 
   /** An impatient hand never makes the pot jump: it only goes up quicker. */
   hasten(): void {
-    this.hurry = 2.2;
+    this.hurry = Math.max(this.hurry, 2.2);
   }
   finishIntro(): void {
     if (this.intro < 1) {
@@ -506,7 +513,11 @@ export class Journey {
   /** The lip of the pot on screen: on the wheel, or among the others in the kiln. */
   tip(where: 'wheel' | 'kiln'): { x: number; y: number } {
     if (where === 'wheel') {
-      const p = new Vector3(0, this.shown.z[ROWS - 1] ?? 0.1, 0).project(this.room.camera);
+      // The far side of the lip is the highest line of the pot on screen.
+      const c = this.shown;
+      const p = new Vector3(0, c.z[ROWS - 1] ?? 0.1, -(c.r[ROWS - 1] ?? 0)).project(
+        this.room.camera,
+      );
       return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height };
     }
     const r = this.mine.root;
@@ -546,9 +557,11 @@ export class Journey {
     // The last frame before the clock stops is the one people look at longest: it is always sharp.
     const goal = more ? (this.share[Math.round(this.walk.at)] ?? 1) : 1;
     const gone = goal - this.stage.quality;
-    const sharpening = Math.abs(gone) > 0.004;
-    this.stage.quality = sharpening ? this.stage.quality + gone * near(dt, 0.35) : goal;
+    const sharpening = Math.abs(gone) > 0.004 && this.leap === 0;
+    if (this.leap === 0)
+      this.stage.quality = sharpening ? this.stage.quality + gone * near(dt, 0.35) : goal;
     this.draw();
+    this.lastDraw = true;
     this.onFrame?.();
     if ((more || sharpening) && !this.covered) this.raf = requestAnimationFrame(this.frame);
   };
@@ -571,14 +584,22 @@ export class Journey {
   }
 
   /** Where the page has scrolled to. The camera follows it in about a tenth of a second. */
-  follow(w: Walk, lift: number): void {
+  follow(w: Walk, lift: number, far = false): void {
     this.goal = along(w);
     this.lifted = lift;
     if (this.quiet) this.lift = lift;
     // Someone who jumps straight to another scene takes a finished pot along.
     if (this.goal > 1.5) this.finishIntro();
-    if (this.quiet || Math.abs(this.goal - this.along) > 3) {
+    // Far places are not flown to: the air boils once over the whole frame, and we are there.
+    if (this.quiet || far || Math.abs(this.goal - this.along) > 3) {
+      if (!this.quiet && this.lastDraw && !this.leap) {
+        this.stage.freeze();
+        this.left = this.temperature;
+        this.leap = 0.001;
+        this.o.sound.gust();
+      }
       this.along = this.goal;
+      this.lift = this.lifted;
       this.walk = walkAt(this.along);
     }
     this.wake();
@@ -590,6 +611,11 @@ export class Journey {
       this.along += (this.goal - this.along) * near(dt, 0.075);
       if (Math.abs(this.goal - this.along) < 0.0008) this.along = this.goal;
       this.walk = walkAt(this.along);
+      busy = true;
+    }
+    if (this.leap > 0) {
+      this.leap += dt / LEAP;
+      if (this.leap >= 1) this.leap = 0;
       busy = true;
     }
     if (this.lift !== this.lifted) {
@@ -695,9 +721,10 @@ export class Journey {
       heat: this.temperature,
       spin: this.wheelNear ? this.speed : 0,
       touch: this.hand ? 1 : 0,
-      ringing: at > 6.6 ? 1 : 0,
+      ringing: at > 6.42 ? lerp(1, 0.25, ease(6.6, 7, at)) : 0,
+      gas: ease(3.06, 3.2, at) * (1 - ease(5.06, 5.2, at)),
     });
-    if (this.o.sound.on && at > 6.6) busy = true;
+    if (this.o.sound.on && at > 6.42) busy = true;
     return busy;
   }
 
@@ -1019,7 +1046,9 @@ export class Journey {
     const change = seg === 1 || seg === 2;
     const mix = change ? (this.quiet ? ease(0.45, 0.55, f) : ease(0.28, 0.66, f)) : 0;
     const heat = this.heatAt(at, hold);
-    this.temperature = heat;
+    // On a leap the thermometer runs all the degrees in between.
+    this.temperature = this.leap > 0 ? lerp(this.left, heat, ease(0, 1, this.leap)) : heat;
+    const leap = ease(0, 1, this.leap) * 0.998 + (this.leap > 0 ? 0.001 : 0);
     const early = this.arrived < 1;
     let kiln = seg < 2 ? 0 : seg === 2 ? mix : 1;
     if (early) kiln *= ease(0, 1, this.arrived);
@@ -1027,9 +1056,9 @@ export class Journey {
     if (kiln > 0) this.stageKiln(at, heat);
     if (early || seg === 2) {
       this.kilnView.steam = 0.3;
-      this.stage.render(this.standing(seg), this.kilnView, kiln, this.time);
-    } else if (seg === 1) this.stage.render(this.roomView, this.tableView, mix, this.time);
-    else this.stage.render(seg < 2 ? this.roomView : this.kilnView, null, 0, this.time);
+      this.stage.render(this.standing(seg), this.kilnView, kiln, this.time, leap);
+    } else if (seg === 1) this.stage.render(this.roomView, this.tableView, mix, this.time, leap);
+    else this.stage.render(seg < 2 ? this.roomView : this.kilnView, null, 0, this.time, leap);
   }
   /** The side of the workshop a scene is in; somebody who scrolled past an unready kiln waits at the table. */
   private standing(seg: number): View {
@@ -1162,7 +1191,7 @@ export class Journey {
       at < 3
         ? 1 - ease(2.5, 2.9, at)
         : at < 4.5
-          ? ease(3.35, 3.8, at)
+          ? ease(3.58, 3.85, at)
           : at < 5
             ? 1 - ease(4.72, 4.86, at)
             : at < 6

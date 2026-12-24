@@ -1,146 +1,382 @@
 /**
- * Off until asked for. Everything is made from noise and decaying sines:
- * the wheel's hum, wet clay under a hand, the burners, and glaze that rings as it cools.
+ * Off until asked for, and remembered. Nothing here is a recording: everything is noise through
+ * filters and struck bodies that ring out. Two layers: a place (the wheel, the gas, a cooling kiln)
+ * that follows the page, and short answers to a hand.
  */
+
+const KEY = 'cone10.sound';
+/** No two strokes alike: a value scattered by a share of itself. */
+const about = (v: number, share = 0.08) => v * (1 + (Math.random() * 2 - 1) * share);
+
+/** One partial of a struck body: pitch, loudness, seconds to die. */
+type Mode = readonly [number, number, number];
+/** A fired pot struck with a knuckle. The partials of a bowl are not harmonics. */
+const POT: Mode[] = [
+  [611, 1, 1.5],
+  [1487, 0.55, 0.9],
+  [2683, 0.32, 0.5],
+  [4102, 0.14, 0.28],
+];
+/** Two tiles touching: all edge and no body. */
+const TILE: Mode[] = [
+  [1930, 1, 0.07],
+  [3110, 0.7, 0.05],
+  [4870, 0.35, 0.03],
+];
+const CRACK: Mode[] = [
+  [1, 1, 0.62],
+  [2.32, 0.4, 0.34],
+  [3.9, 0.15, 0.2],
+];
+
+export interface Place {
+  heat: number;
+  /** The gas is open: the roar belongs to it, not to the temperature. */
+  gas: number;
+  /** Turns of the wheel, rad/s. */
+  spin: number;
+  touch: number;
+  /** 1 when the glaze has met cold air and crazes, dying down as it settles. */
+  ringing: number;
+}
+
+interface Voice {
+  gain: GainNode;
+  filter: BiquadFilterNode;
+}
+
+/** The desk: everything meets in one limiter, 9 dB under full scale at the very loudest. */
+export class Desk {
+  readonly in: GainNode;
+  private readonly white: AudioBuffer;
+  private readonly brown: AudioBuffer;
+  private readonly roar: Voice;
+  private readonly draught: Voice;
+  private readonly clay: Voice;
+  private readonly wheel: Voice;
+  private readonly room: Voice;
+  private readonly turn: OscillatorNode;
+  private readonly hum: OscillatorNode;
+  private readonly humGain: GainNode;
+
+  constructor(private readonly ctx: BaseAudioContext) {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -16;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.16;
+    const out = ctx.createGain();
+    out.gain.value = 0.36;
+    this.in = ctx.createGain();
+    this.in.gain.value = 0;
+    this.in.connect(limiter).connect(out).connect(ctx.destination);
+
+    this.white = this.noise(2.7, false);
+    this.brown = this.noise(5.3, true);
+    this.roar = this.voice(this.brown, 'lowpass', 160, 0.8);
+    this.draught = this.voice(this.brown, 'bandpass', 340, 0.9);
+    this.clay = this.voice(this.white, 'bandpass', 900, 1.1);
+    this.wheel = this.voice(this.brown, 'bandpass', 210, 0.7);
+    this.room = this.voice(this.brown, 'lowpass', 240, 0.4);
+    // Fire is never even: two slow waves that do not agree lean on its loudness.
+    this.sway(this.roar.gain, 1.7, 0.1);
+    this.sway(this.draught.gain, 4.3, 0.08);
+    // The splash pan is a little out of true, so the wheel says every turn.
+    this.turn = this.sway(this.wheel.gain, 0.4, 0.05);
+    // Wet clay does not hiss, it sucks: its loudness flutters under the finger.
+    this.sway(this.clay.gain, 11, 0.09);
+    this.hum = ctx.createOscillator();
+    this.hum.type = 'triangle';
+    this.hum.frequency.value = 46;
+    this.humGain = ctx.createGain();
+    this.humGain.gain.value = 0;
+    this.hum.connect(this.humGain).connect(this.in);
+    this.hum.start();
+  }
+
+  /** Noise whose end runs into its beginning, so the loop has no seam to hear. */
+  private noise(seconds: number, dark: boolean): AudioBuffer {
+    const rate = this.ctx.sampleRate;
+    const n = Math.floor(seconds * rate);
+    const lap = Math.floor(rate * 0.25);
+    const raw = new Float32Array(n + lap);
+    let low = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const w = Math.random() * 2 - 1;
+      low = low * 0.985 + w * 0.06;
+      raw[i] = dark ? low * 1.9 : w * 0.7;
+    }
+    const buffer = this.ctx.createBuffer(1, n, rate);
+    const d = buffer.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const k = i < lap ? i / lap : 1;
+      d[i] = (raw[i] ?? 0) * Math.sqrt(k) + (i < lap ? (raw[n + i] ?? 0) * Math.sqrt(1 - k) : 0);
+    }
+    return buffer;
+  }
+
+  private voice(buffer: AudioBuffer, type: BiquadFilterType, hz: number, q: number): Voice {
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = hz;
+    filter.Q.value = q;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(this.in);
+    source.start(0, Math.random() * buffer.duration);
+    return { gain, filter };
+  }
+
+  /** A slow wave on top of a gain: it scales with it because it goes through a second stage. */
+  private sway(gain: GainNode, hz: number, deep: number): OscillatorNode {
+    const stage = this.ctx.createGain();
+    stage.gain.value = 1;
+    gain.disconnect();
+    gain.connect(stage).connect(this.in);
+    const wave = this.ctx.createOscillator();
+    wave.frequency.value = hz;
+    const depth = this.ctx.createGain();
+    depth.gain.value = deep * 4;
+    wave.connect(depth).connect(stage.gain);
+    wave.start();
+    return wave;
+  }
+
+  place(o: Place): void {
+    const t = this.ctx.currentTime;
+    const hot = Math.min(1, Math.max(0, (o.heat - 40) / 1240));
+    const to = (p: AudioParam, v: number, tau: number) => p.setTargetAtTime(v, t, tau);
+    // A low flame flutters; by the cones the whole chamber is one breath.
+    to(this.roar.gain.gain, o.gas * (0.1 + 0.75 * hot ** 0.7) + (1 - o.gas) * hot * 0.05, 0.35);
+    to(this.roar.filter.frequency, 110 + 330 * hot, 0.35);
+    to(this.draught.gain.gain, o.gas * (0.06 + 0.32 * hot * hot), 0.35);
+    to(this.draught.filter.frequency, 260 + 420 * hot, 0.35);
+    to(this.clay.gain.gain, o.touch * 0.24, 0.04);
+    to(this.clay.filter.frequency, 520 + o.spin * 95, 0.08);
+    to(this.wheel.gain.gain, Math.min(0.34, o.spin * 0.05), 0.25);
+    to(this.wheel.filter.frequency, 150 + o.spin * 26, 0.25);
+    to(this.turn.frequency, Math.max(0.2, o.spin / (Math.PI * 2)), 0.25);
+    to(this.humGain.gain, Math.min(0.09, o.spin * 0.013), 0.25);
+    to(this.hum.frequency, 31 + o.spin * 4.6, 0.25);
+    // A cold workshop is not silent either.
+    to(this.room.gain.gain, 0.09 * (1 - hot), 0.6);
+  }
+
+  /** A body that has been struck once. */
+  ring(parts: readonly Mode[], pitch: number, power: number, at = 0, side = 0): void {
+    const t = this.ctx.currentTime + at;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = side;
+    pan.connect(this.in);
+    for (const [f, a, long] of parts) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.frequency.value = about(f * pitch, 0.012);
+      const peak = a * power;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.0015);
+      g.gain.exponentialRampToValueAtTime(peak * 0.001, t + 0.0015 + long);
+      g.gain.linearRampToValueAtTime(0, t + 0.012 + long);
+      o.connect(g).connect(pan);
+      o.start(t);
+      o.stop(t + 0.03 + long);
+    }
+  }
+
+  /** A stroke of something rough: noise through one band that slides from `from` to `to`. */
+  rub(
+    from: number,
+    to: number,
+    q: number,
+    power: number,
+    long: number,
+    at = 0,
+    rise = 0.25,
+    dark = false,
+  ): void {
+    const t = this.ctx.currentTime + at;
+    const buffer = dark ? this.brown : this.white;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const band = this.ctx.createBiquadFilter();
+    band.type = dark ? 'lowpass' : 'bandpass';
+    band.Q.value = q;
+    band.frequency.setValueAtTime(about(from), t);
+    band.frequency.exponentialRampToValueAtTime(about(to), t + long);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(power, t + long * rise);
+    g.gain.setTargetAtTime(0, t + long * rise, (long * (1 - rise)) / 4);
+    source.connect(band).connect(g).connect(this.in);
+    source.start(t, Math.random() * (buffer.duration - 0.1));
+    source.stop(t + long * 1.6);
+  }
+
+  /** Something heavy put down on brick: a short drop in pitch and no ring. */
+  thud(hz: number, power: number, at = 0): void {
+    const t = this.ctx.currentTime + at;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const f = about(hz);
+    o.frequency.setValueAtTime(f * 1.9, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(power, t + 0.004);
+    g.gain.setTargetAtTime(0, t + 0.004, 0.035);
+    o.connect(g).connect(this.in);
+    o.start(t);
+    o.stop(t + 0.4);
+  }
+}
+
 export class Sound {
   private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
-  private burner: { gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private clay: { gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private wheel: { gain: GainNode; osc: OscillatorNode } | null = null;
-  private noise: AudioBuffer | null = null;
+  private desk: Desk | null = null;
   private nextPing = 0;
+  private nextDrop = 0;
+  private lastKnock = 0;
+  private scene: Place | null = null;
   on = false;
+
+  constructor() {
+    try {
+      this.on = localStorage.getItem(KEY) === '1';
+    } catch {
+      // Without storage it is simply off on every visit.
+    }
+    if (!this.on) return;
+    // A remembered choice still needs a hand on the page before a browser lets it be heard.
+    const wake = () => {
+      for (const k of ['pointerdown', 'keydown'] as const) removeEventListener(k, wake, true);
+      if (this.on) void this.start();
+    };
+    for (const k of ['pointerdown', 'keydown'] as const) addEventListener(k, wake, true);
+  }
+
+  private async start(): Promise<void> {
+    if (!this.ctx) {
+      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.desk = new Desk(this.ctx);
+    }
+    await this.ctx.resume();
+    this.fade(1, 0.12);
+  }
+  private fade(v: number, tau: number): void {
+    if (this.ctx) this.desk?.in.gain.setTargetAtTime(v, this.ctx.currentTime, tau);
+  }
 
   async toggle(): Promise<boolean> {
     this.on = !this.on;
-    if (this.on && !this.ctx) this.build();
-    if (this.on) await this.ctx?.resume();
-    if (this.ctx && this.master)
-      this.master.gain.setTargetAtTime(this.on ? 0.55 : 0, this.ctx.currentTime, 0.12);
+    try {
+      localStorage.setItem(KEY, this.on ? '1' : '0');
+    } catch {
+      // Then the choice lives as long as the page does.
+    }
+    if (this.on) await this.start();
+    else this.fade(0, 0.08);
     return this.on;
   }
 
-  private build(): void {
-    const ctx = new AudioContext();
-    this.ctx = ctx;
-    this.master = ctx.createGain();
-    this.master.gain.value = 0;
-    this.master.connect(ctx.destination);
-    const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    this.noise = noise;
-    const d = noise.getChannelData(0);
-    let low = 0;
-    for (let i = 0; i < d.length; i++) {
-      low = low * 0.96 + (Math.random() * 2 - 1) * 0.04;
-      d[i] = low * 4 + (Math.random() * 2 - 1) * 0.12;
-    }
-    const voice = (type: BiquadFilterType, hz: number, q: number) => {
-      const source = ctx.createBufferSource();
-      source.buffer = noise;
-      source.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = type;
-      filter.frequency.value = hz;
-      filter.Q.value = q;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      source
-        .connect(filter)
-        .connect(gain)
-        .connect(this.master as GainNode);
-      source.start();
-      return { gain, filter };
-    };
-    this.burner = voice('lowpass', 180, 0.7);
-    this.clay = voice('bandpass', 900, 0.8);
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.value = 46;
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    osc.connect(gain).connect(this.master);
-    osc.start();
-    this.wheel = { gain, osc };
+  private get live(): Desk | null {
+    return this.on && this.ctx?.state === 'running' ? this.desk : null;
   }
 
-  update(o: { heat: number; spin: number; touch: number; ringing: number }): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.on) return;
-    const t = ctx.currentTime;
-    this.burner?.gain.gain.setTargetAtTime(
-      Math.min(1, Math.max(0, (o.heat - 60) / 900)) * 0.5,
-      t,
-      0.3,
-    );
-    this.burner?.filter.frequency.setTargetAtTime(140 + o.heat * 0.28, t, 0.3);
-    this.clay?.gain.gain.setTargetAtTime(o.touch * 0.3, t, 0.05);
-    this.clay?.filter.frequency.setTargetAtTime(600 + o.spin * 120, t, 0.05);
-    this.wheel?.gain.gain.setTargetAtTime(Math.min(0.1, o.spin * 0.014), t, 0.2);
-    this.wheel?.osc.frequency.setTargetAtTime(30 + o.spin * 5, t, 0.2);
+  /** A page without a kiln of its own: one place, kept as it is for as long as the page is open. */
+  settle(o: Partial<Place>): void {
+    this.scene = { heat: 20, gas: 0, spin: 0, touch: 0, ringing: 0, ...o };
+    setInterval(() => this.scene && this.update(this.scene), 300);
+  }
+
+  update(o: Place): void {
+    const d = this.live;
+    if (!d || !this.ctx) return;
+    d.place(o);
+    const t = this.ctx.currentTime;
     if (o.ringing > 0 && t > this.nextPing) {
-      this.ping(0.5 + Math.random() * 0.5);
-      this.nextPing = t + 0.25 + Math.random() ** 2 * 2.6;
+      this.ping(0.35 + Math.random() * 0.65);
+      // Thick and fast when the cold air comes in, then one here and there.
+      this.nextPing = t + 0.07 + (Math.random() ** 2 * 2.4) / (0.15 + o.ringing);
+    }
+    if (o.spin > 1 && t > this.nextDrop) {
+      // Water runs off the wheel head into the pan.
+      if (this.nextDrop)
+        d.ring([[about(980, 0.25), 1, 0.05]], 1, 0.05, 0, Math.random() * 0.8 - 0.4);
+      this.nextDrop = t + 1.2 + Math.random() * 4;
     }
   }
 
-  private lastKnock = 0;
+  /** One hairline crack in the glaze: a tiny bell whose partials do not agree. */
+  ping(power: number): void {
+    this.live?.ring(CRACK, 2600 + Math.random() * 3800, 0.1 * power, 0, Math.random() * 1.4 - 0.7);
+  }
   /** A firebrick leaves its place: a short scrape, then a dull knock without any ring to it. */
   knock(): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.master || !this.noise || !this.on) return;
-    const t = ctx.currentTime;
-    if (t - this.lastKnock < 0.055) return;
-    this.lastKnock = t;
-    const envelope = (peak: number, at: number, length: number) => {
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(peak, at + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + length);
-      g.connect(this.master as GainNode);
-      return g;
-    };
-    const scrape = ctx.createBufferSource();
-    scrape.buffer = this.noise;
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = 1500 + Math.random() * 900;
-    band.Q.value = 0.9;
-    scrape.connect(band).connect(envelope(0.16, t, 0.09 + Math.random() * 0.05));
-    scrape.start(t, Math.random() * 1.6, 0.2);
-    const body = ctx.createOscillator();
-    body.frequency.setValueAtTime(230 + Math.random() * 60, t + 0.07);
-    body.frequency.exponentialRampToValueAtTime(120, t + 0.14);
-    body.connect(envelope(0.2, t + 0.07, 0.11));
-    body.start(t + 0.07);
-    body.stop(t + 0.22);
+    const d = this.live;
+    if (!d || !this.ctx || this.ctx.currentTime - this.lastKnock < 0.055) return;
+    this.lastKnock = this.ctx.currentTime;
+    d.rub(1700, 1100, 0.9, 0.2, about(0.09, 0.3));
+    d.thud(118, 0.42, 0.07);
+    d.ring(TILE, about(0.42, 0.2), 0.05, 0.07);
   }
-
-  /** One hairline crack in the glaze: a tiny bell, two partials that do not agree. */
-  ping(power: number): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.master || !this.on) return;
-    const f = 2600 + Math.random() * 3800;
-    for (const [k, a] of [
-      [1, 1],
-      [2.32, 0.4],
-      [3.9, 0.15],
-    ] as const) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = f * k;
-      g.gain.setValueAtTime(0.07 * a * power, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5 / k + 0.12);
-      o.connect(g).connect(this.master);
-      o.start();
-      o.stop(ctx.currentTime + 0.8);
+  /** The hole in the kiln door: the brick grates out and the fire can be heard, or it goes home. */
+  door(open: boolean): void {
+    const d = this.live;
+    if (!d) return;
+    if (open) {
+      d.rub(700, 1500, 1.4, 0.34, 0.3, 0.1, 0.5);
+      d.thud(74, 0.5, 0.42);
+      d.rub(140, 620, 0.7, 0.8, 0.7, 0.2, 0.55, true);
+    } else {
+      d.rub(1400, 600, 1.4, 0.3, 0.24, 0.02, 0.7);
+      d.thud(88, 0.7, 0.27);
     }
+  }
+  /** Two wet strokes and a needle. */
+  sponge(): void {
+    const d = this.live;
+    if (!d) return;
+    d.rub(420, 1300, 0.9, 0.34, 0.17, 0, 0.4);
+    d.rub(1150, 480, 0.9, 0.3, 0.17, 0.17, 0.4);
+    for (let i = 0; i < 6; i++) d.rub(4200, 6100, 3, 0.09, 0.05, 0.36 + i * 0.055, 0.3);
+  }
+  /** The main button is a tile: a thumb puts it down on the bench. */
+  tile(): void {
+    const d = this.live;
+    d?.ring(TILE, about(1, 0.05), 0.16);
+    d?.thud(150, 0.16);
+  }
+  /** The place is yours: a knuckle on a finished pot, and it answers whole. */
+  whole(): void {
+    this.live?.ring(POT, about(1, 0.03), 0.3);
+    this.live?.ring(POT, about(1.335, 0.01), 0.16, 0.19);
+  }
+  /** A pot with a crack does not ring. */
+  dull(): void {
+    const d = this.live;
+    if (!d) return;
+    d.ring(
+      POT.map(([f, a]) => [f * 0.86, a, 0.06] as const),
+      1,
+      0.32,
+    );
+    for (let i = 0; i < 4; i++) d.ring(CRACK, about(4600, 0.3), 0.04, 0.09 + i * about(0.045, 0.5));
+  }
+  /** Hot air on its way past: the page is suddenly somewhere else. */
+  gust(): void {
+    this.live?.rub(170, 1500, 0.6, 0.9, 0.62, 0, 0.45, true);
   }
 
   sleep(): void {
-    void this.ctx?.suspend();
+    this.fade(0, 0.04);
+    const c = this.ctx;
+    setTimeout(() => document.hidden && void c?.suspend(), 220);
   }
   wake(): void {
-    if (this.on) void this.ctx?.resume();
+    if (this.on && this.ctx) void this.start();
   }
 }

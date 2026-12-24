@@ -127,6 +127,21 @@ void leanOver(inout vec3 p, inout vec3 n){
   n = vec3(n.x * cos(d) - n.y * sin(d), n.x * sin(d) + n.y * cos(d), n.z);
 }`;
 
+/** The number pressed into one face of the cone at the factory, strokes 0.9 mm wide. `p` is in mm. */
+const STAMP = /* glsl */ `
+float stroke(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
+float figure(vec2 p, float n){
+  if (n < .5) return abs(length(vec2(p.x, max(abs(p.y) - 1.7, 0.))) - 1.55);
+  if (n < 1.5) return min(stroke(p, vec2(.2, -3.2), vec2(.2, 3.2)), stroke(p, vec2(.2, 3.2), vec2(-1., 2.1)));
+  return min(abs(length(p - vec2(0., 1.5)) - 1.6), stroke(p, vec2(1.6, 1.4), vec2(.3, -3.2)));
+}
+float stamped(vec4 p, float n){
+  if (p.w < .9 || p.y > 28.) return 0.;
+  vec2 q = vec2(-p.z, p.y - 14.);
+  float d = n < 9.5 ? figure(q, 9.) : min(figure(q + vec2(2.3, 0.), 1.), figure(q - vec2(1.7, 0.), n - 10.));
+  float w = max(fwidth(q.y), .02); return 1. - smoothstep(.45 - w, .45 + w, d);
+}`;
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const placeAt = (id: number): Vector3 =>
@@ -414,6 +429,7 @@ export class Kiln {
         uTime: this.time,
         uOffset: { value: p.offset },
         uBend: bend ?? { value: 0 },
+        uNumber: { value: Number(part.slice(5)) || 0 },
         uProp: this.prop,
         uShut: this.shut,
         uOut: this.out,
@@ -426,11 +442,11 @@ export class Kiln {
       sh.vertexShader = sh.vertexShader
         .replace(
           '#include <common>',
-          `#include <common>\n${tile ? '' : 'attribute vec4 aTone;'} varying vec4 vTone; varying vec3 vW, vL, vN; ${brick ? 'attribute vec2 aSkin; varying vec2 vSkin;' : ''} ${bend ? `uniform float uBend;\n${CONE}` : ''}${take ? TAKE : bars ? BARS : ''}`,
+          `#include <common>\n${tile ? '' : 'attribute vec4 aTone;'} varying vec4 vTone; varying vec3 vW, vL, vN; ${brick ? 'attribute vec2 aSkin; varying vec2 vSkin;' : ''} ${bend ? `varying vec4 vC; uniform float uBend;\n${CONE}` : ''}${take ? TAKE : bars ? BARS : ''}`,
         )
         .replace(
           '#include <beginnormal_vertex>',
-          `#include <beginnormal_vertex>\nvTone = ${tile ? 'vec4(.9, .9, .9, 1.)' : 'aTone * vec4(1.1, 1.1, 1.1, 1.)'};${bend ? 'vec3 coneN = objectNormal, coneP = position; leanOver(coneP, coneN); objectNormal = coneN;' : ''}${take ? 'vec3 brickP = position, brickN = objectNormal; take(brickP, brickN); objectNormal = brickN;' : ''}`,
+          `#include <beginnormal_vertex>\nvTone = ${tile ? 'vec4(.9, .9, .9, 1.)' : 'aTone * vec4(1.1, 1.1, 1.1, 1.)'};${bend ? 'vC = vec4(position * 2400., normal.x); vec3 coneN = objectNormal, coneP = position; leanOver(coneP, coneN); objectNormal = coneN;' : ''}${take ? 'vec3 brickP = position, brickN = objectNormal; take(brickP, brickN); objectNormal = brickN;' : ''}`,
         )
         .replace(
           '#include <begin_vertex>',
@@ -444,7 +460,7 @@ export class Kiln {
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL, vN; uniform float uHeat, uTime, uOffset, uProp, uShut, uLit;\n${NOISE}\n${HEAT}\n${BURNERS}${brick ? SKIN : ''}`,
+          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL, vN; uniform float uHeat, uTime, uOffset, uProp, uShut, uLit;\n${NOISE}\n${HEAT}\n${BURNERS}${brick ? SKIN : ''}${bend ? `varying vec4 vC; uniform float uNumber;\n${STAMP}` : ''}`,
         )
         .replace(
           '#include <color_fragment>',
@@ -477,6 +493,7 @@ export class Kiln {
           }`
               : /* glsl */ `
           sand = fbm(vL * 190.);
+          ${bend ? 'deep_ = stamped(vC, uNumber); diffuseColor.rgb *= 1. - .55 * deep_; deep_ *= 1.5;' : ''}
           if (uLit > .5) {
           float stain = fbm(vL * 7.);
           diffuseColor.rgb *= vTone.rgb * (.80 + .34 * sand) * mix(vec3(1.04, 1., .95), vec3(.82, .80, .80), smoothstep(.35, .85, stain));
