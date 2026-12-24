@@ -73,7 +73,6 @@ export class Journey {
   walk: Walk = { at: 0, hold: 0 };
   temperature = 20;
   phone: boolean;
-  private readonly stage: Stage;
   private readonly room: Room;
   private readonly kiln: Kiln;
   private readonly pots: [Pot, Pot, Pot];
@@ -144,7 +143,12 @@ export class Journey {
     },
   ): Promise<Journey> {
     const download = fetch(`${o.models}kiln.bin`).then((r) => r.arrayBuffer());
-    const j = new Journey(canvas, o);
+    // Three steps with a breath between them: a finger on the page is never kept waiting for all of it.
+    const stage = new Stage(canvas, o.phone);
+    await breath();
+    const env = workshopLight(stage.renderer);
+    await breath();
+    const j = new Journey(canvas, stage, env, o);
     j.size();
     await j.stage.compile(j.roomView);
     j.stageRoom(4);
@@ -172,6 +176,8 @@ export class Journey {
 
   private constructor(
     canvas: HTMLCanvasElement,
+    private readonly stage: Stage,
+    env: ReturnType<typeof workshopLight>,
     private readonly o: {
       phone: boolean;
       quiet: boolean;
@@ -182,8 +188,6 @@ export class Journey {
   ) {
     this.phone = o.phone;
     this.quiet = o.quiet;
-    this.stage = new Stage(canvas, o.phone);
-    const env = workshopLight(this.stage.renderer);
     this.room = new Room(env, o.phone);
     this.kiln = new Kiln(env, o.phone);
     const geometry = potGeometry(o.phone);

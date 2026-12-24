@@ -59,6 +59,8 @@ export class Stage {
       depth: false,
       powerPreference: 'high-performance',
     });
+    // Asking the driver what it thinks of a program waits until it has an answer.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;

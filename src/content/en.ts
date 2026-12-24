@@ -221,7 +221,7 @@ export const en = {
   kilnPage: {
     title: 'The kiln',
     figure: 'What Tomas sees when he lifts the plug, around 1,100 °C.',
-    alt: 'Three loaded shelves glowing orange inside a brick kiln.',
+    alt: 'Pots on the top shelf glowing orange inside a brick kiln.',
     where: 'Where it stands matters',
     where1: 'By the burners, on the left and right, iron turns redder and celadon greener.',
     where2: 'The top shelf is 12 degrees hotter, and glaze up there travels.',
