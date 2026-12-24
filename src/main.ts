@@ -7,12 +7,14 @@ import { knocking } from './ui/knock';
 import { language } from './ui/language';
 import { menu } from './ui/menu';
 import { going } from './ui/going';
+import { place } from './ui/place';
 import { sound } from './ui/sound';
 
 menu();
 language();
 knocking();
 going();
+place();
 const page = root.dataset['page'];
 // The page may already be on its way to the other language: what it asks for now would be cut off.
 const staying = root.dataset['leaving'] === undefined;

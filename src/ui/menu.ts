@@ -88,12 +88,16 @@ export function menu(): void {
     }
     cover(false);
     const gone = Number(moves[2]?.currentTime ?? 0);
-    for (const m of moves) {
-      m.updatePlaybackRate(still.matches ? (open ? 1000 : -1000) : open ? 1 : -1.2);
-      m.play();
-    }
     clearTimeout(clock);
-    clock = window.setTimeout(rest, (still.matches ? 0 : open ? OPEN - gone : gone / 1.2) + 40);
+    // Pressed twice before the first step: played backwards from nought it would start from the far end.
+    if (!open && gone <= 0) rest();
+    else {
+      for (const m of moves) {
+        m.updatePlaybackRate(still.matches ? (open ? 1000 : -1000) : open ? 1 : -1.2);
+        m.play();
+      }
+      clock = window.setTimeout(rest, (still.matches ? 0 : open ? OPEN - gone : gone / 1.2) + 40);
+    }
     sound.door(open);
     if (open) ($('nav a[aria-current]', box) ?? $('nav a', box))?.focus({ preventScroll: true });
     else spy.focus({ preventScroll: true });

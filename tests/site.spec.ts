@@ -192,8 +192,14 @@ test('menu: can be turned back halfway, from where it is', async ({ page }) => {
   const [before, after] = await page.evaluate(async () => {
     const wide = () => document.querySelector('.eye')?.getBoundingClientRect().width ?? 0;
     const press = (s: string) => document.querySelector<HTMLElement>(s)?.click();
+    // Shut again before the first step: there is nothing to walk back from.
     press('.spy');
-    await new Promise((r) => setTimeout(r, 170));
+    press('.plug');
+    if (wide()) return [0, wide()];
+    press('.spy');
+    const from = wide();
+    // A slow machine takes its time to begin.
+    for (let i = 0; i < 300 && wide() < from * 1.4; i++) await new Promise(requestAnimationFrame);
     const was = wide();
     press('.plug');
     return [was, wide()];
@@ -362,6 +368,43 @@ for (const lang of ['', 'ru/'])
       await expect(page.locator('#clay h1')).toBeAttached();
       await arrived(page);
       expect(Math.abs((await y()) - before), `${link} from the ${from}`).toBeLessThan(60);
+    }
+  });
+
+for (const lang of ['', 'ru/'])
+  test(`Back forgets an old address and a long scroll: /${lang}`, async ({ page }) => {
+    const y = () => page.evaluate(() => Math.round(scrollY));
+    await page.goto(lang || './?lang=en');
+    await page.waitForLoadState('load');
+    for (const [share, link] of [
+      [0, '#clay .glazed'],
+      [0.5, '.menu .to-forms'],
+      [1, '#open .more a'],
+    ] as const) {
+      // A place from the scale stays in the address until the reader moves on.
+      await page.evaluate(() =>
+        document.querySelector<HTMLElement>('.scale a[href="#open"]')?.click(),
+      );
+      await expect(page).toHaveURL(/#open$/);
+      await expect.poll(y).toBeGreaterThan(2000);
+      // Two hundred steps of scrolling without a rest, and gone straight away.
+      const before = await page.evaluate(async (share) => {
+        const far = document.documentElement.scrollHeight - innerHeight;
+        for (let i = 1; i <= 200; i++) {
+          scrollTo({ top: far * (0.3 + 0.7 * (i / 200) * share), behavior: 'instant' });
+          await new Promise(requestAnimationFrame);
+        }
+        scrollTo({ top: far * share, behavior: 'instant' });
+        return Math.round(scrollY);
+      }, share);
+      await page.evaluate((link) => document.querySelector<HTMLElement>(link)?.click(), link);
+      await expect(page).toHaveURL(/(order|unloaded|forms)\/$/);
+      await arrived(page);
+      await page.goBack();
+      await expect(page.locator('#clay h1')).toBeAttached();
+      await arrived(page);
+      await page.waitForTimeout(400);
+      expect(Math.abs((await y()) - before), `${link} from ${share}`).toBeLessThan(40);
     }
   });
 

@@ -1031,13 +1031,9 @@ html[data-page='home'] main {
 .gl.lit .still:is(.still-form, .still-glaze) {
   display: none;
 }
-.gl.lit .still-clay,
-.gl.fired .still {
-  opacity: 0;
+/* The first frame is the same picture. It is a cut: in a fade the lens would already be moving under it. */
+.gl.lit .still-clay {
   visibility: hidden;
-  transition:
-    opacity 0.16s linear,
-    visibility 0s 0.16s;
 }
 /* The wall of the workshop, lit from the upper left exactly as the canvas lights it. */
 .still-clay {
@@ -1230,6 +1226,9 @@ html:not(.gl) .aside {
 /* It points at a pot, so it waits until the kiln and the pots in it are there. */
 .gl.fired .mine {
   display: block;
+}
+#place .mine:not(.on, .who) {
+  visibility: hidden;
 }
 .mine::after {
   content: '';

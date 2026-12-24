@@ -367,6 +367,7 @@ export function firingPage(): void {
       const loading = Math.abs(j.walk.at - 3) < 0.15;
       const label = found ? here : loading ? mine : null;
       if (label) follows(label, j.tip('kiln'));
+      mine?.classList.toggle('on', loading);
       if (who) {
         // Whoever looks at a place, in the kiln or on the plan, is told there and then whether it is free.
         const id = loading && j.pointed !== j.place ? j.pointed : -1;

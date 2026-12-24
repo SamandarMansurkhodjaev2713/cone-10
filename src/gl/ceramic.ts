@@ -500,7 +500,7 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           totalEmissiveRadiance += s.colour * burners(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, up_) * .062 * (.35 + .65 * outside);
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
           /* seen along its skin fired clay gives off less light: every pot in the glow has a drawn edge */
-          float graze_ = 1. - abs(dot(normal, normalize(vViewPosition))), edge_ = 1. - .5 * graze_ * graze_ * graze_ * graze_;
+          float graze_ = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), edge_ = 1. - .5 * graze_ * graze_ * graze_ * graze_;
           float cooler = (1. - outside) * 42. + sk.y * 58. - lip * 46. + (blotch - .5) * 40. + (grain - .5) * 26. - up_.y * 34. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
           /* molten glaze is glass on the move: it creeps down the wall in strings and waits in every ring */
           if (uGlazed > .5 && uHeat > 1000. && uRaw > .001) {
@@ -510,6 +510,8 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           }
           float glassy_ = uGlazed > .5 ? smoothstep(1010., 1170., uHeat) * outside * (1. - .9 * uRaw) * smoothstep(.004, .012, vObj.y) : 0.;
           vec3 glint_ = vec3(0.); float veil_ = 0.;
+          /* where the wall turns away within a pixel or two, a reflection would only be loose dots */
+          float turns_ = 1. - smoothstep(.10, .42, length(fwidth(coatN)));
           if (glassy_ > .001) {
             float lanes = vAround * 17. + (vnoise(vObj * vec3(24., 15., 24.) + SEED) - .5) * .9, who = mod(floor(lanes), 17.) + SEED * 31. + GLAZE * 7.;
             vec2 q = vec2(fract(lanes) - .5, vObj.y / max(vTop, .01));
@@ -520,7 +522,7 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
             vec3 skin_ = normalize(coatN - vAcross * (rx * 2.6 + s2 * .42) - vAlong * (ry * 2.4 + s1 * .34));
             vec3 to_ = normalize(vViewPosition);
             float turned_ = 1. - clamp(dot(skin_, to_), 0., 1.);
-            float mirror_ = (.10 + .62 * turned_ * turned_ * turned_) * glassy_;
+            float mirror_ = (.10 + .62 * turned_ * turned_ * turned_) * glassy_ * turns_;
             glint_ = furnace(inverseTransformDirection(reflect(-to_, skin_), viewMatrix)) * mirror_;
             veil_ = mirror_;
             /* a bead is thick and a little behind the wall in heat; its edge is where the light bends away */
