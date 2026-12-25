@@ -550,6 +550,25 @@ test('every press is seen at once, however slow the line is', async ({ page }) =
   await arrived(page);
 });
 
+test('what a hand has done to the clay can be taken back beside it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'pulled with a mouse');
+  await page.goto('./?lang=en');
+  test.skip(!(await lit(page)), 'needs a graphics chip');
+  await expect(page.locator('.touch')).toHaveClass(/on/, { timeout: 20_000 });
+  const tag = await page.locator('.touch').boundingBox();
+  if (!tag) throw new Error('no clay');
+  const [x, y] = [tag.x + tag.width / 2 + 60, tag.y + tag.height + 120];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 170, y, { steps: 12 });
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  await expect(page.locator('html')).toHaveClass(/touched/);
+  await page.locator('.undo').click({ timeout: 20_000 });
+  await expect(page.locator('html')).not.toHaveClass(/touched/);
+  await expect(page.locator('.undo')).not.toHaveClass(/on/);
+});
+
 test('a messenger gets a whole address and a picture of the right size', async ({ request }) => {
   for (const at of ['./', 'ru/', 'order/', 'ru/kiln/']) {
     const html = await (await request.get(at)).text();

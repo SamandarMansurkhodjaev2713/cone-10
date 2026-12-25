@@ -104,7 +104,7 @@ export function blaze(fire: IUniform<number>, time: IUniform<number>): Instanced
       /* ribbons: the ridge of a slow noise that is stretched along the way up */
       float a = 1. - abs(vnoise(vec3(x * 2.3 + vSeed, y * 3.2 - t * 1.7, t * .30 + vSeed)) * 2. - 1.);
       float b = 1. - abs(vnoise(vec3(x * 5.1 - vSeed, y * 7.0 - t * 3.1, t * .45 + 3.)) * 2. - 1.);
-      float torn = vnoise(vec3(x * 3.0, y * 5.0 - t * 2.4, vSeed + t * .2));
+      float torn = vnoise(vec3(x * 3.0, y * 5.0 - t * 2.4, vSeed + t * .2)) * .74 + vnoise(vec3(x * 11., y * 15. - t * 5.2, vSeed + 2.)) * .26;
       float d = env * smoothstep(.62, 1., a * .74 + b * .30) * smoothstep(.22, .62, torn);
       vec3 c = mix(vec3(1.25, .30, .025), vec3(2.3, 1.10, .24), smoothstep(.10, .55, d));
       c = mix(c, vec3(3.6, 2.75, 1.35), smoothstep(.55, 1., d));
@@ -115,7 +115,7 @@ export function blaze(fire: IUniform<number>, time: IUniform<number>): Instanced
   const m = new Matrix4();
   TONGUES.forEach(([x, z], i) => mesh.setMatrixAt(i, m.makeTranslation(x, -0.06, z)));
   mesh.frustumCulled = false;
-  mesh.renderOrder = 6;
+  mesh.renderOrder = 4;
   return mesh;
 }
 

@@ -503,7 +503,7 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
           vec3 out_ = inverseTransformDirection(normal, viewMatrix), here_ = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz;
           float fire_ = fire(here_, out_) * (.18 + .82 * outside) * smoothstep(-.004, .03, vObj.y);
-          float cooler = (1. - outside) * 42. + sk.y * 58. - lip * 46. + (blotch - .5) * 40. + (grain - .5) * 26. - up_.y * 34. - smoothstep(.05, .0, vObj.y) * 40. - 24. - out_.z * 74. - (here_.z + .46) * 170.;
+          float cooler = (1. - outside) * 42. + sk.y * 58. - lip * 46. + (blotch - .5) * 40. + (grain - .5) * 26. - up_.y * 34. - smoothstep(.05, .0, vObj.y) * 40. + 6. - out_.z * 66. - (here_.z + .46) * 150.;
           /* molten glaze is glass on the move: it creeps down the wall in strings and waits in every ring */
           if (uGlazed > .5 && uHeat > 1000. && uRaw > .001) {
             /* dust melts in islands, and the islands run together */
@@ -528,7 +528,7 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
             glint_ = furnace(inverseTransformDirection(reflect(-to_, skin_), viewMatrix)) * mirror_;
             veil_ = mirror_;
             /* a bead is thick and a little behind the wall in heat; its edge is where the light bends away */
-            cooler -= glassy_ * (r0 * 26. + min(1., length(vec2(rx * 3.2, ry * 2.6))) * 44.);
+            cooler -= glassy_ * (r0 * 12. + min(1., length(vec2(rx * 3.2, ry * 2.6))) * 30.);
           }
           totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.92 + .17 * outside * (dragged - .5)) * (1. - veil_) + FLAME * fire_ * (.30 + .16 * (dragged - .5)) + glint_;
         }`,

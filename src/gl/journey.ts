@@ -1387,7 +1387,7 @@ export class Journey {
     this.kilnView.glow = ease(420, 900, heat) * (at > 5.7 ? 0.5 : 1);
     // Red heat is dim, and the eye opens up to it: the edges and the glaze have to be seen in it.
     const dim = ease(620, 780, heat) * (1 - ease(830, 960, heat));
-    this.kilnView.exposure = lerp(1.0, 0.92, ease(900, 1285, heat)) * (1 + 0.8 * dim);
+    this.kilnView.exposure = lerp(1.0, 0.84, ease(900, 1285, heat)) * (1 + 0.8 * dim);
     this.kilnView.glow *= 1 - 0.55 * ease(1050, 1285, heat);
     // Behind the kiln it is night while it cools; on the third morning the workshop is light.
     const morning = ease(6.02, 6.2, at);

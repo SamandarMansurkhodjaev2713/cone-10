@@ -1187,6 +1187,9 @@ html:not(.gl) .form .lead {
   visibility: visible;
   transition: clip-path 0.36s var(--heat);
 }
+.undo {
+  pointer-events: auto;
+}
 .undo:hover {
   background: #fff6e6;
 }

@@ -39,23 +39,24 @@ test.describe('clay', () => {
       [-1, 1],
       [-1, -1],
     ] as const;
+    // Every measure is taken at every row, and only the ones that are out of bounds are kept.
+    const wrong: string[] = [];
     for (const f of FORMS) {
-      const thrown = sizes(throwForm(f));
+      const good = throwForm(f);
+      const thrown = sizes(good);
+      const stands = ((good.r[0] ?? 0) * 2) / thrown.belly;
       const check = (c: ReturnType<typeof throwForm>, how: string) => {
         const { height, belly } = sizes(c);
-        expect(height / thrown.height, how).toBeGreaterThan(0.74);
-        expect(belly / thrown.belly, how).toBeLessThan(1.45);
+        const bent = (n: number) => Math.log((c.r[n] ?? 1) / (c.rest.r[n] ?? 1));
+        if (height < thrown.height * 0.74) wrong.push(`${how}: pressed flat`);
+        if (belly > thrown.belly * 1.45) wrong.push(`${how}: too wide`);
         // Never flatter than the potter's own form by much, and never as flat as a saucer.
-        expect(belly / height, how).toBeLessThan((thrown.belly / thrown.height) * 1.6);
-        expect(((c.r[0] ?? 0) * 2) / belly, how).toBeGreaterThan(
-          ((throwForm(f).r[0] ?? 0) * 2 * 0.66) / thrown.belly,
-        );
+        if (belly / height > (thrown.belly / thrown.height) * 1.6) wrong.push(`${how}: a saucer`);
+        if (((c.r[0] ?? 0) * 2) / belly < stands * 0.66) wrong.push(`${how}: no foot`);
         for (let i = 2; i < ROWS - 2; i++) {
-          expect(Number.isFinite(c.r[i]), how).toBe(true);
-          expect(c.z[i] ?? 0, how).toBeGreaterThan(c.z[i - 1] ?? 0);
-          // No kink: the bend from the thrown curve changes a little from row to row.
-          const k = (n: number) => Math.log((c.r[n] ?? 1) / (c.rest.r[n] ?? 1));
-          expect(Math.abs(k(i - 1) - 2 * k(i) + k(i + 1)), how).toBeLessThan(0.009);
+          if (!((c.z[i] ?? 0) > (c.z[i - 1] ?? 0))) wrong.push(`${how}: folded at ${i}`);
+          if (!(Math.abs(bent(i - 1) - 2 * bent(i) + bent(i + 1)) < 0.009))
+            wrong.push(`${how}: a kink at ${i}`);
         }
       };
       for (const row of [6, 20, 40, 60, 80, 95])
@@ -71,6 +72,7 @@ test.describe('clay', () => {
         if (i % 30 === 29) check(c, `${f.id} by many hands, ${n}`);
       }
     }
+    expect(wrong).toEqual([]);
   });
 });
 

@@ -27,7 +27,7 @@ export function wallAt(c: Clay, i: number): number {
     Math.hypot((c.r[b] ?? 0) - (c.r[a] ?? 0), (c.z[b] ?? 0) - (c.z[a] ?? 0)) / Math.max(1, b - a);
   return clamp(
     (c.mass[i] ?? 0) / (2 * Math.PI * (c.r[i] ?? 1) * Math.max(ds, 1e-5)),
-    0.0016,
+    0.0028,
     0.022,
   );
 }

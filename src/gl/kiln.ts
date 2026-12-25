@@ -591,8 +591,8 @@ export class Kiln {
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
           /* the arrises of the brick: what looks up at the fire is a little hotter than what looks down */
           float relief_ = ${brick ? '(inverseTransformDirection(normal, viewMatrix).y - normalize(vN).y) * 110.' : '0.'};
-          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? '150.' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26. - ${brick ? '150.' : '46.'} * smoothstep(560., 800., uHeat));
-          totalEmissiveRadiance += (heat(t) * (.80 + .30 * (1. - vTone.a)) + FLAME * fire(vW, inverseTransformDirection(normal, viewMatrix)) * ${brick ? '.10' : '.20'} * (.55 + .9 * sand) * vTone.a) * smoothstep(.0, .25, inside + .02);
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? 'mix(150., 70., smoothstep(800., 1200., uHeat))' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26. - ${brick ? '150.' : '46.'} * smoothstep(560., 800., uHeat) - ${brick ? '120.' : '70.'} * smoothstep(960., 1230., uHeat));
+          totalEmissiveRadiance += (heat(t) * (.80 + .30 * (1. - vTone.a)) * ${brick ? 'mix(1., .74 - .22 * smoothstep(.35, 1.35, vW.y), smoothstep(760., 1180., uHeat))' : 'mix(1., .84, smoothstep(900., 1200., uHeat))'} + FLAME * fire(vW, inverseTransformDirection(normal, viewMatrix)) * ${brick ? '.10' : '.20'} * (.55 + .9 * sand) * vTone.a) * smoothstep(.0, .25, inside + .02);
           }
           ${where === 'door' ? 'if (uShut > .001) { vec2 q = (vL.xy - vec2(.887, .989)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15)); }' : ''}
           }`,
