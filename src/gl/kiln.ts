@@ -20,6 +20,7 @@ import {
   Scene,
   SRGBColorSpace,
   Texture,
+  Vector2,
   Vector3,
   Vector4,
   type IUniform,
@@ -31,7 +32,7 @@ import { FORMS, GLAZES, type Kind } from '../state/forms';
 import { ceramic, type CeramicUniforms, ceramicUniforms, latheGeometry } from './ceramic';
 import { throwForm } from './clay';
 import { BARS, doorDepth, Masonry, TAKE } from './door';
-import { blaze, breathe, BURNERS, FIRE, flames } from './flames';
+import { besides, blaze, breathe, BURNERS, FIRE, flames } from './flames';
 import { HEAT, NOISE, noise } from './glsl';
 import { infill } from './infill';
 import skinUrl from '../assets/brick-skin.webp';
@@ -163,6 +164,7 @@ export class Kiln {
   private readonly gas: IUniform<number> = { value: 1 };
   /** How high the big flames stand, 0…1. */
   private readonly fire: IUniform<number> = { value: 0 };
+  private readonly aside: IUniform<Vector2> = { value: new Vector2() };
   readonly burn: IUniform<Vector4> = { value: new Vector4() };
   /** 0 when only the glow is left: paint nobody can see is not worked out. */
   readonly lit: IUniform<number> = { value: 1 };
@@ -226,7 +228,11 @@ export class Kiln {
       PLACES,
     );
     this.tiles.receiveShadow = true;
-    this.scene.add(this.tiles, flames(this.burn, this.time), blaze(this.fire, this.time));
+    this.scene.add(
+      this.tiles,
+      flames(this.burn, this.time),
+      blaze(this.fire, this.time, this.aside),
+    );
   }
 
   async load(download: Promise<ArrayBuffer>, calm = () => breath()): Promise<void> {
@@ -441,7 +447,7 @@ export class Kiln {
     const brick = name === 'brick';
     const shelf = name === 'shelf';
     m.customProgramCacheKey = () =>
-      `kiln-${where}-${bend ? 'bend' : tile || prop || brick || shelf ? name : 'still'}${veil ? '-veil' : ''}${take || bars ? `-${part}` : ''}`;
+      `kiln-${where}-${bend ? 'bend' : tile || prop || brick || shelf || name === 'mortar' ? name : 'still'}${veil ? '-veil' : ''}${take || bars ? `-${part}` : ''}`;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         uHeat: this.heat,
@@ -590,9 +596,11 @@ export class Kiln {
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat)); /* the lens stops down, so small differences show */
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
           /* the arrises of the brick: what looks up at the fire is a little hotter than what looks down */
+          /* no two joints were laid with the same trowel: some are open and burn, some are shut and only show */
+          float gap_ = uHeat > 640. ? vnoise(vW * vec3(9., 12., 9.) + 3.) : .5; gap_ = smoothstep(.22, .80, gap_);
           float relief_ = ${brick ? '(inverseTransformDirection(normal, viewMatrix).y - normalize(vN).y) * 110.' : '0.'};
-          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? 'mix(150., 70., smoothstep(800., 1200., uHeat))' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26. - ${brick ? '150.' : '46.'} * smoothstep(560., 800., uHeat) - ${brick ? '120.' : '70.'} * smoothstep(960., 1230., uHeat));
-          totalEmissiveRadiance += (heat(t) * (.80 + .30 * (1. - vTone.a)) * ${brick ? 'mix(1., .74 - .22 * smoothstep(.35, 1.35, vW.y), smoothstep(760., 1180., uHeat))' : 'mix(1., .84, smoothstep(900., 1200., uHeat))'} + FLAME * fire(vW, inverseTransformDirection(normal, viewMatrix)) * ${brick ? '.10' : '.20'} * (.55 + .9 * sand) * vTone.a) * smoothstep(.0, .25, inside + .02);
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? '(20. + 150. * gap_)' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26. - ${brick ? '150.' : '46.'} * smoothstep(560., 800., uHeat) - ${brick ? '120.' : '70.'} * smoothstep(960., 1230., uHeat)${name === 'mortar' ? ' - 210. * (1. - gap_)' : ''});
+          totalEmissiveRadiance += (heat(t) * (.80 + .30 * (1. - vTone.a)) * ${brick ? 'mix(1., .74 - .22 * smoothstep(.35, 1.35, vW.y), smoothstep(760., 1180., uHeat))' : name === 'mortar' ? '(.30 + .62 * gap_)' : 'mix(1., .84, smoothstep(900., 1200., uHeat))'} + FLAME * fire(vW, inverseTransformDirection(normal, viewMatrix)) * ${brick ? '.10' : '.20'} * (.55 + .9 * sand) * vTone.a) * smoothstep(.0, .25, inside + .02);
           }
           ${where === 'door' ? 'if (uShut > .001) { vec2 q = (vL.xy - vec2(.887, .989)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15)); }' : ''}
           }`,
@@ -788,6 +796,9 @@ export class Kiln {
     if (!this.masonry || place === this.notched) return;
     this.notched = place;
     const spot = placeAt(place);
+    // Where the piece stands on the back wall, seen by a lens that is always a little to one side.
+    const line = spot.x + Math.sign(spot.x || -1) * 0.12 * (spot.z + 0.85);
+    this.aside.value.set(besides(line), line);
     this.masonry.notch(spot.x, spot.y);
   }
   /** How many bricks have been touched so far: each one can be heard. */
