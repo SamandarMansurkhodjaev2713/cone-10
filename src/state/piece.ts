@@ -1,4 +1,4 @@
-import { type Clay, clone, ROWS, throwForm } from '../gl/clay';
+import { type Clay, clone, ROWS, tame, throwForm } from '../gl/clay';
 import { byBurner, type Firing, firings, onTop, PLACES } from './calendar';
 import { formOf, type Glaze, isGlaze, isKind, type Kind } from './forms';
 
@@ -74,7 +74,7 @@ function restore(): Piece {
       unpack(o['g'], 1e7),
     ];
     if (o['touched'] === true && r && z && mass && groove) {
-      fresh.clay = { r, z, mass, groove, shake: 0 };
+      fresh.clay = tame({ r, z, mass, groove, shake: 0, rest: fresh.clay.rest });
       fresh.touched = true;
     }
     if (o['firing'] === 1 || o['firing'] === 2 || o['firing'] === 3) fresh.firing = o['firing'];

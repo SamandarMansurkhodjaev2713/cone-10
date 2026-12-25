@@ -11,7 +11,7 @@ import {
   Vector4,
   type IUniform,
 } from 'three';
-import { BURNERS } from './flames';
+import { BURNERS, FIRE } from './flames';
 import { HEAT, NOISE, noise } from './glsl';
 import { PATH, type PathTextures } from './path';
 
@@ -149,7 +149,7 @@ vec3 furnace(vec3 r){
   joint = mix(joint, .12, smoothstep(.10, .45, length(vec2(dFdx(p.y), dFdy(p.y))) * 3.6 + length(vec2(dFdx(p.x), dFdy(p.x))) * 1.7));
   /* the door is behind the lens, and its brick loses heat to the workshop */
   float door = smoothstep(.30, .62, r.z);
-  vec3 c = heat(uHeat - 60. - 210. * door) * (1. - .42 * joint);
+  vec3 c = heat(uHeat - 60. - 210. * door) * (1. - .10 * joint);
   /* four tongues of flame, two on each side, with an edge like cut paper */
   float w = vnoise(vec3(r.z * 3.4, r.y * 2.2 - uTime * 2.1, 3. + step(0., r.x) * 9.)) - .5;
   float reach = .34 + .30 * vnoise(vec3(r.z * 2.6, uTime * 1.4, step(0., r.x) * 5.));
@@ -160,7 +160,7 @@ vec3 furnace(vec3 r){
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
-uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uRaw, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit, uGas; uniform vec3 uFinger, uFloor;
+uniform highp sampler2D uSkin; uniform float uTime, uWet, uFired, uGlazed, uRaw, uGlaze, uSeed, uRun, uRust, uHeat, uCrackle, uBlur, uLit; uniform vec3 uFinger, uFloor;
 varying vec3 vObj; varying float vPath, vAround, vStep, vTop, vPress;
 #ifdef MANY
 varying vec4 vLook;
@@ -177,6 +177,7 @@ varying vec4 vLook;
 ${NOISE}
 ${HEAT}
 ${BURNERS}
+${FIRE}
 ${MOLTEN}
 struct Skin { vec3 colour; float rough, coat, coatRough, thick; };
 /* Fingers climb about 5.5 mm per turn, so every ring is really one long spiral. */
@@ -499,9 +500,9 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
           totalEmissiveRadiance += uFloor * clear_ * (s.colour * .55 * smoothstep(.25, -.85, up_.y) + s.coat * (.04 + .5 * rim_) * smoothstep(.0, -.45, back_.y));
           totalEmissiveRadiance += s.colour * burners(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, up_) * .062 * (.35 + .65 * outside);
           float wide = mix(1., 1.55, smoothstep(950., 1285., uHeat));
-          /* seen along its skin fired clay gives off less light: every pot in the glow has a drawn edge */
-          float graze_ = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), edge_ = 1. - .5 * graze_ * graze_ * graze_ * graze_;
-          float cooler = (1. - outside) * 42. + sk.y * 58. - lip * 46. + (blotch - .5) * 40. + (grain - .5) * 26. - up_.y * 34. - smoothstep(.05, .0, vObj.y) * 40. - 20. - inverseTransformDirection(normal, viewMatrix).z * 104. + abs(inverseTransformDirection(normal, viewMatrix).x) * 26.;
+          vec3 out_ = inverseTransformDirection(normal, viewMatrix), here_ = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz;
+          float fire_ = fire(here_, out_) * (.18 + .82 * outside) * smoothstep(-.004, .03, vObj.y);
+          float cooler = (1. - outside) * 42. + sk.y * 58. - lip * 46. + (blotch - .5) * 40. + (grain - .5) * 26. - up_.y * 34. - smoothstep(.05, .0, vObj.y) * 40. - 24. - out_.z * 74. - (here_.z + .46) * 170.;
           /* molten glaze is glass on the move: it creeps down the wall in strings and waits in every ring */
           if (uGlazed > .5 && uHeat > 1000. && uRaw > .001) {
             /* dust melts in islands, and the islands run together */
@@ -526,9 +527,9 @@ export function ceramic(u: CeramicUniforms, opt: CeramicOptions = {}): MeshPhysi
             glint_ = furnace(inverseTransformDirection(reflect(-to_, skin_), viewMatrix)) * mirror_;
             veil_ = mirror_;
             /* a bead is thick and a little behind the wall in heat; its edge is where the light bends away */
-            cooler -= glassy_ * (r0 * 26. + min(1., length(vec2(rx * 3.2, ry * 2.6))) * 62.);
+            cooler -= glassy_ * (r0 * 26. + min(1., length(vec2(rx * 3.2, ry * 2.6))) * 44.);
           }
-          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.94 + .17 * outside * (dragged - .5)) * edge_ * (1. - veil_) + glint_;
+          totalEmissiveRadiance += heat(uHeat + step(300., uHeat) * cooler * wide) * (.92 + .17 * outside * (dragged - .5)) * (1. - veil_) + FLAME * fire_ * (.30 + .16 * (dragged - .5)) + glint_;
         }`,
       )
       .replace(

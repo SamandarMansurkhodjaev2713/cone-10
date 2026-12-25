@@ -14,26 +14,61 @@ test.describe('clay', () => {
     expect(c.mass.reduce((a, b) => a + b, 0)).toBeCloseTo(mass, 12);
   });
 
-  test('a wall pulled too thin starts to shake and gives way less', () => {
+  test('at its end the wall trembles and goes no further', () => {
     const c = throwForm(formOf('cup'));
-    for (let i = 0; i < 400; i++) {
-      pull(c, 60, 0.02, 0.02, 1 / 60);
-      settle(c, 1 / 60, 1);
-    }
+    for (let i = 0; i < 400; i++) pull(c, 60, 0.03, 0.03, 1 / 60);
+    const { height, belly } = sizes(c);
     expect(c.shake).toBeGreaterThan(0.2);
-    expect(sizes(c).height).toBeLessThanOrEqual(LIMIT.hMax + 1e-6);
-    for (const r of c.r) expect(r).toBeLessThanOrEqual(LIMIT.rMax + 1e-6);
+    for (let i = 0; i < 400; i++) pull(c, 60, 0.03, 0.03, 1 / 60);
+    expect(sizes(c).height).toBeCloseTo(height, 3);
+    expect(sizes(c).belly).toBeCloseTo(belly, 3);
+    expect(height).toBeLessThanOrEqual(LIMIT.hMax + 1e-6);
+    for (let i = 0; i < 120; i++) settle(c, 1 / 60);
+    expect(c.shake).toBe(0);
   });
 
-  test('any amount of rough handling leaves a section that can be drawn', () => {
+  test('whatever a stranger does, a pot comes out: a good foot, a round wall, no flying saucer', () => {
+    // One long pull each way at every height, and then the same hands all over the place.
+    const ways = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+    ] as const;
     for (const f of FORMS) {
+      const thrown = sizes(throwForm(f));
+      const check = (c: ReturnType<typeof throwForm>, how: string) => {
+        const { height, belly } = sizes(c);
+        expect(height / thrown.height, how).toBeGreaterThan(0.74);
+        expect(belly / thrown.belly, how).toBeLessThan(1.45);
+        // Never flatter than the potter's own form by more than a third.
+        expect(belly / height, how).toBeLessThan((thrown.belly / thrown.height) * 1.5);
+        expect(((c.r[0] ?? 0) * 2) / belly, how).toBeGreaterThan(
+          ((throwForm(f).r[0] ?? 0) * 2 * 0.72) / thrown.belly,
+        );
+        for (let i = 2; i < ROWS - 2; i++) {
+          expect(Number.isFinite(c.r[i]), how).toBe(true);
+          expect(c.z[i] ?? 0, how).toBeGreaterThan(c.z[i - 1] ?? 0);
+          // No kink: the bend from the thrown curve changes a little from row to row.
+          const k = (n: number) => Math.log((c.r[n] ?? 1) / (c.rest.r[n] ?? 1));
+          expect(Math.abs(k(i - 1) - 2 * k(i) + k(i + 1)), how).toBeLessThan(0.012);
+        }
+      };
+      for (const row of [6, 20, 40, 60, 80, 95])
+        for (const [x, y] of ways) {
+          const c = throwForm(f);
+          for (let i = 0; i < 300; i++) pull(c, row, x * 0.08, y * 0.08, 1 / 60);
+          check(c, `${f.id} at ${row} by ${x} ${y}`);
+        }
       const c = throwForm(f);
-      for (let i = 0; i < 500; i++)
-        pull(c, 5 + ((i * 37) % (ROWS - 6)), Math.sin(i) * 0.05, Math.cos(i * 1.7) * 0.05, 1 / 30);
-      for (let i = 1; i < ROWS; i++) {
-        expect(Number.isFinite(c.r[i])).toBe(true);
-        expect(c.z[i] ?? 0).toBeGreaterThan(c.z[i - 1] ?? 0);
-        expect(c.r[i] ?? 0).toBeGreaterThanOrEqual(LIMIT.rMin - 1e-6);
+      for (let i = 0; i < 900; i++) {
+        const n = Math.floor(i / 30);
+        pull(c, 5 + ((n * 37) % 90), Math.sin(n * 2.4) * 0.08, Math.cos(n * 1.7) * 0.05, 1 / 30);
+        if (i % 30 === 29) check(c, `${f.id} by many hands, ${n}`);
       }
     }
   });

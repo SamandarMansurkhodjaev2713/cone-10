@@ -19,7 +19,7 @@ import {
   wallOut,
 } from './clay';
 import { Digits } from './digits';
-import { behind, fit, Kiln, placeAt } from './kiln';
+import { fit, Kiln, placeAt } from './kiln';
 import { workshopLight } from './light';
 import { Pot, potGeometry } from './pot';
 import { Room } from './room';
@@ -781,11 +781,10 @@ export class Journey {
         const dx = h.x - h.r0 - (this.shown.r[h.row] ?? 0);
         const dy = h.y - h.z0 - (this.shown.z[h.row] ?? 0);
         pull(this.shown, h.row, dx * 0.5, dy * 0.5, dt);
-        settle(this.shown, dt, 1);
         this.reshape();
         this.lastTouch = performance.now();
         busy = true;
-      } else if (settle(this.shown, dt, clamp(this.speed / 5))) {
+      } else if (settle(this.shown, dt)) {
         this.reshape();
         busy = true;
       }
@@ -1329,7 +1328,7 @@ export class Journey {
     u.uFired.value = past ? 2 : 2 * ease(500, 1150, heat);
     u.uGlazed.value = 1;
     u.uRaw.value = raw;
-    u.uHeat.value = heat + 8 - (past ? 0 : behind(heat));
+    u.uHeat.value = heat + 8;
     const gas = at < 5 ? 1 : 1 - ease(5.04, 5.16, at);
     u.uGas.value = gas;
     u.uCrackle.value = ease(6.3, 7, at);

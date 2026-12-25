@@ -1,17 +1,11 @@
 import type { Journey, Walk } from '../gl/journey';
-import { LIMIT, measure, type Sizes, sizes, wallAt } from '../gl/clay';
+import { measure, reach, type Sizes, sizes, wallAt } from '../gl/clay';
 import { onPiece, piece, setGlaze, setKind } from '../state/piece';
 import { isGlaze, isKind } from '../state/forms';
 import { $, $$, onLang, put, root, still, t, upright as phone } from './copy';
 import { dayAt } from '../state/week';
 import { choose, facts, plan, stateOf, taken } from './facts';
 import { sound } from './sound';
-
-const RANGE: Record<keyof Sizes, [number, number]> = {
-  height: [LIMIT.hMin, LIMIT.hMax],
-  belly: [0.05, LIMIT.rMax * 2],
-  rim: [LIMIT.rMin * 2, LIMIT.rMax * 2],
-};
 
 /** The home page: scroll is the temperature, the canvas is the kiln, the clay is the visitor's. */
 export function firingPage(): void {
@@ -218,13 +212,14 @@ export function firingPage(): void {
     r.addEventListener('change', () => isKind(r.value) && setKind(r.value));
   for (const r of $$<HTMLInputElement>('input[name="glaze"]'))
     r.addEventListener('change', () => isGlaze(r.value) && setGlaze(r.value));
-  $('.reset')?.addEventListener('click', () => setKind(piece.kind));
+  $('.undo')?.addEventListener('click', () => setKind(piece.kind));
   const ranges = $$<HTMLInputElement>('[data-size]');
+  const live = () => world?.live ?? piece.clay;
   const showSizes = () => {
-    const s = sizes(world?.live ?? piece.clay);
+    const s = sizes(live());
     for (const r of ranges) {
       const key = r.dataset['size'] as keyof Sizes;
-      const [a, b] = RANGE[key];
+      const [a, b] = reach(live(), key);
       if (document.activeElement !== r)
         r.value = String(Math.round(((s[key] - a) / (b - a)) * 100));
       const text = t.cm(s[key]);
@@ -236,7 +231,7 @@ export function firingPage(): void {
   for (const r of ranges)
     r.addEventListener('input', () => {
       const key = r.dataset['size'] as keyof Sizes;
-      const [a, b] = RANGE[key];
+      const [a, b] = reach(live(), key);
       const to = a + ((b - a) * Number(r.value)) / 100;
       if (world) world.edit((c) => measure(c, key, to));
       else measure(piece.clay, key, to);
@@ -308,6 +303,7 @@ export function firingPage(): void {
     let shown = '';
     let shownPeek = -1;
     const touch = $('.touch');
+    const undo = $('.undo');
     for (const b of outcomes) b.disabled = false;
     onLang(() => {
       shown = '';
@@ -361,7 +357,7 @@ export function firingPage(): void {
         const c = j.live;
         let thin = 1;
         for (let i = 12; i < c.r.length - 2; i++) thin = Math.min(thin, wallAt(c, i));
-        const weak = c.shake > 0.25;
+        const weak = c.shake > 0.12;
         const says = !show ? '' : weak ? t.form.thin : t.form.wall((thin * 1000).toFixed(1));
         if (wall.textContent !== says) wall.textContent = says;
         wall.classList.toggle('thin', weak);
@@ -369,7 +365,14 @@ export function firingPage(): void {
       const found = j.walk.at > 6.44 && j.walk.at < 6.95;
       here?.classList.toggle('on', found && j.walk.at > 6.5 && j.walk.at < 6.88);
       touch?.classList.toggle('on', j.walk.at < 0.9 && !j.moving);
-      if (touch && j.walk.at < 1.1) follows(touch, j.tip('wheel'));
+      // Once it has been pulled the same place offers the way back, as soon as the hand is off.
+      const back = piece.touched && !j.moving && !j.holding && j.walk.at < 1.12;
+      undo?.classList.toggle('on', back);
+      if (touch && j.walk.at < 1.2) {
+        const lip = j.tip('wheel');
+        follows(touch, lip);
+        if (undo) follows(undo, lip);
+      }
       const loading = Math.abs(j.walk.at - 3) < 0.15;
       const label = found ? here : loading ? mine : null;
       if (label) follows(label, j.tip('kiln'), loading ? 3 : -1);

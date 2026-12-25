@@ -31,7 +31,7 @@ import { FORMS, GLAZES, type Kind } from '../state/forms';
 import { ceramic, type CeramicUniforms, ceramicUniforms, latheGeometry } from './ceramic';
 import { throwForm } from './clay';
 import { BARS, doorDepth, Masonry, TAKE } from './door';
-import { breathe, BURNERS, flames } from './flames';
+import { blaze, breathe, BURNERS, FIRE, flames } from './flames';
 import { HEAT, NOISE, noise } from './glsl';
 import { infill } from './infill';
 import skinUrl from '../assets/brick-skin.webp';
@@ -155,21 +155,14 @@ export const placeAt = (id: number): Vector3 =>
 /** How much a piece shrinks to share a shelf with six others. */
 export const fit = (belly: number, height: number) => Math.min(1, 0.071 / belly, 0.235 / height);
 
-/**
- * While it gets hotter the ware is behind the walls by some fifty degrees. At one and the same heat
- * everything in a kiln glows alike, and a pot before its wall cannot be seen.
- */
-export const behind = (heat: number): number => {
-  const up = Math.min(1, Math.max(0, (heat - 600) / 160));
-  const even = Math.min(1, Math.max(0, (1190 - heat) / 130));
-  return 52 * up * even;
-};
-
 export class Kiln {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(30, 1, 0.02, 9);
   readonly heat: IUniform<number> = { value: 20 };
   readonly time: IUniform<number> = { value: 0 };
+  private readonly gas: IUniform<number> = { value: 1 };
+  /** How high the big flames stand, 0…1. */
+  private readonly fire: IUniform<number> = { value: 0 };
   readonly burn: IUniform<Vector4> = { value: new Vector4() };
   /** 0 when only the glow is left: paint nobody can see is not worked out. */
   readonly lit: IUniform<number> = { value: 1 };
@@ -233,7 +226,7 @@ export class Kiln {
       PLACES,
     );
     this.tiles.receiveShadow = true;
-    this.scene.add(this.tiles, flames(this.burn, this.time));
+    this.scene.add(this.tiles, flames(this.burn, this.time), blaze(this.fire, this.time));
   }
 
   async load(download: Promise<ArrayBuffer>, calm = () => breath()): Promise<void> {
@@ -461,6 +454,7 @@ export class Kiln {
         uOut: this.out,
         uBurn: this.burn,
         uLit: this.lit,
+        uGas: this.gas,
         ...noise,
         uSkinMap: this.skin,
         uHighMap: this.high,
@@ -486,7 +480,7 @@ export class Kiln {
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL, vN; uniform float uHeat, uTime, uOffset, uProp, uShut, uLit;\n${NOISE}\n${HEAT}\n${BURNERS}${brick ? SKIN : ''}${bend ? `varying vec4 vC; uniform float uNumber;\n${STAMP}` : ''}`,
+          `#include <common>\nvarying vec4 vTone; varying vec3 vW, vL, vN; uniform float uHeat, uTime, uOffset, uProp, uShut, uLit;\n${NOISE}\n${HEAT}\n${BURNERS}\n${FIRE}${brick ? SKIN : ''}${bend ? `varying vec4 vC; uniform float uNumber;\n${STAMP}` : ''}`,
         )
         .replace(
           '#include <color_fragment>',
@@ -597,8 +591,8 @@ export class Kiln {
           float t = 20. + (uHeat - 20.) * mix(.24, 1., inside);
           /* the arrises of the brick: what looks up at the fire is a little hotter than what looks down */
           float relief_ = ${brick ? '(inverseTransformDirection(normal, viewMatrix).y - normalize(vN).y) * 110.' : '0.'};
-          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? '150.' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26.);
-          totalEmissiveRadiance += heat(t) * (.86 + .30 * (1. - vTone.a)) * smoothstep(.0, .25, inside + .02);
+          t += step(300., uHeat) * inside * (uOffset * wide - inverseTransformDirection(normal, viewMatrix).z * (uOffset < -90. ? 110. : 34.) * wide + relief_ + (1. - vTone.a) * 62. + deep_ * ${brick ? '150.' : '90.'} + (vTone.g - .9) * 230. + flame * (lick - .30) * 150. + (sand - .5) * ${brick ? '84.' : shelf ? '78.' : '40.'} - (1. - side) * 26. - ${brick ? '150.' : '46.'} * smoothstep(560., 800., uHeat));
+          totalEmissiveRadiance += (heat(t) * (.80 + .30 * (1. - vTone.a)) + FLAME * fire(vW, inverseTransformDirection(normal, viewMatrix)) * ${brick ? '.10' : '.20'} * (.55 + .9 * sand) * vTone.a) * smoothstep(.0, .25, inside + .02);
           }
           ${where === 'door' ? 'if (uShut > .001) { vec2 q = (vL.xy - vec2(.887, .989)) * vec2(.8, 1.); totalEmissiveRadiance += diffuseColor.rgb * heat(uHeat + 120.) * uShut * (.75 * exp(-length(q) / .040) + .16 * exp(-length(q) / .15)); }' : ''}
           }`,
@@ -749,6 +743,8 @@ export class Kiln {
   }): void {
     this.heat.value = o.heat;
     this.time.value = o.time;
+    this.gas.value = o.gas;
+    this.fire.value = o.gas * Math.min(1, Math.max(0, (o.heat - 640) / 260));
     breathe(this.burn.value, o.burn, o.time);
     this.lit.value = o.day > 0.001 || o.burn > 0.001 ? 1 : 0;
     this.others.value = this.lit.value * o.shade;
@@ -765,7 +761,7 @@ export class Kiln {
     this.floor.setScalar(0.24 * this.indoors);
     const u = this.guests[0]?.u;
     if (u) {
-      u.uHeat.value = o.heat - (this.after ? 0 : behind(o.heat));
+      u.uHeat.value = o.heat;
       u.uFired.value = o.fired;
       u.uGlazed.value = 1;
       u.uRaw.value = o.raw;

@@ -2,10 +2,7 @@ import type { Form } from '../state/forms';
 
 /** Rows of clay from the foot to the lip. Each row keeps its own mass, so a stretched wall gets thinner. */
 export const ROWS = 96;
-/** Thinnest wall that still stands, metres. Below SOFT it starts to shake. */
-const THIN = 0.0026;
-const SOFT = 0.0036;
-export const LIMIT = { rMin: 0.011, rMax: 0.15, hMin: 0.028, hMax: 0.262 };
+export const LIMIT = { rMin: 0.011, rMax: 0.15, hMin: 0.021, hMax: 0.262 };
 
 export interface Clay {
   r: Float32Array;
@@ -14,8 +11,10 @@ export interface Clay {
   mass: Float32Array;
   /** Finger grooves, metres, negative is a hollow. */
   groove: Float32Array;
-  /** 0 steady … 1 about to fold. */
+  /** 0 steady, up to a third while the hand asks for more than the clay will give. */
   shake: number;
+  /** The section as the potter threw it. The hand bends that curve and never leaves it altogether. */
+  rest: { r: Float32Array; z: Float32Array };
 }
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -59,8 +58,10 @@ export function throwForm(form: Form): Clay {
     mass: new Float32Array(ROWS),
     groove: new Float32Array(ROWS),
     shake: 0,
+    rest: { r: new Float32Array(ROWS), z: new Float32Array(ROWS) },
   };
   resample(dense, c);
+  c.rest = { r: c.r.slice(), z: c.z.slice() };
   for (let i = 0; i < ROWS; i++) {
     const t = i / (ROWS - 1);
     const wall = form.wall[0] + (form.wall[1] - form.wall[0]) * smooth(Math.min(1, t * 1.15));
@@ -133,6 +134,7 @@ export function lump(to: Clay): Clay {
 }
 
 export function mix(a: Clay, b: Clay, t: number, out: Clay): void {
+  out.rest = b.rest;
   const rise = smooth(clamp(t, 0, 1));
   const open = smooth(clamp((t - 0.22) / 0.78, 0, 1));
   for (let i = 0; i < ROWS; i++) {
@@ -149,6 +151,7 @@ export const clone = (c: Clay): Clay => ({
   mass: c.mass.slice(),
   groove: c.groove.slice(),
   shake: c.shake,
+  rest: c.rest,
 });
 
 /** Row whose height is nearest to `y`, searched from the outside. */
@@ -166,73 +169,124 @@ export function rowAt(c: Clay, y: number, x: number): number {
 }
 
 /**
- * One moment of a hand on the wall. `row` is where the fingers hold, dx/dy how far they want to go.
- * Wet clay gives way in proportion to its thickness; a thin wall slips under the fingers instead.
+ * What a pair of hands may ask of this pot. The section is the one the potter threw, times a gentle
+ * curve: `tall` stretches it whole, `bend` lets every row out or in. Neither has a wall at its end,
+ * the clay only gives less and less, so whatever a stranger does to it, it is still a pot.
  */
-export function pull(c: Clay, row: number, dx: number, dy: number, dt: number): void {
-  const sigma = 8.5;
-  const give = clamp((wallAt(c, row) - THIN) / 0.0032, 0.06, 1);
-  const most = 0.32 * dt;
-  const push = clamp(dx, -most, most) * give;
-  const lift = clamp(dy, -most, most) * (dy > 0 ? give : 1);
-  const height = c.z[ROWS - 1] ?? 0.1;
-  const up = lift > 0 ? Math.min(lift, LIMIT.hMax - height) : Math.max(lift, LIMIT.hMin - height);
+const TALLER = 1.5;
+const LOWER = 0.76;
+const IN = 0.34;
+/** A tall pot is a slender one: there is only so much clay on the wheel. */
+const slim = (tall: number) => tall ** -0.25;
+const top = (z: Float32Array) => z[ROWS - 1] ?? 0.1;
+const widest = (r: Float32Array) => r.reduce((a, b) => Math.max(a, b), 0);
+
+const lowest = (c: Clay) => Math.max(LOWER, LIMIT.hMin / top(c.rest.z));
+const highest = (c: Clay) => Math.min(TALLER, LIMIT.hMax / top(c.rest.z));
+/** A flat pot may not be let out as far as a tall one: that would be a saucer from outer space. */
+const out = (c: Clay, tall: number) =>
+  Math.min(
+    clamp(0.3 + 0.7 * Math.log(tall), 0.07, 0.36),
+    Math.log(LIMIT.rMax / (widest(c.rest.r) * slim(tall))),
+  );
+/** The foot carries the rest and gives way least of all. */
+const loose = (i: number) => 0.45 + 0.55 * smooth(clamp(i / 36, 0, 1));
+
+const bend = new Float32Array(ROWS);
+/** Reads the clay back as the two numbers above. */
+function read(c: Clay): number {
+  const tall = clamp(top(c.z) / top(c.rest.z), lowest(c), highest(c));
+  const s = slim(tall);
+  for (let i = 0; i < ROWS; i++) bend[i] = Math.log((c.r[i] ?? 1) / ((c.rest.r[i] ?? 1) * s));
+  return tall;
+}
+function write(c: Clay, tall: number): void {
+  const s = slim(tall);
   for (let i = 0; i < ROWS; i++) {
-    const g = Math.exp(-(((i - row) / sigma) ** 2) / 2);
-    c.r[i] = clamp((c.r[i] ?? 0) + push * g, LIMIT.rMin, LIMIT.rMax);
-    const carried =
-      i >= row ? 1 : smooth(row === 0 ? 1 : i / row) * 0.5 + (0.5 * i) / Math.max(1, row);
-    c.z[i] = Math.max(0, (c.z[i] ?? 0) + up * carried);
-    // Two fingertips: a hollow with a small ridge pushed up beside it.
+    c.r[i] = clamp((c.rest.r[i] ?? 0) * s * Math.exp(bend[i] ?? 0), LIMIT.rMin, LIMIT.rMax);
+    c.z[i] = (c.rest.z[i] ?? 0) * tall;
+  }
+}
+
+/** Room left at a row in one direction: 1 free, 0 not a hair further. */
+const room = (i: number, way: number, wide: number) => {
+  const end = (way > 0 ? wide : IN) * loose(i);
+  return clamp((end - Math.sign(way) * (bend[i] ?? 0)) / end, 0, 1);
+};
+
+/** Bends the curve round a row by `by`, less where it has already given what it had. */
+function press(row: number, by: number, spread: number, wide: number): void {
+  for (let i = 0; i < ROWS; i++) {
+    const g = 0.16 + 0.84 * Math.exp(-(((i - row) / spread) ** 2) / 2);
+    const left = room(i, by, wide);
+    const end = (by > 0 ? wide : IN) * loose(i) * left;
+    bend[i] =
+      (bend[i] ?? 0) + Math.sign(by) * Math.min(Math.abs(by) * g * smooth(left ** 0.6), end);
+  }
+}
+
+/** Takes out what no hand could have made: too far for this height, or a kink in the curve. */
+function ease(c: Clay, tall: number, k: number): void {
+  const wide = out(c, tall);
+  for (let i = 0; i < ROWS; i++) {
+    const b = bend[i] ?? 0;
+    bend[i] = b + (clamp(b, -IN * loose(i), wide * loose(i)) - b) * k;
+  }
+  let before = bend[0] ?? 0;
+  for (let i = 1; i < ROWS - 1; i++) {
+    const b = bend[i] ?? 0;
+    bend[i] = b + ((before + (bend[i + 1] ?? 0)) / 2 - b) * 0.5;
+    before = b;
+  }
+}
+
+/** Clay that comes from an earlier visit is brought within reach of the same hands. */
+export function tame(c: Clay): Clay {
+  const tall = read(c);
+  for (let k = 0; k < 60; k++) ease(c, tall, 1);
+  write(c, tall);
+  return c;
+}
+
+/** One moment of a hand on the wall. `row` is where the fingers hold, dx/dy how far they want to go. */
+export function pull(c: Clay, row: number, dx: number, dy: number, dt: number): void {
+  let tall = read(c);
+  const most = 0.34 * dt;
+  const [a, b] = [lowest(c), highest(c)];
+  // The row under the finger goes with the finger, and the whole wall goes with the row.
+  const lift = clamp(dy, -most, most) / Math.max(c.z[row] ?? 0, top(c.z) * 0.45);
+  const above = clamp(
+    lift > 0 ? Math.log(b / tall) / Math.log(b) : Math.log(a / tall) / Math.log(a),
+    0,
+    1,
+  );
+  tall = clamp(tall * Math.exp(lift * smooth(above ** 0.6)), a, b);
+  const wide = out(c, tall);
+  const push = clamp(dx, -most, most) / (c.r[row] ?? 0.05);
+  const beside = room(row, push, wide);
+  press(row, push * smooth(beside ** 0.6), 15, wide);
+  ease(c, tall, Math.min(1, dt * 12));
+  write(c, tall);
+
+  // Pulled past its end the wall trembles under the fingers, and goes nowhere.
+  const held = (want: number, left: number) =>
+    clamp(Math.abs(want) / 0.004, 0, 1) * smooth(clamp(1 - left * 5, 0, 1));
+  const strain = 0.3 * Math.max(held(dx, beside), held(dy, above));
+  c.shake += (strain - c.shake) * Math.min(1, dt * 9);
+
+  // Two fingertips: a hollow with a small ridge pushed up beside it.
+  const k = Math.min(1, dt * 9);
+  for (let i = Math.max(0, row - 8); i <= Math.min(ROWS - 1, row + 8); i++) {
     const f = (i - row) / 1.7;
     const depth = 0.0011 * Math.exp((-f * f) / 2) - 0.00035 * Math.exp(-((Math.abs(f) - 2.4) ** 2));
-    const k = Math.min(1, dt * 9);
-    if (Math.abs(f) < 5)
-      c.groove[i] = (c.groove[i] ?? 0) * (1 - k * Math.exp((-f * f) / 9)) - depth * k;
-  }
-  relax(c, row, 0.22);
-}
-
-function relax(c: Clay, row: number, strength: number): void {
-  for (let i = 1; i < ROWS - 1; i++) {
-    const near = Math.exp(-(((i - row) / 16) ** 2)) * strength;
-    c.r[i] = (c.r[i] ?? 0) + (((c.r[i - 1] ?? 0) + (c.r[i + 1] ?? 0)) / 2 - (c.r[i] ?? 0)) * near;
-    c.z[i] =
-      (c.z[i] ?? 0) + (((c.z[i - 1] ?? 0) + (c.z[i + 1] ?? 0)) / 2 - (c.z[i] ?? 0)) * near * 0.6;
-  }
-  c.r[ROWS - 1] =
-    (c.r[ROWS - 1] ?? 0) * 0.96 + (2 * (c.r[ROWS - 2] ?? 0) - (c.r[ROWS - 3] ?? 0)) * 0.04;
-  c.z[0] = 0;
-  for (let i = 1; i < ROWS; i++) {
-    const below = c.z[i - 1] ?? 0;
-    c.z[i] = Math.max(below + 0.00012, c.z[i] ?? 0);
-    // Clay will not hang out over the air further than this.
-    const reach = Math.max(0.0021, ((c.z[i] ?? 0) - below) * 3.2);
-    c.r[i] = clamp(c.r[i] ?? 0, (c.r[i - 1] ?? 0) - reach, (c.r[i - 1] ?? 0) + reach);
+    c.groove[i] = (c.groove[i] ?? 0) * (1 - k * Math.exp((-f * f) / 9)) - depth * k;
   }
 }
 
-/** What the clay does by itself between touches: a thin rim sways, sinks and flares. Returns true while moving. */
-export function settle(c: Clay, dt: number, spinning: number): boolean {
-  let weak = 0;
-  for (let i = 40; i < ROWS; i++)
-    weak = Math.max(weak, clamp((SOFT - wallAt(c, i)) / (SOFT - THIN), 0, 1));
-  const target = weak * spinning;
-  c.shake += (target - c.shake) * Math.min(1, dt * (target > c.shake ? 2.2 : 1.4));
-  if (c.shake < 0.004 && target === 0) {
-    c.shake = 0;
-    return false;
-  }
-  if (weak > 0.35 && spinning > 0.3) {
-    const sink = (weak - 0.35) * 0.0075 * dt;
-    const top = c.z[ROWS - 1] ?? 0;
-    for (let i = 30; i < ROWS; i++) {
-      const t = smooth((i - 30) / (ROWS - 30));
-      if (top > LIMIT.hMin) c.z[i] = (c.z[i] ?? 0) - sink * t;
-      // The slumping wall folds back on itself and gets thicker, so it stops by itself.
-      c.r[i] = clamp((c.r[i] ?? 0) - sink * 0.25 * t, LIMIT.rMin, LIMIT.rMax);
-    }
-  }
+/** What is left of the trembling once the hand is off. Returns true while it moves. */
+export function settle(c: Clay, dt: number): boolean {
+  if (c.shake === 0) return false;
+  c.shake = c.shake < 0.004 ? 0 : c.shake * Math.exp(-dt * 5);
   return true;
 }
 
@@ -247,24 +301,31 @@ export function sizes(c: Clay): Sizes {
   return { height: c.z[ROWS - 1] ?? 0, belly: belly * 2, rim: (c.r[ROWS - 1] ?? 0) * 2 };
 }
 
+/** From where to where one measure of this pot can be set, metres. */
+export function reach(c: Clay, what: keyof Sizes): [number, number] {
+  if (what === 'height') return [top(c.rest.z) * lowest(c), top(c.rest.z) * highest(c)];
+  const tall = clamp(top(c.z) / top(c.rest.z), lowest(c), highest(c));
+  const now = (what === 'rim' ? (c.rest.r[ROWS - 1] ?? 0) : widest(c.rest.r)) * slim(tall) * 2;
+  return [now * Math.exp(-IN), now * Math.exp(out(c, tall))];
+}
+
 /** The keyboard's way to the same clay: set one measure, the others follow the material. */
 export function measure(c: Clay, what: keyof Sizes, metres: number): void {
   const now = sizes(c)[what];
   if (now <= 0) return;
-  if (what === 'height') {
-    const k = clamp(metres, LIMIT.hMin, LIMIT.hMax) / now;
-    for (let i = 0; i < ROWS; i++) c.z[i] = (c.z[i] ?? 0) * k;
-    return;
+  let tall = read(c);
+  if (what === 'height') tall = clamp(metres / top(c.rest.z), lowest(c), highest(c));
+  else {
+    const row = what === 'rim' ? ROWS - 1 : c.r.indexOf(widest(c.r));
+    const wide = out(c, tall);
+    const by = Math.log(metres / now);
+    for (let i = 0; i < ROWS; i++) {
+      const g = 0.2 + 0.8 * Math.exp(-(((i - row) / 17) ** 2) / 2);
+      bend[i] = clamp((bend[i] ?? 0) + by * g, -IN * loose(i), wide * loose(i));
+    }
   }
-  const k = clamp(metres / 2, LIMIT.rMin, LIMIT.rMax) / (now / 2);
-  let widest = 0;
-  for (let i = 0; i < ROWS; i++) if ((c.r[i] ?? 0) > (c.r[widest] ?? 0)) widest = i;
-  const centre = what === 'rim' ? ROWS - 1 : Math.min(widest, ROWS - 20);
-  const spread = what === 'rim' ? 14 : 24;
-  for (let i = 0; i < ROWS; i++) {
-    const g = Math.exp(-(((i - centre) / spread) ** 2));
-    c.r[i] = clamp((c.r[i] ?? 0) * (1 + (k - 1) * g), LIMIT.rMin, LIMIT.rMax);
-  }
+  ease(c, tall, 1);
+  write(c, tall);
 }
 
 /** How far out the wall stands at a height, going down from the lip; below the foot it is the foot. */

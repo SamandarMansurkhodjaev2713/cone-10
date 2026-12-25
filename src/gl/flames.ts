@@ -37,6 +37,88 @@ vec3 burners(vec3 w, vec3 n){
 }
 `;
 
+/**
+ * What the fire lights when the whole kiln glows: a column of flame stands behind each bag wall, a bit
+ * further back than the ware, so a pot has two burning flanks and a darker face. That, and not the colour,
+ * is what makes it solid. The columns beat and lean, and never together.
+ */
+export const FIRE = /* glsl */ `
+uniform float uGas;
+float fire(vec3 w, vec3 n){
+  float sum = 0.;
+  for (int i = 0; i < 2; i++) {
+    float s = i == 0 ? -1. : 1., beat = .70 + .60 * vnoise(vec3(uTime * 2.3 + s * 4., w.y * 2.2 - uTime * 1.9, s * 7.));
+    vec3 l = vec3(s * .74, clamp(w.y + .12, .1, 1.15), -.64) - w; float d2 = dot(l, l);
+    sum += beat * max(dot(n, l) / sqrt(d2) * .86 + .14, 0.) / (d2 * 2.4 + .22);
+  }
+  return sum * smoothstep(640., 940., uHeat) * (.42 + .58 * uGas);
+}
+const vec3 FLAME = vec3(2.5, 1.12, .27);
+`;
+
+/** Where the tongues stand when the fire goes through the load: x, z, width, height, strength. */
+const TONGUES = [
+  [-0.68, -0.44, 0.36, 1.35, 1],
+  [0.68, -0.44, 0.36, 1.35, 1],
+  [-0.46, -0.84, 0.46, 1.5, 0.9],
+  [-0.12, -0.86, 0.5, 1.45, 0.75],
+  [0.22, -0.84, 0.46, 1.5, 0.8],
+  [0.52, -0.86, 0.5, 1.45, 0.9],
+  [0.05, -0.47, 0.42, 1.4, 0.28],
+] as const;
+
+/** The same gas at full bore: long ribbons that climb behind the ware, straw at the edge and white inside. */
+export function blaze(fire: IUniform<number>, time: IUniform<number>): InstancedMesh {
+  const sheet = new PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const look = new Float32Array(TONGUES.length * 4);
+  TONGUES.forEach(([, , w, h, k], i) => look.set([w, h, k, i * 5.7], i * 4));
+  sheet.setAttribute('aLook', new InstancedBufferAttribute(look, 4));
+  const material = new ShaderMaterial({
+    uniforms: { uFire: fire, uTime: time, ...noise },
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: CustomBlending,
+    blendEquation: AddEquation,
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneFactor,
+    vertexShader: /* glsl */ `
+    attribute vec4 aLook; uniform float uFire; varying vec2 vAt; varying float vK, vSeed;
+    void main(){
+      vK = uFire * aLook.z; vSeed = aLook.w; vAt = vec2(position.x * 2., position.y);
+      vec3 foot = instanceMatrix[3].xyz, eye = cameraPosition - foot; vec2 side = normalize(vec2(eye.z, -eye.x));
+      vec3 p = foot + vec3(side.x * position.x * aLook.x, position.y * aLook.y, side.y * position.x * aLook.x);
+      gl_Position = vK < .004 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.);
+    }`,
+    fragmentShader: /* glsl */ `
+    uniform float uTime; varying vec2 vAt; varying float vK, vSeed;
+    ${NOISE}
+    void main(){
+      float y = vAt.y, t = uTime;
+      float env = smoothstep(1., .30, abs(vAt.x)) * smoothstep(0., .05, y) * smoothstep(1., .62, y);
+      if (env < .004) discard;
+      float sway = (vnoise(vec3(y * 3.1 - t * 1.3, vSeed, t * .35)) - .5) * 1.1;
+      float x = vAt.x + sway;
+      /* ribbons: the ridge of a slow noise that is stretched along the way up */
+      float a = 1. - abs(vnoise(vec3(x * 2.3 + vSeed, y * 3.2 - t * 1.7, t * .30 + vSeed)) * 2. - 1.);
+      float b = 1. - abs(vnoise(vec3(x * 5.1 - vSeed, y * 7.0 - t * 3.1, t * .45 + 3.)) * 2. - 1.);
+      float torn = vnoise(vec3(x * 3.0, y * 5.0 - t * 2.4, vSeed + t * .2));
+      float d = env * smoothstep(.62, 1., a * .74 + b * .30) * smoothstep(.22, .62, torn);
+      vec3 c = mix(vec3(1.25, .30, .025), vec3(2.3, 1.10, .24), smoothstep(.10, .55, d));
+      c = mix(c, vec3(3.6, 2.75, 1.35), smoothstep(.55, 1., d));
+      gl_FragColor = vec4(c * d * vK, 0.);
+    }`,
+  });
+  const mesh = new InstancedMesh(sheet, material, TONGUES.length);
+  const m = new Matrix4();
+  TONGUES.forEach(([x, z], i) => mesh.setMatrixAt(i, m.makeTranslation(x, -0.06, z)));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  return mesh;
+}
+
 /** Gas on a low flame: blue where it leaves the port, orange where it runs out of air. */
 export function flames(burn: IUniform<Vector4>, time: IUniform<number>): InstancedMesh {
   const sheet = new PlaneGeometry(0.34, 0.66).translate(0, 0.33, 0);

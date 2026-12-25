@@ -1097,7 +1097,7 @@ html:not(.gl) main {
   isolation: isolate;
 }
 /* A still cannot be pulled. */
-html:not(.gl) .form :is(.lead, .reset) {
+html:not(.gl) .form .lead {
   display: none;
 }
 .copy {
@@ -1166,7 +1166,8 @@ html:not(.gl) .form :is(.lead, .reset) {
   right: calc(var(--edge) + 46px);
   bottom: max(20px, env(safe-area-inset-bottom));
 }
-.touch {
+.touch,
+.undo {
   position: fixed;
   z-index: 3;
   left: 0;
@@ -1180,15 +1181,20 @@ html:not(.gl) .form :is(.lead, .reset) {
     clip-path 0.3s var(--heat),
     visibility 0s 0.3s;
 }
-.touch.on {
-  clip-path: inset(0 0 -20px);
+.touch.on,
+.undo.on {
+  clip-path: inset(-8px -8px -20px);
   visibility: visible;
   transition: clip-path 0.36s var(--heat);
+}
+.undo:hover {
+  background: #fff6e6;
 }
 .touched .touch {
   display: none;
 }
-.touch::after {
+.touch::after,
+.undo::after {
   content: '';
   position: absolute;
   left: calc(50% - 8px);

@@ -42,14 +42,14 @@ export function home(c: Ctx): string {
   return `<canvas class="world" aria-hidden="true"></canvas>
 <nav class="scale" aria-label="${t.nav.curve}"><ol>${stop('clay', '20°', t.stops.clay)}${stop('glaze', '20°', t.stops.glaze)}${stop('place', '60°', t.stops.place)}${stop('quartz', '573°', t.stops.quartz)}${stop('cone', '1285°', t.stops.cone)}${stop('cooling', t.hours, t.stops.cooling)}${stop('open', '20°', t.stops.open)}</ol><i class="mercury"></i></nav>
 <main>
-<p class="tag touch" aria-hidden="true">${t.hero.touch}</p>
+<p class="tag touch" aria-hidden="true">${t.hero.touch}</p><button type="button" class="tag undo">${t.form.reset}</button>
 <section class="scene" id="clay" style="--hold: .5; --pass: -.25"><div class="stage">${firstMini}${firstPicture(c.root)}<div class="pull" aria-hidden="true"></div><div class="copy hero">
 <h1>${t.hero.title}</h1><p class="lead">${t.hero.lead}</p>${cardSlot}<p class="act">${cta(c)}</p></div><p class="tag next" data-next>${nextLine(c)}</p>${firstPlace}</div></section>
 <section class="scene" id="form" style="--hold: .9; --pass: .7"><div class="stage">${still('form')}<div class="pull" aria-hidden="true"></div><p class="tag wall" role="status"></p><div class="copy sheet pale form">
 <h2>${t.form.title}</h2><p class="lead wide-only">${t.form.lead}</p><p class="lead phone-only">${t.form.leadPhone}</p>
 <p class="picked"><b data-kind></b> <span data-price></span></p>
 <fieldset class="kinds"><legend>${t.form.pick}</legend>${FORMS.map((f) => `<label><input type="radio" name="kind" value="${f.id}"${f.id === 'jar' ? ' checked' : ''}><svg viewBox="4 2 72 60" aria-hidden="true"><path d="${outline(f.id)}"/></svg><span>${t.forms[f.id].name}</span></label>`).join('')}</fieldset>
-<details class="sizes"><summary>${t.form.sizes}</summary>${size('height')}${size('belly')}${size('rim')}</details><button type="button" class="line reset">${t.form.reset}</button></div></div></section>
+<details class="sizes"><summary>${t.form.sizes}</summary>${size('height')}${size('belly')}${size('rim')}</details></div></div></section>
 ${aside(1.13, 1.6, t.form.week, ' data-day')}
 ${aside(1.64, 1.96, t.form.dip)}
 <section class="scene" id="glaze" style="--hold: 1.1"><div class="stage">${still('glaze')}<div class="copy glazing"><div><h2>${t.glaze.title}</h2><p class="lead">${t.glaze.lead}</p></div>
