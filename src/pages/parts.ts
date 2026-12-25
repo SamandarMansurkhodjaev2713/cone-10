@@ -11,6 +11,9 @@ export interface Ctx {
   up: string;
   root: string;
 }
+/** Messengers and search engines want whole addresses: a relative picture is not opened by any of them. */
+export const HOST = 'https://samandarmansurkhodjaev2713.github.io/cone-10/';
+
 export const PATHS: Record<PageName, string> = {
   home: '',
   forms: 'forms/',
@@ -48,8 +51,9 @@ export function head(c: Ctx): string {
   const base = c.page === 'lost' ? '<base href="/">' : '';
   return `<meta charset="utf-8">${base}<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title><meta name="description" content="${t.description}"><meta name="theme-color" content="#bfd6c6">
-<meta property="og:title" content="${title}"><meta property="og:description" content="${t.description}"><meta property="og:type" content="website"><meta property="og:image" content="${root}cover.jpg">
-${c.page === 'lost' ? '<meta name="robots" content="noindex">' : `<link rel="alternate" hreflang="en" href="${root}${here}"><link rel="alternate" hreflang="ru" href="${root}ru/${here}">`}
+<meta property="og:title" content="${title}"><meta property="og:description" content="${t.description}"><meta property="og:type" content="website"><meta property="og:site_name" content="Cone 10"><meta property="og:locale" content="${t.lang === 'ru' ? 'ru_RU' : 'en_US'}">${c.page === 'lost' ? '' : `<meta property="og:url" content="${HOST}${t.lang === 'ru' ? 'ru/' : ''}${here}">`}
+<meta property="og:image" content="${HOST}cover.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+${c.page === 'lost' ? '<meta name="robots" content="noindex">' : `<link rel="alternate" hreflang="en" href="${HOST}${here}"><link rel="alternate" hreflang="ru" href="${HOST}ru/${here}">`}
 <link rel="icon" href="${root}icon.svg" type="image/svg+xml">
 <link rel="preload" href="${root}fonts/coustard-b.woff2" as="font" type="font/woff2" crossorigin>${t.lang === 'ru' ? `<link rel="preload" href="${root}fonts/bitter-c.woff2" as="font" type="font/woff2" crossorigin>` : ''}
 <script>(function(d,l){d.classList.add('js');['pageswap','pagereveal'].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition,no=function(){};if(v)[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(no)})})});addEventListener('unhandledrejection',function(e){if(/ViewTransition/.test(e.reason&&e.reason.message))e.preventDefault()});var s=null;try{s=localStorage.getItem('cone10.lang')}catch(e){}

@@ -544,10 +544,46 @@ test('every press is seen at once, however slow the line is', async ({ page }) =
   expect(await seen('.lang', '.wiping')).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(page.locator('.wiping')).toHaveCount(0);
-  expect(await seen('.listen', '.hear[aria-pressed="true"]')).toBe(true);
+  expect(await seen('.listen', '.ringing .hear[aria-pressed="true"]')).toBe(true);
   expect(await seen('.hero .glazed', '.going .glazed[data-going]')).toBe(true);
   await page.waitForURL(/order/);
   await arrived(page);
+});
+
+test('a messenger gets a whole address and a picture of the right size', async ({ request }) => {
+  for (const at of ['./', 'ru/', 'order/', 'ru/kiln/']) {
+    const html = await (await request.get(at)).text();
+    expect(html, at).toMatch(/property="og:image" content="https:\/\/[^"]+\/cone-10\/cover\.jpg"/);
+    expect(html, at).toContain('name="twitter:card" content="summary_large_image"');
+  }
+  const cover = await (await request.get('cover.jpg')).body();
+  expect(cover.byteLength).toBeLessThan(300_000);
+});
+
+test('an impatient wheel never leaves a panel under the header', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone the panels stand at the bottom');
+  for (const [width, height] of [
+    [1512, 830],
+    [1440, 780],
+    [1280, 720],
+  ] as const)
+    for (const lang of ['./?lang=en', 'ru/']) {
+      await page.setViewportSize({ width, height });
+      await page.goto(lang);
+      for (const id of ['form', 'place']) {
+        await hold(page, id);
+        await page.evaluate(() => document.fonts.ready);
+        const [title, head] = await page.evaluate(
+          (id) =>
+            [`#${id} h2`, '.top'].map((s) => {
+              const r = document.querySelector(s)?.getBoundingClientRect();
+              return s === '.top' ? (r?.bottom ?? 0) : (r?.top ?? 0);
+            }),
+          id,
+        );
+        expect(title, `${id} ${lang} at ${width}`).toBeGreaterThan((head ?? 0) - 8);
+      }
+    }
 });
 
 test('the clay is on the wheel before the scene is, and its tag waits for the scene', async ({

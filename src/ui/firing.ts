@@ -40,8 +40,9 @@ export function firingPage(): void {
       return { top: s.offsetTop, end: i < scenes.length - 1 ? free - linger : free, free };
     });
   };
+  let scrolled = scrollY;
   const read = (): Walk => {
-    const y = scrollY;
+    const y = (scrolled = scrollY);
     for (let i = 0; i < tops.length; i++) {
       const s = tops[i];
       const next = tops[i + 1];
@@ -315,9 +316,14 @@ export function firingPage(): void {
     addEventListener('covered', (e) => j.cover((e as CustomEvent<boolean>).detail));
     const who = $('.who');
     let asked = -1;
-    /** A tag hangs over the lip of its pot, and never under the header. */
-    const follows = (tag: HTMLElement, p: { x: number; y: number }) => {
-      tag.style.translate = `calc(${p.x.toFixed(1)}px - 50%) max(${highest}px, calc(${p.y.toFixed(1)}px - 100% - 14px))`;
+    /**
+     * A tag hangs over the lip of its pot, and never under the header. It lives in a scene, and a scene
+     * that is still coming up or already leaving is off by as much as it has to go: the canvas is not.
+     */
+    const follows = (tag: HTMLElement, p: { x: number; y: number }, scene = -1) => {
+      const s = tops[scene];
+      const off = s ? Math.max(0, s.top - scrolled) + Math.min(0, s.free - scrolled) : 0;
+      tag.style.translate = `calc(${p.x.toFixed(1)}px - 50%) max(${(highest - off).toFixed(1)}px, calc(${(p.y - off).toFixed(1)}px - 100% - 14px))`;
     };
     const highest = ($('.top')?.getBoundingClientRect().bottom ?? 58) + 6;
     const remeasure = () => {
@@ -366,7 +372,7 @@ export function firingPage(): void {
       if (touch && j.walk.at < 1.1) follows(touch, j.tip('wheel'));
       const loading = Math.abs(j.walk.at - 3) < 0.15;
       const label = found ? here : loading ? mine : null;
-      if (label) follows(label, j.tip('kiln'));
+      if (label) follows(label, j.tip('kiln'), loading ? 3 : -1);
       mine?.classList.toggle('on', loading);
       if (who) {
         // Whoever looks at a place, in the kiln or on the plan, is told there and then whether it is free.
@@ -376,7 +382,7 @@ export function firingPage(): void {
           who.classList.toggle('on', id >= 0);
           if (id >= 0) who.textContent = stateOf(id);
         }
-        if (id >= 0) follows(who, j.spotTip(id));
+        if (id >= 0) follows(who, j.spotTip(id), 3);
       }
       if (shownPeek !== j.peeking) {
         shownPeek = j.peeking;

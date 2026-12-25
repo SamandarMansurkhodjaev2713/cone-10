@@ -39,6 +39,7 @@ import skinSmallUrl from '../assets/brick-skin-s.webp';
 import highUrl from '../assets/brick-high.webp';
 import highSmallUrl from '../assets/brick-high-s.webp';
 import { again, breath } from './breath';
+import { porch } from './porch';
 import { makePath, writePath } from './path';
 
 interface Part {
@@ -176,6 +177,8 @@ export class Kiln {
   private readonly skin: IUniform<Texture | null> = { value: null };
   private readonly high: IUniform<Texture | null> = { value: null };
   readonly door = new Group();
+  /** The floor and the walls before the kiln, seen while the lens stands outside with the door open. */
+  readonly porch = new Group();
   private readonly cones: { mesh: Mesh; bend: IUniform<number> }[] = [];
   private readonly guests: {
     mesh: InstancedMesh;
@@ -223,7 +226,7 @@ export class Kiln {
       near: 0.6,
       far: 4.4,
     });
-    this.scene.add(this.sun, this.sun.target, this.door);
+    this.scene.add(this.sun, this.sun.target, this.door, this.porch);
     this.tiles = new InstancedMesh(
       new CylinderGeometry(0.049, 0.051, 0.005, 40),
       this.paint('tile', 'in'),
@@ -393,6 +396,18 @@ export class Kiln {
     } else {
       mesh.position.set(...part.at);
       this.scene.add(mesh);
+      if (skin && (part.name === 'floor' || part.name === 'walls')) {
+        const more = porch(
+          part.name,
+          { position: pos, normal: nor, tone, skin, index: faces },
+          range,
+        );
+        const front = new Mesh(more, mesh.material);
+        front.scale.setScalar(range);
+        front.receiveShadow = true;
+        front.renderOrder = mesh.renderOrder;
+        this.porch.add(front);
+      }
       if (part.material === 'prop') {
         // The prop that makes way for the lens is drawn a second time, as glass, so it can fade evenly.
         const veil = new Mesh(g, this.paint('prop', 'in', undefined, true));

@@ -200,11 +200,17 @@ if (!only || only === 'scenes') {
     await page.waitForTimeout(1500);
   };
   const page = await shoot({ viewport: { width: 1200, height: 630 } });
+  // The picture a messenger shows: the name, the words and the pot. Buttons and dates grow old there.
+  const plain = await page.addStyleTag({
+    content:
+      '.top > :not(.brand), .scale, .touch, .hero .act, .next, [data-next] { visibility: hidden !important }',
+  });
   await page.screenshot({
     path: new URL('../public/cover.jpg', import.meta.url).pathname,
     type: 'jpeg',
     quality: 84,
   });
+  await plain.evaluate((e) => e.remove());
   await page.setViewportSize({ width: 1440, height: 900 });
   const phone = await shoot({
     viewport: { width: 390, height: 844 },

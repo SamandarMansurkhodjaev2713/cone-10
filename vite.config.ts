@@ -32,10 +32,7 @@ function pages(): Plugin {
         return f
           ? render(f.page, f.t)
               .replace('<base href="/">', `<base href="${home}">`)
-              .replace(
-                /<(link|img|source|image|meta property="og:image")(?=[ >])(?![^>]*\/src\/)/g,
-                '<$1 vite-ignore',
-              )
+              .replace(/<(link|img|source|image)(?=[ >])(?![^>]*\/src\/)/g, '<$1 vite-ignore')
           : undefined;
       },
     },

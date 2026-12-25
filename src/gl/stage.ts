@@ -304,6 +304,12 @@ export class Stage {
     return done;
   }
 
+  /** The last program of all, the one that lays the picture on the screen. */
+  compileLens(): Promise<unknown> {
+    this.renderer.setRenderTarget(null);
+    return this.renderer.compileAsync(this.scene, this.flat);
+  }
+
   /** The same, one object a frame: writing out twenty programs at once stops the wheel. */
   async compileGently(v: View): Promise<void> {
     for (const child of [...v.scene.children]) {

@@ -194,9 +194,12 @@ export class Journey {
     await breath();
     const j = new Journey(canvas, stage, env, o);
     j.size();
-    await j.stage.compile(j.roomView);
     // In the middle of the pour, so that nothing of it is new to the driver later.
     j.stageRoom(1.84, true);
+    await j.stage.compile(j.tableView);
+    await breath();
+    await j.stage.compileLens();
+    await breath();
     j.stage.rehearse(j.tableView);
     await breath();
     // The first screen needs no kiln: it is sent for once the throw is over and somebody comes closer.
@@ -1043,7 +1046,7 @@ export class Journey {
       const d = frame / (2 * TAN);
       const f = this.lend(ph ? 0 : -0.35, ph ? (at > 4 ? 0.06 : y) : 0);
       // The sheet has left, so the kiln takes the middle of the screen.
-      if (ph && at < 4) f.sy = lerp(y, -0.1, ease(0.08, 0.4, at - 3));
+      if (ph && at < 4) f.sy = lerp(y, 0.1, ease(0.08, 0.4, at - 3));
       f.p.set(ph ? 0 : 0.12, ph ? 1 : 0.86, ph ? d - 0.1 : d);
       f.t.set(ph ? 0 : 0.02, ph ? 0.66 : 0.62, ph ? -0.3 : -0.2);
       return f;
@@ -1347,6 +1350,7 @@ export class Journey {
       this.knocks = n;
     }
     this.kiln.after = at > 5;
+    this.kiln.porch.visible = at < 4.4;
     this.kiln.notch(this.place);
     this.kiln.update({
       heat,

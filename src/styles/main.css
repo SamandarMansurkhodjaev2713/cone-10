@@ -576,6 +576,41 @@ form .glazed {
 .hear:active svg {
   transform: translateY(2px);
 }
+/* The note is seen for as long as it is heard: beside the words, and round the pot in the header. */
+.ringing .hear .wave {
+  animation: swell 0.4s ease-out 4;
+}
+@keyframes swell {
+  from {
+    stroke-dashoffset: 30;
+  }
+}
+.listen {
+  position: relative;
+}
+.ringing .listen {
+  background-size:
+    100% 4px,
+    100% 2px;
+}
+.ringing .listen::before,
+.ringing .listen::after {
+  content: '';
+  --way: 1;
+  position: absolute;
+  left: calc(100% - 2px);
+  top: calc(50% - 0.7em);
+  width: 0.7em;
+  height: 1.4em;
+  border: 3px solid transparent;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: ring 0.8s ease-out 2 both;
+}
+.ringing .listen::after {
+  animation-delay: 0.22s;
+  left: calc(100% + 8px);
+}
 .tag:is(a, button) {
   transition:
     background-color 0.25s,
@@ -1169,7 +1204,7 @@ html:not(.gl) .form :is(.lead, .reset) {
   padding: 84px calc(var(--edge) + 34px) 28px clamp(24px, 2.6vw, 48px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   gap: clamp(8px, 1.7svh, 20px);
 }
 .sheet h2 {
@@ -1265,7 +1300,9 @@ html:not(.gl) .mine.here {
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
+/* Safari lays a legend into the first cell of the grid, and the panel grew up under the header. */
 .kinds legend {
+  grid-column: 1 / -1;
   margin-bottom: 0.5em;
 }
 .kinds label {
@@ -1939,6 +1976,26 @@ a.card:active {
   text-wrap: balance;
   margin: 1.1em 0 2.6em;
   line-height: 1.35;
+}
+/* On a wide window the first words stand beside the name of the room, and the pots come up into view. */
+@media (min-width: 1000px) {
+  .page:has(> .lead) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: clamp(28px, 4vw, 76px);
+  }
+  .page > :not(h1, .lead) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .page > .lead {
+    align-self: end;
+    margin: 0 0 0.35em;
+    max-width: 24em;
+  }
+  .page > .lead + * {
+    margin-top: clamp(30px, 5.4svh, 64px);
+  }
 }
 .page h2 {
   font-size: clamp(26px, 2.9vw, 50px);

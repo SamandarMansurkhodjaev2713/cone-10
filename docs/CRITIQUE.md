@@ -201,6 +201,14 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Frontend architect: 1.7 megabytes for one screen. The kiln, the bricks and the wall of the menu are asked for when the first screen is done, and asked for again if they do not come.
 - Typographer: until the letters arrived the headline stood in three lines, then in two. The stand-in is set to the same width and the same baseline.
 
+## Round 23: the first turn of the wheel in Safari
+
+- Interface designer: in Safari the hint above the eight forms took the place of the first form. The rows shifted, the panel grew, and its title went under the header. The hint has a line of its own, and a panel that is too tall starts at the header instead of climbing over it. A test looks at three windows, two languages, two browsers.
+- Interaction designer: "Hear it ring" answered with sound only, so with the sound of the computer off it answered with nothing. Waves run from the words and from the pot in the header for as long as it rings, from the first frame.
+- Frontend architect: the menu lost a frame on the first step, because the whole page was put to sleep in it. That happens on the way now.
+- Art director: on a phone the kiln stood in a black hole. It has a floor and side walls in front of it.
+- Acceptance: a link sent to somebody came without a picture, because its address was relative. It is whole now, and the picture shows the words and the pot without buttons and dates that grow old.
+
 ## What each of us asked, and what changed
 
 | Who                | The question                                       | What changed                                                                                           |

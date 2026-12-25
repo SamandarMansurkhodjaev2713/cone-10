@@ -1,5 +1,5 @@
 import { isKind } from '../state/forms';
-import { $, $$, still } from './copy';
+import { $, $$, root, still } from './copy';
 import { sound } from './sound';
 
 /** Small and thick rings high, wide and open rings low. */
@@ -14,11 +14,18 @@ const PITCH = {
   jug: 0.82,
 };
 
+let fades = 0;
 /** Asking to hear a pot is asking for sound: the first knock turns it on. */
 const strike = (struck: Element | null, pitch?: number) => {
   const heard = sound.ask();
   dispatchEvent(new Event('sound'));
   void heard.then(() => sound.whole(pitch));
+  // For as long as it rings, the pot in the header rings with it, and so does what was struck.
+  clearTimeout(fades);
+  root.classList.remove('ringing');
+  void root.offsetWidth;
+  root.classList.add('ringing');
+  fades = window.setTimeout(() => root.classList.remove('ringing'), 1600);
   if (still.matches) return;
   const shiver = Array.from({ length: 13 }, (_, i) => ({
     transform: `translateX(${((i % 2 ? 1 : -1) * 3.2 * (1 - i / 12) ** 1.6).toFixed(2)}px)`,

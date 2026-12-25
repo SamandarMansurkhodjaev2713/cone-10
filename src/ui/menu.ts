@@ -69,6 +69,7 @@ export function menu(): void {
   };
   /** Runs a moment after the animations by the clock: an event that never comes would leave the door shut. */
   let clock = 0;
+  let sleep = 0;
   const rest = () => {
     if (open) return cover(true);
     box.hidden = true;
@@ -80,12 +81,18 @@ export function menu(): void {
     if (to === open) return;
     open = to;
     spy.setAttribute('aria-expanded', String(open));
-    for (const e of behind) e.inert = open;
-    root.style.overflow = open ? 'hidden' : '';
     if (open && box.hidden) {
       box.hidden = false;
       build();
     }
+    // Everything behind the door is put to sleep a moment later: done at once it would cost the first step.
+    clearTimeout(sleep);
+    root.style.overflow = open ? 'hidden' : '';
+    const settle = () => {
+      for (const e of behind) e.inert = open;
+    };
+    if (open) sleep = window.setTimeout(settle, OPEN * 0.6);
+    else settle();
     cover(false);
     const gone = Number(moves[2]?.currentTime ?? 0);
     clearTimeout(clock);
@@ -98,7 +105,7 @@ export function menu(): void {
       }
       clock = window.setTimeout(rest, (still.matches ? 0 : open ? OPEN - gone : gone / 1.2) + 40);
     }
-    sound.door(open);
+    setTimeout(() => sound.door(to));
     if (open) ($('nav a[aria-current]', box) ?? $('nav a', box))?.focus({ preventScroll: true });
     else spy.focus({ preventScroll: true });
   };
