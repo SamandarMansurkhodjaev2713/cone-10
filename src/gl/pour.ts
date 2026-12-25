@@ -10,10 +10,15 @@ import {
 } from 'three';
 import { DUST } from './ceramic';
 
-const RINGS = 52;
+const RINGS = 66;
 /** Of these, so many are in the air; the rest lie on the pot, where the shape turns. */
 const FALLING = 22;
-const ROUND = 14;
+const ROUND = 22;
+/** Rings kept for the two ends, where the stream closes round itself. */
+const CAP = 9;
+const BODY = RINGS - 2 * CAP;
+const DROP = 0.017;
+const THREAD = 0.075;
 /** Speed at the lip of the jug, out of the picture, m/s, and how high above the pot it is, m. */
 const SPEED = 0.55;
 const ABOVE = 0.34;
@@ -87,18 +92,28 @@ export class Pour {
     const n = this.n.array as Float32Array;
     let o = 0;
     for (let i = 0; i < RINGS; i++) {
+      // The ends get rings of their own, closer and closer: a drop with corners is a pencil.
+      const from = Math.min(tail + THREAD, (tail + head) / 2);
+      const to = Math.max(head - DROP, (tail + head) / 2);
+      const m = Math.min(Math.max(i - CAP, 0), BODY - 1);
       const whole =
-        i < FALLING ? (i / FALLING) * ABOVE : ABOVE + ((i - FALLING) / (RINGS - 1 - FALLING)) * run;
-      const s = Math.min(Math.max(whole, tail), Math.max(tail, head));
+        m < FALLING ? (m / FALLING) * ABOVE : ABOVE + ((m - FALLING) / (BODY - 1 - FALLING)) * run;
+      const s =
+        i < CAP
+          ? tail + (from - tail) * (1 - Math.cos((i / CAP) * (Math.PI / 2)))
+          : i >= RINGS - CAP
+            ? head - (head - to) * (1 - Math.cos(((RINGS - 1 - i) / CAP) * (Math.PI / 2)))
+            : Math.min(Math.max(whole, from), Math.max(from, to));
       const air = Math.min(s, ABOVE);
       const down = Math.max(0, s - ABOVE) / run;
       const speed = Math.sqrt(SPEED * SPEED + 2 * 9.8 * air);
       // What the lip of the jug let through is the same everywhere, so where it is faster it is thinner.
       let r = 0.0098 * Math.sqrt(SPEED / speed);
       const braid = Math.sin(s * 74 - time * 21) * 0.1 + Math.sin(s * 31 - time * 13 + 1) * 0.12;
-      // Both ends are drops: round, held together by their own skin.
-      const end = 1 - Math.min(1, (s - tail) / 0.008, (head - s) / 0.015);
-      r *= Math.sqrt(Math.max(0, 1 - end * end));
+      // It falls in as a drop, and what comes last is drawn out to a thread.
+      const drop = 1 - Math.min(1, (head - s) / DROP);
+      const thread = tail > 0 ? 1 - Math.min(1, (s - tail) / THREAD) : 0;
+      r *= Math.sqrt(Math.max(0, 1 - drop * drop)) * (1 - thread) ** 0.7;
       // On the wall it opens like a leaf, grows thin, and at the tip has gone into the coat below it.
       const flat = smooth(0, 0.62, down);
       const tip = Math.sqrt(Math.max(0, 1 - Math.max(0, (down - 0.42) / 0.58) ** 2));
@@ -121,7 +136,7 @@ export class Pour {
         const nz = d * across;
         const l = Math.hypot(nx, nz) || 1;
         n[o] = (dz * nx + dx * nz) / l;
-        n[o + 1] = 0.12;
+        n[o + 1] = 0.12 - drop * 1.6 + thread * 0.3;
         n[o + 2] = (-dx * nx + dz * nz) / l;
         o += 3;
       }

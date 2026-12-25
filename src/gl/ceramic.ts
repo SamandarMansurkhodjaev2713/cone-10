@@ -223,7 +223,7 @@ float blotch = fbm(vObj * vec3(26., 18., 26.) + SEED * 3.1);
 float grog = dots(vObj * 620., .16) * (1. - smoothstep(.5, 1.3, mm));
 
 /* the bare body, from wet grey clay to toasted stoneware */
-vec3 wetClay = vec3(.30, .225, .16), dryClay = vec3(.44, .375, .295), bisque = vec3(.62, .335, .205), stone = vec3(.36, .225, .135);
+vec3 wetClay = vec3(.30, .225, .16), dryClay = vec3(.55, .48, .385), bisque = vec3(.62, .335, .205), stone = vec3(.36, .225, .135);
 float smear = mix(1., .12, uBlur);
 float film = uWet < .001 ? .5 : smoothstep(.28, .72, fbm(vec3(cos(vAround * 6.2832) * 2.2 * smear, sin(vAround * 6.2832) * 2.2 * smear, vObj.y * 95.)) + sk.y * .3 + .12);
 /* the wet hollow right under the finger */
@@ -243,9 +243,10 @@ body = mix(body, body * 1.12, max(0., -sk.y) * .5);
 
 Skin s;
 s.colour = body; s.thick = 0.;
-s.rough = mix(.86, .42, uWet);
+float moist = uWet < .6499 && uGlazed < .5 ? min(uWet, damp * 1.4) : uWet;
+s.rough = mix(.9, .42, moist);
 /* water stands in the hollows, clings to the drag lines, and is thin where the fingers just wiped */
-s.coat = uWet * clamp(.80 + film * .4 + sk.y * .3, 0., 1.);
+s.coat = moist * clamp(.80 + film * .4 + sk.y * .3, 0., 1.);
 s.coatRough = mix(.13, .018, film) + .035 * dragged;
 /* slurry gathers where the wall meets the wheel */
 float skirt = uWet * outside * smoothstep(.0075, .0005, vObj.y + (blotch - .5) * .004);

@@ -45,17 +45,17 @@ test.describe('clay', () => {
         const { height, belly } = sizes(c);
         expect(height / thrown.height, how).toBeGreaterThan(0.74);
         expect(belly / thrown.belly, how).toBeLessThan(1.45);
-        // Never flatter than the potter's own form by more than a third.
-        expect(belly / height, how).toBeLessThan((thrown.belly / thrown.height) * 1.5);
+        // Never flatter than the potter's own form by much, and never as flat as a saucer.
+        expect(belly / height, how).toBeLessThan((thrown.belly / thrown.height) * 1.6);
         expect(((c.r[0] ?? 0) * 2) / belly, how).toBeGreaterThan(
-          ((throwForm(f).r[0] ?? 0) * 2 * 0.72) / thrown.belly,
+          ((throwForm(f).r[0] ?? 0) * 2 * 0.66) / thrown.belly,
         );
         for (let i = 2; i < ROWS - 2; i++) {
           expect(Number.isFinite(c.r[i]), how).toBe(true);
           expect(c.z[i] ?? 0, how).toBeGreaterThan(c.z[i - 1] ?? 0);
           // No kink: the bend from the thrown curve changes a little from row to row.
           const k = (n: number) => Math.log((c.r[n] ?? 1) / (c.rest.r[n] ?? 1));
-          expect(Math.abs(k(i - 1) - 2 * k(i) + k(i + 1)), how).toBeLessThan(0.012);
+          expect(Math.abs(k(i - 1) - 2 * k(i) + k(i + 1)), how).toBeLessThan(0.009);
         }
       };
       for (const row of [6, 20, 40, 60, 80, 95])

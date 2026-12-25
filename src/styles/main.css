@@ -1497,6 +1497,10 @@ input[type='range']::-moz-range-thumb {
     opacity: 0;
   }
 }
+/* Where your piece stands for now, until somebody decides. */
+.plan button[data-maybe] {
+  box-shadow: inset 0 0 0 3px var(--straw);
+}
 .plan button:hover:not([data-taken]) {
   box-shadow: inset 0 0 0 3px var(--cream);
   transform: translateY(-2px);
@@ -2730,7 +2734,7 @@ html:not(.gl) .preview .still {
     display: none;
   }
   .form .picked {
-    display: none;
+    font-size: 1em;
   }
   .kinds {
     grid-template-columns: repeat(8, 82px);
@@ -2747,16 +2751,26 @@ html:not(.gl) .preview .still {
     top: calc(74px + env(safe-area-inset-top));
     bottom: auto;
   }
-  .placing .lead,
-  .placing .key {
+  .placing .lead {
     display: none;
   }
+  .placing .key {
+    gap: 14px;
+    font-size: 0.86em;
+    line-height: 1.2;
+  }
+  /* The name of the shelf stands on end beside it, so the places keep the width of a finger. */
   .shelf-row {
-    grid-template-columns: 1fr;
-    gap: 2px;
+    grid-template-columns: 17px 1fr;
+    gap: 5px;
   }
   .shelf-row > b {
-    display: none;
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+    justify-self: center;
+    font-size: 14px;
+    line-height: 1.1;
+    white-space: nowrap;
   }
   .plan {
     gap: 7px;

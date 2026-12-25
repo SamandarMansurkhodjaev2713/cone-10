@@ -2,6 +2,7 @@ import {
   dateOf,
   freeIn,
   PLACES,
+  suggested,
   untilOpen,
   numberOf,
   shelfOf,
@@ -126,6 +127,8 @@ export function plan(point: (id: number) => void): void {
     const f = firing();
     const had = box.contains(document.activeElement);
     if (piece.place !== null) focus = piece.place;
+    const maybe = piece.place === null ? suggested(f) : -1;
+    put('.mine:not(.who, .here)', piece.place === null ? t.place.maybe : t.place.yours);
     box.replaceChildren(
       ...[2, 1, 0].map((s) => {
         const row = document.createElement('div');
@@ -137,7 +140,7 @@ export function plan(point: (id: number) => void): void {
           .map((id) => {
             const guest = f.load[id];
             const mine = piece.place === id;
-            return `<button type="button" data-id="${id}" tabindex="${id === focus ? 0 : -1}" aria-pressed="${mine}"${guest ? ' data-taken aria-disabled="true"' : ''} aria-label="${placeName(id)}, ${t.place.state(guest ? guest.who : mine ? 'yours' : 'free')}"><i aria-hidden="true">${guest ? guest.who : ''}</i></button>`;
+            return `<button type="button" data-id="${id}" tabindex="${id === focus ? 0 : -1}" aria-pressed="${mine}"${guest ? ' data-taken aria-disabled="true"' : id === maybe ? ' data-maybe' : ''} aria-label="${placeName(id)}, ${t.place.state(guest ? guest.who : mine ? 'yours' : 'free')}"><i aria-hidden="true">${guest ? guest.who : ''}</i></button>`;
           });
         row.innerHTML = `<b aria-hidden="true">${t.place.shelf(s + 1)}</b><div>${cells.join('')}</div>`;
         return row;

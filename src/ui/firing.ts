@@ -3,7 +3,7 @@ import { measure, reach, type Sizes, sizes, wallAt } from '../gl/clay';
 import { onPiece, piece, setGlaze, setKind } from '../state/piece';
 import { isGlaze, isKind } from '../state/forms';
 import { $, $$, onLang, put, root, still, t, upright as phone } from './copy';
-import { dayAt } from '../state/week';
+import { dayAt, dayOf } from '../state/week';
 import { choose, facts, plan, stateOf, taken } from './facts';
 import { sound } from './sound';
 
@@ -82,7 +82,7 @@ export function firingPage(): void {
     const lift = Math.min(footHigh, Math.max(0, scrollY - (end - footHigh)));
     if (root.classList.contains('gl')) final?.style.setProperty('--lift', `${lift.toFixed(1)}px`);
     for (const a of asides) a.e.classList.toggle('on', w.at > a.from && w.at < a.to);
-    if (w.at > 1 && w.at < 2) put('[data-day]', t.form.dry(dayAt(w.at)));
+    if (!world && w.at > 1 && w.at < 2) put('[data-day]', t.form.dry(dayAt(w.at)));
     const id = scenes[Math.round(w.at)]?.id ?? 'clay';
     const stop = id === 'form' ? 'clay' : id;
     if (stop !== current) {
@@ -353,18 +353,30 @@ export function firingPage(): void {
       if (j.walk.at < 1.3 && (j.holding || j.moving)) showSizes();
       fit();
       if (wall) {
-        const show = j.walk.at > 0.86 && j.walk.at < 1.13 && (j.holding || piece.touched);
+        const show = j.walk.at > 0.86 && j.walk.at < 1.13;
         const c = j.live;
+        const { height, belly } = sizes(c);
         let thin = 1;
         for (let i = 12; i < c.r.length - 2; i++) thin = Math.min(thin, wallAt(c, i));
         const weak = c.shake > 0.12;
-        const says = !show ? '' : weak ? t.form.thin : t.form.wall((thin * 1000).toFixed(1));
+        const says = !show
+          ? ''
+          : weak
+            ? t.form.thin
+            : t.form.wall(
+                (height * 100).toFixed(1),
+                (belly * 100).toFixed(1),
+                (thin * 1000).toFixed(1),
+              );
         if (wall.textContent !== says) wall.textContent = says;
         wall.classList.toggle('thin', weak);
       }
       const found = j.walk.at > 6.44 && j.walk.at < 6.95;
       here?.classList.toggle('on', found && j.walk.at > 6.5 && j.walk.at < 6.88);
       touch?.classList.toggle('on', j.walk.at < 0.9 && !j.moving);
+      // The clay dries by the clock, and the note counts the days that can be seen on it.
+      const day = j.walk.at > 1 && j.walk.at < 2 ? dayOf(j.dried) : 0;
+      if (day) put('[data-day]', t.form.dry(day));
       // Once it has been pulled the same place offers the way back, as soon as the hand is off.
       const back = piece.touched && !j.moving && !j.holding && j.walk.at < 1.12;
       undo?.classList.toggle('on', back);

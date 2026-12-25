@@ -124,7 +124,10 @@ export function orderPage(): void {
     if (!held()) {
       say(name, name.value.trim() ? null : () => t.order.errName);
       const reachable = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
-      say(email, reachable ? null : () => t.order.errEmail);
+      say(
+        email,
+        reachable ? null : () => (email.value.trim() ? t.order.errAddress : t.order.errEmail),
+      );
     }
     const wrong = $<HTMLElement>('[aria-invalid="true"]', form);
     if (wrong) {

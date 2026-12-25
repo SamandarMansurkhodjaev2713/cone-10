@@ -476,6 +476,10 @@ export class Journey {
     tell('glaze');
     this.wake();
   }
+  /** Days the pot on the shelf has been drying, as far as can be seen. */
+  get dried(): number {
+    return this.leap > 0 ? 0 : this.days;
+  }
   get holding(): boolean {
     return this.hand !== null;
   }

@@ -134,7 +134,7 @@ export const en = {
     belly: 'Belly',
     rim: 'Rim',
     reset: 'Put it back',
-    wall: (mm: string) => `Wall ${mm} mm`,
+    wall: (h: string, w: string, mm: string) => `${h} × ${w} cm, wall ${mm} mm`,
     week: 'It dries for a week. Slowly, or it cracks.',
     dry: (day: number) => `Day ${day} of 7. It dries slowly, or it cracks.`,
     dip: 'Then the glaze. We pour it over in one go.',
@@ -147,6 +147,7 @@ export const en = {
     free: 'free',
     taken: 'taken',
     yours: 'yours',
+    maybe: 'how about here?',
     shelf: (n: number) => `Shelf ${n}`,
     name: place,
     state: (s: 'free' | 'yours' | string) =>
@@ -172,7 +173,7 @@ export const en = {
   glaze: {
     title: 'You choose the glaze. The kiln chooses the outcome.',
     lead: 'For now it’s only coloured dust. It turns to glass in the fire.',
-    hint: 'One bucket, three firings. Press one to see yours like that.',
+    hint: 'One bucket, three firings. Press one to see how yours may come out.',
     legend: 'Glaze',
   },
   cone: {
@@ -346,6 +347,7 @@ export const en = {
     errPlace: 'Choose a place in the kiln first.',
     errName: 'We need a name to write on the shelf card.',
     errEmail: 'We need an email to send the photo to.',
+    errAddress: 'Check the address: something is missing.',
     errTaken: 'That place was taken a minute ago. Here are the two nearest.',
     fullText: (date: string) => `This load is full. Join the firing of ${date}.`,
     fullMove: 'Move me to that one',

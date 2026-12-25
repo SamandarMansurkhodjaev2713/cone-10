@@ -209,6 +209,20 @@ Each line: where, what was wrong, what changed, how it was checked. Frames were 
 - Art director: on a phone the kiln stood in a black hole. It has a floor and side walls in front of it.
 - Acceptance: a link sent to somebody came without a picture, because its address was relative. It is whole now, and the picture shows the words and the pot without buttons and dates that grow old.
 
+## Round 24: somebody who had never seen it
+
+A critic went through the site without knowing how it was made. What would be remembered tomorrow: the wet pot, one's own pot in the kiln, the door coming down brick by brick. What was wrong:
+
+- The first pull made a flying saucer with a crooked lip, 27 centimetres wide and 11 high, and the page went on to sell it for 150 euros. The clay had limits, but every one of them was a limit of physics and none of taste. Now the section is the one the potter threw, times a gentle curve. The hand bends the curve; the further it goes, the less it gives, the foot least of all, and a pot that is pressed low may not be let out as far. At the end the wall trembles under the finger and goes nowhere. A test pulls all eight forms by six heights in eight directions, then has thirty strangers handle each of them, and measures the foot, the proportions and the smoothness of the wall every time.
+- The way back stood at the bottom of the panel, off the screen of a laptop. It hangs over the pot now, in the place where the hint was, as soon as the hand is off.
+- The firing looked like an orange filter. Brick, shelf and ware were at one temperature, and a thing that glows as bright as its background is glass. The brick is darker than the ware, the light comes from two columns of flame at the sides, and tongues of fire climb behind the pots: straw at the edge, white inside. Red, orange, straw and white are in one frame.
+- "Yours" hung over a place nobody had chosen. It asks "how about here?" and the same place is outlined on the plan.
+- "Press one to see yours like that" promised what the next line takes back. It says "how yours may come out".
+- The glaze was poured in the shape of a pencil: too few rings at the ends of the stream. It begins with a drop and ends in a thread.
+- Day seven, and the clay was still shining. The note counts the days that can be seen on the pot, and dry clay is pale and has no gloss.
+- On a phone the plan had no names of shelves and no key to its colours, and the clay had no size and no price. All four are there.
+- "anna@" was told that an email is needed. It is told that something is missing in the address.
+
 ## What each of us asked, and what changed
 
 | Who                | The question                                       | What changed                                                                                           |

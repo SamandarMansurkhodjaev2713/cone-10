@@ -7,4 +7,5 @@ const TO = 1.61;
 export const daysAt = (at: number): number =>
   Math.min(1, Math.max(0, (at - FROM) / (TO - FROM))) * DAYS;
 /** The day of the week it is, 1…7. */
-export const dayAt = (at: number): number => Math.min(DAYS, Math.floor(daysAt(at)) + 1);
+export const dayAt = (at: number): number => dayOf(daysAt(at));
+export const dayOf = (days: number): number => Math.min(DAYS, Math.floor(days + 0.02) + 1);
